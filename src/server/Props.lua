@@ -16,7 +16,7 @@ Props.Palettes = {
 	Roble = { Color3.fromRGB(86, 124, 52), Color3.fromRGB(104, 142, 60), Color3.fromRGB(68, 104, 46), Color3.fromRGB(128, 160, 70) },
 	RobleOscuro = { Color3.fromRGB(56, 86, 44), Color3.fromRGB(70, 100, 50), Color3.fromRGB(46, 74, 40), Color3.fromRGB(88, 116, 56) },
 	Otono = { Color3.fromRGB(150, 110, 50), Color3.fromRGB(170, 90, 40), Color3.fromRGB(120, 100, 50), Color3.fromRGB(185, 140, 60) },
-	Cerezo = { Color3.fromRGB(226, 160, 178), Color3.fromRGB(238, 184, 198), Color3.fromRGB(206, 140, 160), Color3.fromRGB(246, 206, 214) },
+	Cerezo = { Color3.fromRGB(232, 186, 196), Color3.fromRGB(242, 208, 214), Color3.fromRGB(214, 164, 178), Color3.fromRGB(250, 228, 230), Color3.fromRGB(120, 150, 80) },
 	Ruinas = { Color3.fromRGB(96, 108, 56), Color3.fromRGB(112, 118, 62), Color3.fromRGB(82, 94, 50), Color3.fromRGB(126, 128, 70) },
 	Pino = { Color3.fromRGB(38, 70, 48), Color3.fromRGB(46, 80, 54), Color3.fromRGB(32, 60, 42), Color3.fromRGB(52, 88, 58) },
 }

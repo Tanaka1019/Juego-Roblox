@@ -21,13 +21,21 @@ local VIEWS = {
 	{ Vector3.new(230, 25, 120), Vector3.new(300, 12, 70), "Molino" },
 	{ Vector3.new(110, 16, -120), Vector3.new(150, 0, -170), "Lago Espejo" },
 	{ Vector3.new(0, 10, -100), Vector3.new(0, 8, -200), "Entrada al bosque" },
-	{ Vector3.new(25, 45, -190), Vector3.new(-20, 20, -250), "Dentro del bosque" },
+	{ Vector3.new(0, 50, -150), Vector3.new(-20, 10, -250), "Bosque desde arriba" },
 	{ Vector3.new(-150, 14, 20), Vector3.new(-260, 8, 40), "Ruinas" },
 	{ Vector3.new(-230, 30, -140), Vector3.new(-230, 5, -235), "Guarida del Golem" },
 	{ Vector3.new(0, 260, 300), Vector3.new(0, 0, -40), "Mapa entero" },
 	{ Vector3.new(13, 6, 4), Vector3.new(18, 4, -6), "Capitana Elara" },
 	{ Vector3.new(-17, 6, 0), Vector3.new(-20, 4, -9.5), "Bruno el Herrero" },
 	{ Vector3.new(14, 9, 14), Vector3.new(34, 8, 34), "Casa de cerca" },
+	{ Vector3.new(0, 404, 13), Vector3.new(0, 403.5, 0), "Armas de cobre" },
+	{ Vector3.new(80, 404, 13), Vector3.new(80, 403.5, 0), "Armas de aurora" },
+	{ Vector3.new(120, 404, 13), Vector3.new(120, 403.5, 0), "Armas especiales" },
+	{ Vector3.new(-60, 405, 14), Vector3.new(-60, 403.5, 0), "Armaduras" },
+	{ Vector3.new(-72, 405.5, 5), Vector3.new(-72, 404.5, 0), "Armadura pesada de cerca" },
+	{ Vector3.new(-56, 405.5, 5), Vector3.new(-56, 404.5, 0), "Armadura ligera de cerca" },
+	{ Vector3.new(185, 408, 22), Vector3.new(185, 402, 0), "Slimes, lobo y jabalí" },
+	{ Vector3.new(222, 410, 30), Vector3.new(222, 405, 0), "Esqueleto y Golem" },
 }
 
 local camera = workspace.CurrentCamera

@@ -56,6 +56,10 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
    Las piezas de vegetación están en `Props.lua` y la recolección las usa también.
    `DevTools.lua` (solo en Studio): muestra los errores en pantalla y hace un recorrido de cámara
    (F7 siguiente vista, F8 recorrido automático, F6 cámara normal) para revisar el mapa rápido.
+   En Studio también monta una vitrina flotante (y = 400) con armas, armaduras en maniquíes y enemigos.
+8. **Armas, armaduras y animales nuevos** — armas con hoja, filo, guarda, empuñadura forrada y pomo
+   (las de rareza alta llevan oro y gema), yelmo con cresta, capucha, peto con hombreras de láminas,
+   túnica con esclavina, y lobo y jabalí redondeados con pelo.
 
 ## Mapa del código
 
@@ -83,6 +87,6 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
 ## Ideas para seguir
 
 - Probado en Studio el 18/12/2026: arranca sin errores (solo el aviso de DataStore por no estar publicado).
-- Pendiente de lo visual: enemigos (siguen siendo de bloques), robles algo redondos, cerezos muy rosas.
+- Pendiente de lo visual: esqueleto y Golem siguen siendo de bloques; los robles se ven algo redondos.
 - Sonidos y música (hay que elegir los audios en la Caja de herramientas de Studio y poner sus ids).
 - Nuevas zonas y jefes, mazmorras para el grupo, comercio entre jugadores, monturas.

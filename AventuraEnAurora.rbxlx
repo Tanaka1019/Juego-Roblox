@@ -986,7 +986,7 @@ Props.Palettes = {
 	Roble = { Color3.fromRGB(86, 124, 52), Color3.fromRGB(104, 142, 60), Color3.fromRGB(68, 104, 46), Color3.fromRGB(128, 160, 70) },
 	RobleOscuro = { Color3.fromRGB(56, 86, 44), Color3.fromRGB(70, 100, 50), Color3.fromRGB(46, 74, 40), Color3.fromRGB(88, 116, 56) },
 	Otono = { Color3.fromRGB(150, 110, 50), Color3.fromRGB(170, 90, 40), Color3.fromRGB(120, 100, 50), Color3.fromRGB(185, 140, 60) },
-	Cerezo = { Color3.fromRGB(226, 160, 178), Color3.fromRGB(238, 184, 198), Color3.fromRGB(206, 140, 160), Color3.fromRGB(246, 206, 214) },
+	Cerezo = { Color3.fromRGB(232, 186, 196), Color3.fromRGB(242, 208, 214), Color3.fromRGB(214, 164, 178), Color3.fromRGB(250, 228, 230), Color3.fromRGB(120, 150, 80) },
 	Ruinas = { Color3.fromRGB(96, 108, 56), Color3.fromRGB(112, 118, 62), Color3.fromRGB(82, 94, 50), Color3.fromRGB(126, 128, 70) },
 	Pino = { Color3.fromRGB(38, 70, 48), Color3.fromRGB(46, 80, 54), Color3.fromRGB(32, 60, 42), Color3.fromRGB(52, 88, 58) },
 }
@@ -1223,6 +1223,100 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DevTools = {}
 
+-- Vitrina flotando sobre el mapa (solo Studio) para revisar de cerca armas,
+-- armaduras y enemigos con las vistas de cámara F7/F8.
+local Y = 400
+local function buildShowcase()
+	local Players = game:GetService("Players")
+	local Items = require(ReplicatedStorage.Shared.Items)
+	local Combat = require(script.Parent.Combat)
+	local Inventory = require(script.Parent.Inventory)
+	local Enemies = require(script.Parent.Enemies)
+
+	local folder = Instance.new("Folder")
+	folder.Name = "VitrinaPruebas"
+	folder.Parent = workspace
+	local floor = Instance.new("Part")
+	floor.Name = "Suelo"
+	floor.Anchored = true
+	floor.Size = Vector3.new(420, 2, 80)
+	floor.Position = Vector3.new(90, Y - 1, -10)
+	floor.Color = Color3.fromRGB(120, 112, 100)
+	floor.Material = Enum.Material.Slate
+	floor.Parent = folder
+
+	-- armas: una fila por material, de pie y de cara a la cámara
+	local function showWeapon(id: string, pos: Vector3)
+		local item = Items.Get(id)
+		if not item then
+			return
+		end
+		local tool = Combat.BuildWeapon(item, 0)
+		local m = Instance.new("Model")
+		m.Name = id
+		local handle = tool:FindFirstChild("Handle") :: BasePart
+		for _, child in tool:GetChildren() do
+			child.Parent = m
+		end
+		tool:Destroy()
+		handle.Anchored = true
+		m.PrimaryPart = handle
+		m.Parent = folder
+		m:PivotTo(CFrame.new(pos) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(-math.pi / 2, 0, 0))
+	end
+	local rows = { { "Cobre", 0 }, { "Cristal", 40 }, { "Aurora", 80 } }
+	for _, row in rows do
+		for i, typeKey in Items.WeaponTypeOrder do
+			showWeapon(typeKey .. row[1], Vector3.new(row[2] - 12 + (i - 1) * 4, Y + 3.2, 0))
+		end
+	end
+	local specials = { "EspadaMadera", "ArcoMadera", "VaraAprendiz", "CetroGelatinoso", "ColmilloLunar", "ArcoEspectral", "Rompemontanas" }
+	for i, id in specials do
+		showWeapon(id, Vector3.new(120 - 12 + (i - 1) * 4, Y + 3.2, 0))
+	end
+
+	-- maniquíes con armadura pesada y ligera de varios materiales
+	local outfits = {
+		{ Head = "CascoCobre", Body = "CorazaCobre", Amulet = "AmuletoSabio", Weapon = "EspadaHierro" },
+		{ Head = "CascoAurora", Body = "CorazaAurora", Weapon = "MartilloAurora" },
+		{ Head = "CapuchaCobre", Body = "TunicaCobre", Weapon = "ArcoCobre" },
+		{ Head = "CapuchaObsidiana", Body = "TunicaObsidiana", Amulet = "AmuletoRegeneracion", Weapon = "BaculoObsidiana" },
+	}
+	for i, outfit in outfits do
+		local ok, rig = pcall(function()
+			local desc = Instance.new("HumanoidDescription")
+			local skin = Color3.fromRGB(234, 184, 146)
+			desc.HeadColor, desc.TorsoColor, desc.LeftArmColor, desc.RightArmColor = skin, Color3.fromRGB(90, 70, 50), skin, skin
+			desc.LeftLegColor, desc.RightLegColor = Color3.fromRGB(70, 56, 44), Color3.fromRGB(70, 56, 44)
+			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		end)
+		if ok and rig then
+			rig.Name = "Maniqui" .. i
+			local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart
+			root.Anchored = true
+			rig.Parent = folder
+			rig:PivotTo(CFrame.new(Vector3.new(-60 - 12 + (i - 1) * 8, Y + 3, 0)) * CFrame.Angles(0, math.pi, 0))
+			Inventory.Dress(rig, outfit)
+			local weapon = Items.Get(outfit.Weapon)
+			local humanoid = rig:FindFirstChildOfClass("Humanoid")
+			if weapon and humanoid then
+				humanoid:EquipTool(Combat.BuildWeapon(weapon, 0))
+			end
+		end
+	end
+
+	-- enemigos
+	local kinds = { "Slime", "SlimeRey", "Lobo", "Jabali", "Esqueleto", "Golem" }
+	local x = 170
+	for _, kind in kinds do
+		local ok, err = pcall(Enemies.BuildDisplay, kind, CFrame.new(Vector3.new(x, Y, 0)) * CFrame.Angles(0, math.pi * 0.85, 0), folder)
+		if not ok then
+			warn("[Vitrina] " .. kind .. ": " .. tostring(err))
+		end
+		x += kind == "Esqueleto" and 18 or 10
+	end
+end
+
 function DevTools.Start()
 	if not RunService:IsStudio() then
 		return
@@ -1239,6 +1333,12 @@ function DevTools.Start()
 				table.remove(history, 1)
 			end
 			remote:FireAllClients(entry[1], entry[2])
+		end
+	end)
+	task.delay(2, function()
+		local ok, err = pcall(buildShowcase)
+		if not ok then
+			warn("[Vitrina] " .. tostring(err))
 		end
 	end)
 	game:GetService("Players").PlayerAdded:Connect(function(player)
@@ -1670,27 +1770,45 @@ local function buildWeapon(item: any, upgrade: number): Tool
 
 	local color = item.Color or Color3.fromRGB(200, 200, 210)
 	local material = item.Material or Enum.Material.Metal
-	local wood = Color3.fromRGB(90, 60, 40)
-	local gold = Color3.fromRGB(220, 180, 70)
+	local rarityColor = Items.Rarities[item.Rarity].Color
+	local rarityOrder = Items.Rarities[item.Rarity].Order
+	local isMetal = material == Enum.Material.Metal
+	local wood = Color3.fromRGB(92, 62, 40)
+	local leather = Color3.fromRGB(70, 44, 30)
+	local gold = Color3.fromRGB(212, 172, 76)
+	local iron = Color3.fromRGB(88, 90, 98)
+	-- las armas buenas llevan guarnición dorada; las normales, de hierro
+	local trim = rarityOrder >= 2 and gold or iron
+	-- filo: un tono más claro que la hoja
+	local edge = color:Lerp(Color3.new(1, 1, 1), isMetal and 0.45 or 0.2)
+	local fuller = color:Lerp(Color3.new(0, 0, 0), 0.25)
 
+	-- El Handle es solo el punto de agarre; todo lo que se ve son piezas soldadas a él
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.2, 0.2, 0.2)
+	handle.Transparency = 1
 	handle.CanCollide = false
 	handle.Massless = true
 	handle.Parent = tool
 
-	local function piece(size: Vector3, offset: CFrame, c: Color3, mat: Enum.Material, shape: Enum.PartType?): BasePart
-		local p = Instance.new("Part")
+	local function piece(size: Vector3, offset: CFrame, c: Color3, mat: Enum.Material, shape: Enum.PartType?, class: string?): BasePart
+		local p = Instance.new(class or "Part") :: BasePart
 		p.Name = "Pieza"
 		p.Size = size
 		p.Color = c
 		p.Material = mat
 		if shape then
-			p.Shape = shape
+			(p :: Part).Shape = shape
 		end
 		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
 		p.Massless = true
 		p.CFrame = handle.CFrame * offset
+		if mat == Enum.Material.Metal or mat == Enum.Material.Foil then
+			p.Reflectance = 0.08
+		end
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = handle
 		weld.Part1 = p
@@ -1698,67 +1816,166 @@ local function buildWeapon(item: any, upgrade: number): Tool
 		p.Parent = tool
 		return p
 	end
+	-- cilindro a lo largo de Z (del agarre hacia la punta)
+	local function rod(z0: number, z1: number, d: number, c: Color3, mat: Enum.Material, y: number?): BasePart
+		return piece(Vector3.new(math.abs(z1 - z0), d, d), CFrame.new(0, y or 0, (z0 + z1) / 2) * CFrame.Angles(0, math.rad(90), 0), c, mat, Enum.PartType.Cylinder)
+	end
+	-- tramo recto entre dos puntos del plano YZ
+	local function beam(a: Vector3, b: Vector3, d: number, c: Color3, mat: Enum.Material): BasePart
+		local cf = CFrame.lookAt((a + b) / 2, b, Vector3.new(1, 0, 0))
+		return piece(Vector3.new((b - a).Magnitude, d, d), cf * CFrame.Angles(0, math.rad(90), 0), c, mat, Enum.PartType.Cylinder)
+	end
+	-- punta de hoja: dos cuñas que se juntan en z0 + len
+	local function tip(z0: number, len: number, width: number, thick: number, c: Color3, mat: Enum.Material, y: number?)
+		local yy = y or 0
+		piece(Vector3.new(thick, width / 2, len), CFrame.new(0, yy + width / 4, z0 + len / 2) * CFrame.Angles(0, math.pi, 0), c, mat, nil, "WedgePart")
+		piece(Vector3.new(thick, width / 2, len), CFrame.new(0, yy - width / 4, z0 + len / 2) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(0, 0, math.pi), c, mat, nil, "WedgePart")
+	end
+	-- empuñadura forrada con anillos
+	local function grip(z0: number, z1: number, d: number)
+		rod(z0, z1, d, leather, Enum.Material.Fabric)
+		local n = math.max(2, math.floor((z1 - z0) / 0.22))
+		for i = 1, n - 1 do
+			rod(z0 + (z1 - z0) * i / n - 0.03, z0 + (z1 - z0) * i / n + 0.03, d + 0.05, leather:Lerp(Color3.new(0, 0, 0), 0.35), Enum.Material.Fabric)
+		end
+	end
+	-- hoja recta con filos claros y acanaladura
+	local function blade(z0: number, z1: number, width: number, thick: number)
+		piece(Vector3.new(thick, width * 0.7, z1 - z0), CFrame.new(0, 0, (z0 + z1) / 2), color, material)
+		for _, s in { -1, 1 } do
+			piece(Vector3.new(thick * 0.55, width * 0.16, z1 - z0), CFrame.new(0, s * width * 0.42, (z0 + z1) / 2), edge, material)
+		end
+		piece(Vector3.new(thick + 0.02, width * 0.14, (z1 - z0) * 0.8), CFrame.new(0, 0, z0 + (z1 - z0) * 0.42), fuller, material)
+		tip(z1, width * 1.2, width, thick, color, material)
+	end
+	local function gem(pos: Vector3, size: number)
+		local g = piece(Vector3.one * size, CFrame.new(pos), rarityColor, Enum.Material.Neon, Enum.PartType.Ball)
+		if rarityOrder >= 3 then
+			local l = Instance.new("PointLight")
+			l.Color = rarityColor
+			l.Range = 5
+			l.Brightness = 0.8
+			l.Parent = g
+		end
+		return g
+	end
 
 	local tipZ = 2.3 -- dónde empieza y acaba la estela
 	local baseZ = -0.9
 	local t = item.WeaponType
 	if t == "Espada" then
-		handle.Size = Vector3.new(0.25, 0.7, 4.6)
-		handle.Color = color
-		handle.Material = material
-		piece(Vector3.new(0.4, 2, 0.35), CFrame.new(0, 0, -1.25), gold, Enum.Material.Metal)
-		piece(Vector3.new(0.3, 0.3, 1.3), CFrame.new(0, 0, -2.05), wood, Enum.Material.Fabric)
-		piece(Vector3.new(0.45, 0.45, 0.45), CFrame.new(0, 0, -2.8), gold, Enum.Material.Metal, Enum.PartType.Ball)
+		grip(-2.75, -1.4, 0.3)
+		piece(Vector3.one * 0.48, CFrame.new(0, 0, -2.9), trim, Enum.Material.Metal, Enum.PartType.Ball)
+		-- guarda con los extremos curvados hacia la hoja
+		piece(Vector3.new(0.32, 1.5, 0.28), CFrame.new(0, 0, -1.28), trim, Enum.Material.Metal)
+		for _, s in { -1, 1 } do
+			piece(Vector3.new(0.26, 0.45, 0.24), CFrame.new(0, s * 0.85, -1.18) * CFrame.Angles(math.rad(s * -35), 0, 0), trim, Enum.Material.Metal)
+			piece(Vector3.one * 0.26, CFrame.new(0, s * 1.02, -1.02), trim, Enum.Material.Metal, Enum.PartType.Ball)
+		end
+		piece(Vector3.new(0.3, 0.7, 0.4), CFrame.new(0, 0, -1.05), trim, Enum.Material.Metal)
+		gem(Vector3.new(0, 0, -1.28), 0.26)
+		blade(-0.85, 2.0, 0.62, 0.12)
+		tipZ = 2.6
 	elseif t == "Daga" then
-		handle.Size = Vector3.new(0.3, 0.3, 1.2)
-		handle.Color = wood
-		handle.Material = Enum.Material.Fabric
 		tool.GripPos = Vector3.new(0, 0, 0)
-		piece(Vector3.new(0.2, 0.55, 2), CFrame.new(0, 0, 1.6), color, material)
-		piece(Vector3.new(0.35, 1.3, 0.3), CFrame.new(0, 0, 0.6), gold, Enum.Material.Metal)
-		tipZ, baseZ = 2.5, 0.7
+		grip(-0.45, 0.4, 0.26)
+		piece(Vector3.one * 0.36, CFrame.new(0, 0, -0.58), trim, Enum.Material.Metal, Enum.PartType.Ball)
+		for _, s in { -1, 1 } do
+			piece(Vector3.new(0.2, 0.55, 0.2), CFrame.new(0, s * 0.3, 0.52) * CFrame.Angles(math.rad(s * 30), 0, 0), trim, Enum.Material.Metal)
+		end
+		gem(Vector3.new(0, 0, 0.5), 0.2)
+		blade(0.6, 1.85, 0.46, 0.1)
+		tipZ, baseZ = 2.3, 0.7
 	elseif t == "Hacha" then
-		handle.Size = Vector3.new(0.35, 0.35, 5)
-		handle.Color = wood
-		handle.Material = Enum.Material.Wood
-		piece(Vector3.new(0.3, 2.4, 1.6), CFrame.new(0, 0.9, 1.8), color, material)
-		piece(Vector3.new(0.32, 1, 1.2), CFrame.new(0, -0.5, 1.8), color, material)
+		rod(-2.6, 2.5, 0.32, wood, Enum.Material.Wood)
+		grip(-2.5, -1.3, 0.36)
+		rod(2.45, 2.7, 0.42, iron, Enum.Material.Metal)
+		-- ojo del hacha y hoja en media luna
+		piece(Vector3.new(0.5, 0.75, 0.85), CFrame.new(0, 0.05, 1.8), iron, Enum.Material.Metal)
+		piece(Vector3.new(0.18, 0.85, 0.7), CFrame.new(0, 0.7, 1.8), color, material)
+		piece(Vector3.new(1.95, 0.14, 0.14), CFrame.new(0, 1.15, 1.8) * CFrame.Angles(0, 0, math.rad(90)), color, material, Enum.PartType.Cylinder)
+		piece(Vector3.new(0.12, 2.05, 2.05), CFrame.new(0, 1.2, 1.8), edge, material, Enum.PartType.Cylinder)
+		piece(Vector3.new(0.16, 1.9, 1.9), CFrame.new(0, 1.15, 1.8), color, material, Enum.PartType.Cylinder)
+		-- pico trasero
+		piece(Vector3.new(0.22, 0.7, 0.5), CFrame.new(0, -0.6, 1.8) * CFrame.Angles(math.pi, 0, 0), iron, Enum.Material.Metal, nil, "WedgePart")
+		gem(Vector3.new(0, 0.05, 1.8), 0.22)
 		tipZ, baseZ = 2.6, 1
 	elseif t == "Lanza" then
-		handle.Size = Vector3.new(0.3, 0.3, 8)
-		handle.Color = wood
-		handle.Material = Enum.Material.Wood
 		tool.GripPos = Vector3.new(0, 0, -0.5)
-		piece(Vector3.new(0.25, 0.8, 1.8), CFrame.new(0, 0, 4.7), color, material)
-		piece(Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, 0, 3.8), gold, Enum.Material.Metal)
-		tipZ, baseZ = 5.5, 3
+		rod(-4, 4.2, 0.28, wood, Enum.Material.Wood)
+		grip(-1.2, 0.3, 0.32)
+		rod(-4.15, -3.8, 0.34, iron, Enum.Material.Metal)
+		for _, z in { 2.2, 2.8, 3.4 } do
+			rod(z, z + 0.08, 0.33, trim, Enum.Material.Metal)
+		end
+		rod(3.9, 4.45, 0.36, iron, Enum.Material.Metal)
+		-- hoja de hoja de laurel
+		tip(4.45, 0.45, 0.62, 0.12, color, material)
+		piece(Vector3.new(0.12, 0.62, 0.2), CFrame.new(0, 0, 4.95), color, material)
+		tip(5.05, 1.1, 0.62, 0.12, color, material)
+		piece(Vector3.new(0.14, 0.1, 1.3), CFrame.new(0, 0, 5.3), edge, material)
+		-- borla
+		for i = 0, 4 do
+			local a = i / 5 * math.pi * 2
+			piece(Vector3.new(0.08, 0.08, 0.6), CFrame.new(0, math.cos(a) * 0.16, 3.6) * CFrame.Angles(math.sin(a) * 0.4, 0, 0), rarityColor:Lerp(Color3.fromRGB(150, 30, 30), 0.5), Enum.Material.Fabric)
+		end
+		tipZ, baseZ = 6, 4.4
 	elseif t == "Martillo" then
-		handle.Size = Vector3.new(0.4, 0.4, 5)
-		handle.Color = wood
-		handle.Material = Enum.Material.Wood
-		piece(Vector3.new(1.6, 1.6, 2.8), CFrame.new(0, 0, 2.6) * CFrame.Angles(0, math.rad(90), 0), color, material)
-		piece(Vector3.new(1.8, 0.3, 1.8), CFrame.new(0, 0, 2.6), gold, Enum.Material.Metal)
+		rod(-2.6, 2.3, 0.36, wood, Enum.Material.Wood)
+		grip(-2.5, -1.2, 0.4)
+		piece(Vector3.one * 0.45, CFrame.new(0, 0, -2.7), iron, Enum.Material.Metal, Enum.PartType.Ball)
+		-- cabeza: bloque con bandas y caras de golpeo
+		piece(Vector3.new(1.3, 1.3, 2.4), CFrame.new(0, 0, 2.6) * CFrame.Angles(0, math.rad(90), 0), color, material)
+		for _, s in { -1, 1 } do
+			piece(Vector3.new(0.3, 1.5, 1.5), CFrame.new(s * 1.05, 0, 2.6), trim, Enum.Material.Metal)
+			piece(Vector3.new(0.2, 1.1, 1.1), CFrame.new(s * 1.3, 0, 2.6), color:Lerp(Color3.new(0, 0, 0), 0.15), material)
+		end
+		piece(Vector3.new(0.6, 1.38, 1.38), CFrame.new(0, 0, 2.6), trim, Enum.Material.Metal)
+		piece(Vector3.new(0.4, 0.4, 0.6), CFrame.new(0, 0, 3.55), iron, Enum.Material.Metal)
+		gem(Vector3.new(0, 0.7, 2.6), 0.3)
+		gem(Vector3.new(0, -0.7, 2.6), 0.3)
 		tipZ, baseZ = 3.4, 1.8
 	elseif t == "Arco" then
-		handle.Size = Vector3.new(0.3, 0.3, 1)
-		handle.Color = wood
-		handle.Material = Enum.Material.Fabric
 		tool.GripPos = Vector3.new(0, 0, 0)
-		-- dos brazos curvos y la cuerda
-		for _, side in { -1, 1 } do
-			piece(Vector3.new(0.25, 0.3, 2), CFrame.new(0, side * 0.2, side * 1.3) * CFrame.Angles(math.rad(side * 20), 0, 0), color, material)
-			piece(Vector3.new(0.22, 0.28, 1.4), CFrame.new(0, side * 0.9, side * 2.75) * CFrame.Angles(math.rad(side * 45), 0, 0), color, material)
+		-- brazos curvos hechos por tramos, más finos hacia las puntas
+		local N = 7
+		local function bowPoint(s: number): Vector3
+			return Vector3.new(0, 1.25 * math.abs(s) ^ 1.7, 3.1 * s)
 		end
-		piece(Vector3.new(0.05, 0.05, 6.4), CFrame.new(0, 1.45, 0), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+		for i = 0, N - 1 do
+			for _, side in { -1, 1 } do
+				local a = bowPoint(side * i / N)
+				local b = bowPoint(side * (i + 1) / N)
+				beam(a, b, 0.3 - i * 0.025, color, material)
+			end
+		end
+		grip(-0.45, 0.45, 0.36)
+		for _, side in { -1, 1 } do
+			local p = bowPoint(side)
+			piece(Vector3.one * 0.2, CFrame.new(p), trim, Enum.Material.Metal, Enum.PartType.Ball)
+		end
+		local top = bowPoint(-1)
+		piece(Vector3.new(0.04, 0.04, 6.2), CFrame.new(0, top.Y, 0), Color3.fromRGB(235, 228, 210), Enum.Material.Fabric)
+		gem(Vector3.new(0, -0.22, 0), 0.2)
 		tipZ, baseZ = 3, -3
 	elseif t == "Baculo" then
-		handle.Size = Vector3.new(0.3, 0.3, 6)
-		handle.Color = wood
-		handle.Material = Enum.Material.Wood
 		tool.GripPos = Vector3.new(0, 0, -0.5)
-		local orb = piece(Vector3.new(1, 1, 1), CFrame.new(0, 0, 3.4), color, Enum.Material.Neon, Enum.PartType.Ball)
-		for i = 0, 2 do
-			piece(Vector3.new(0.2, 0.2, 1), CFrame.new(0, 0, 3.2) * CFrame.Angles(0, 0, i * 2.1) * CFrame.new(0, 0.5, 0) * CFrame.Angles(math.rad(-25), 0, 0), gold, Enum.Material.Metal)
+		rod(-3, 2.9, 0.28, wood, Enum.Material.Wood)
+		grip(-0.9, 0.5, 0.32)
+		rod(-3.15, -2.9, 0.32, trim, Enum.Material.Metal)
+		-- espiral de metal subiendo hasta la cabeza
+		for i = 0, 7 do
+			local a = i * 0.9
+			piece(Vector3.new(0.1, 0.1, 0.3), CFrame.new(math.cos(a) * 0.16, math.sin(a) * 0.16, 1.6 + i * 0.16) * CFrame.Angles(0, 0, a), trim, Enum.Material.Metal)
+		end
+		rod(2.8, 3.05, 0.42, trim, Enum.Material.Metal)
+		local orb = piece(Vector3.one * 0.85, CFrame.new(0, 0, 3.6), color, Enum.Material.Neon, Enum.PartType.Ball)
+		piece(Vector3.one * 1.15, CFrame.new(0, 0, 3.6), color, Enum.Material.Glass, Enum.PartType.Ball).Transparency = 0.6
+		for i = 0, 3 do
+			local a = i * math.pi / 2
+			local dir = Vector3.new(math.cos(a), math.sin(a), 0)
+			beam(Vector3.new(0, 0, 3) + dir * 0.15, Vector3.new(0, 0, 3.3) + dir * 0.6, 0.12, trim, Enum.Material.Metal)
+			beam(Vector3.new(0, 0, 3.3) + dir * 0.6, Vector3.new(0, 0, 4.05) + dir * 0.4, 0.1, trim, Enum.Material.Metal)
 		end
 		local light = Instance.new("PointLight")
 		light.Color = color
@@ -1778,10 +1995,7 @@ local function buildWeapon(item: any, upgrade: number): Tool
 	end
 
 	-- brillo de las armas de mejor rareza o muy mejoradas
-	local rarity = Items.Rarities[item.Rarity].Order
-	if material == Enum.Material.Metal and t ~= "Arco" then
-		handle.Reflectance = 0.2
-	end
+	local rarity = rarityOrder
 	if rarity >= 3 or upgrade >= 3 then
 		local sparkle = Instance.new("ParticleEmitter")
 		sparkle.Color = ColorSequence.new(color, Items.Rarities[item.Rarity].Color)
@@ -1813,6 +2027,8 @@ local function buildWeapon(item: any, upgrade: number): Tool
 	trail.Parent = handle
 	return tool
 end
+
+Combat.BuildWeapon = buildWeapon
 
 -- Da al jugador el arma que tiene equipada (y quita la anterior)
 function Combat.GiveWeapon(player: Player)
@@ -2552,37 +2768,49 @@ function Builders.Slime(root: BasePart, big: boolean): (number, number)
 end
 
 function Builders.Lobo(root: BasePart): (number, number)
-	local fur = Color3.fromRGB(62, 64, 80)
-	local dark = Color3.fromRGB(35, 36, 46)
-	local light = Color3.fromRGB(120, 122, 140)
-	local eyeColor = Color3.fromRGB(255, 70, 50)
+	local fur = Color3.fromRGB(78, 80, 92)
+	local dark = Color3.fromRGB(42, 42, 52)
+	local light = Color3.fromRGB(150, 150, 160)
+	local eyeColor = Color3.fromRGB(255, 80, 50)
+	local SPH = Enum.MeshType.Sphere
+	local FAB = Enum.Material.Fabric
 	root.Size = Vector3.new(2, 2, 4.5)
-	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(2, 1.9, 4.2), Color = fur, Material = Enum.Material.Fabric }, CFrame.new())
-	weldPart(root, { Name = "Pecho", Size = Vector3.new(2.3, 2.3, 1.8), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(0, 0.15, -1.6), body)
-	weldPart(root, { Name = "Vientre", Size = Vector3.new(1.6, 0.4, 3.4), Color = light, Material = Enum.Material.Fabric }, CFrame.new(0, -0.9, 0), body)
-	for i = 0, 4 do
-		weldPart(root, { ClassName = "WedgePart", Name = "Melena", Size = Vector3.new(0.5, 0.7, 1), Color = dark, Material = Enum.Material.Fabric }, CFrame.new(0, 1.25, -1.8 + i * 0.8) * CFrame.Angles(0, math.pi, 0), body)
+	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(1.9, 1.8, 4.2), Mesh = SPH, Color = fur, Material = FAB }, CFrame.new(0, 0, 0.2))
+	weldPart(root, { Name = "Pecho", Size = Vector3.new(2.2, 2.3, 2.2), Mesh = SPH, Color = fur, Material = FAB }, CFrame.new(0, 0.2, -1.4), body)
+	weldPart(root, { Name = "Vientre", Size = Vector3.new(1.4, 0.9, 3), Mesh = SPH, Color = light, Material = FAB }, CFrame.new(0, -0.55, -0.4), body)
+	for _, x in { -1, 1 } do
+		weldPart(root, { Name = "Anca", Size = Vector3.new(0.9, 1.6, 1.5), Mesh = SPH, Color = fur, Material = FAB }, CFrame.new(x * 0.62, -0.15, 1.5), body)
 	end
-	local head = weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.7, 1.6, 1.7), Color = fur, Material = Enum.Material.Fabric, Pivot = Vector3.new(0, -0.3, 0.8) }, CFrame.new(0, 0.8, -2.9), body, "Head")
-	weldPart(root, { Name = "Hocico", Size = Vector3.new(0.95, 0.75, 1.3), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(0, 0.45, -4.2), head)
-	weldPart(root, { Name = "Nariz", Size = Vector3.new(0.4, 0.3, 0.2), Color = Color3.fromRGB(15, 15, 18) }, CFrame.new(0, 0.7, -4.85), head)
-	weldPart(root, { Name = "Mandibula", Size = Vector3.new(0.8, 0.25, 1.1), Color = dark }, CFrame.new(0, 0.05, -4.1), head)
-	for _, x in { -0.3, 0.3 } do
-		weldPart(root, { ClassName = "WedgePart", Name = "Colmillo", Size = Vector3.new(0.12, 0.3, 0.12), Color = Color3.new(1, 1, 1) }, CFrame.new(x, 0.15, -4.7) * CFrame.Angles(math.pi, 0, 0), head)
+	-- pelo erizado: lomo y collar alrededor del cuello
+	for i = 0, 6 do
+		weldPart(root, { ClassName = "WedgePart", Name = "Pelo", Size = Vector3.new(0.4, 0.55 - i * 0.04, 0.8), Color = dark, Material = FAB }, CFrame.new(0, 1.05 - i * 0.05, -1.8 + i * 0.55) * CFrame.Angles(math.rad(-10), math.pi, 0), body)
 	end
-	for _, x in { -0.55, 0.55 } do
-		weldPart(root, { ClassName = "WedgePart", Name = "Oreja", Size = Vector3.new(0.35, 0.9, 0.5), Color = dark, Material = Enum.Material.Fabric }, CFrame.new(x, 1.95, -2.6), head)
-		local eye = weldPart(root, { Name = "Ojo", Size = Vector3.new(0.32, 0.2, 0.1), Color = eyeColor, Material = Enum.Material.Neon }, CFrame.new(x * 0.75, 1.05, -3.76), head)
+	for i = 0, 9 do
+		local a = i / 10 * math.pi * 2
+		weldPart(root, { ClassName = "WedgePart", Name = "Melena", Size = Vector3.new(0.5, 0.5, 0.9), Color = i % 2 == 0 and dark or fur, Material = FAB }, CFrame.new(0, 0.5, -2.2) * CFrame.Angles(0, 0, a) * CFrame.new(0, 1.05, 0) * CFrame.Angles(math.rad(-15), math.pi, 0), body)
+	end
+	local head = weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.55, 1.45, 1.6), Mesh = SPH, Color = fur, Material = FAB, Pivot = Vector3.new(0, -0.3, 0.8) }, CFrame.new(0, 0.85, -2.85), body, "Head")
+	weldPart(root, { Name = "Hocico", Size = Vector3.new(0.78, 0.6, 1.3), Color = fur, Material = FAB }, CFrame.new(0, 0.5, -3.95), head)
+	weldPart(root, { ClassName = "WedgePart", Name = "Frente", Size = Vector3.new(0.78, 0.4, 1.3), Color = dark, Material = FAB }, CFrame.new(0, 1, -3.95), head)
+	weldPart(root, { Name = "Nariz", Size = Vector3.new(0.34, 0.26, 0.26), Mesh = SPH, Color = Color3.fromRGB(15, 15, 18) }, CFrame.new(0, 0.82, -4.62), head)
+	weldPart(root, { Name = "Mandibula", Size = Vector3.new(0.66, 0.22, 1.1), Color = dark, Material = FAB }, CFrame.new(0, 0.1, -3.9), head)
+	for _, x in { -0.25, 0.25 } do
+		weldPart(root, { ClassName = "WedgePart", Name = "Colmillo", Size = Vector3.new(0.1, 0.28, 0.1), Color = Color3.fromRGB(240, 236, 220) }, CFrame.new(x, 0.12, -4.4) * CFrame.Angles(math.pi, 0, 0), head)
+	end
+	for _, x in { -1, 1 } do
+		weldPart(root, { ClassName = "WedgePart", Name = "Oreja", Size = Vector3.new(0.32, 0.85, 0.45), Color = dark, Material = FAB }, CFrame.new(x * 0.45, 1.85, -2.55) * CFrame.Angles(0, 0, math.rad(-x * 12)), head)
+		weldPart(root, { ClassName = "WedgePart", Name = "Mejilla", Size = Vector3.new(0.4, 0.5, 0.7), Color = light, Material = FAB }, CFrame.new(x * 0.72, 0.5, -2.7) * CFrame.Angles(0, x * math.rad(-90), 0), head)
+		local eye = weldPart(root, { Name = "Ojo", Size = Vector3.new(0.3, 0.14, 0.1), Color = eyeColor, Material = Enum.Material.Neon }, CFrame.new(x * 0.33, 1.08, -3.58) * CFrame.Angles(0, 0, math.rad(x * 15)), head)
 		if x > 0 then
 			addLight(eye, eyeColor, 6, 1.5)
 		end
 	end
-	for _, leg in { { -0.7, -1.6, "LegA" }, { 0.7, -1.6, "LegB" }, { -0.7, 1.5, "LegB" }, { 0.7, 1.5, "LegA" } } do
-		local l = weldPart(root, { Name = "Pata", Size = Vector3.new(0.6, 1.7, 0.7), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(leg[1], -1.45, leg[2]), body, leg[3])
-		weldPart(root, { Name = "Zarpa", Size = Vector3.new(0.7, 0.3, 0.9), Color = dark }, CFrame.new(leg[1], -2.25, leg[2] - 0.1), l)
+	for _, leg in { { -0.6, -1.5, "LegA" }, { 0.6, -1.5, "LegB" }, { -0.62, 1.6, "LegB" }, { 0.62, 1.6, "LegA" } } do
+		local l = weldPart(root, { Name = "Pata", Size = Vector3.new(0.48, 1.8, 0.55), Color = fur, Material = FAB }, CFrame.new(leg[1], -1.45, leg[2]), body, leg[3])
+		weldPart(root, { Name = "Zarpa", Size = Vector3.new(0.6, 0.3, 0.8), Mesh = SPH, Color = dark, Material = FAB }, CFrame.new(leg[1], -2.28, leg[2] - 0.12), l)
 	end
-	local tail = weldPart(root, { Name = "Cola", Size = Vector3.new(0.5, 0.5, 1.6), Color = fur, Material = Enum.Material.Fabric, Pivot = Vector3.new(0, 0, -0.8) }, CFrame.new(0, 0.6, 2.7) * CFrame.Angles(math.rad(30), 0, 0), body, "Tail")
-	weldPart(root, { Name = "PuntaCola", Size = Vector3.new(0.4, 0.4, 1), Color = light, Material = Enum.Material.Fabric }, CFrame.new(0, 1.25, 3.85) * CFrame.Angles(math.rad(30), 0, 0), tail)
+	local tail = weldPart(root, { Name = "Cola", Size = Vector3.new(0.6, 0.6, 2), Mesh = SPH, Color = fur, Material = FAB, Pivot = Vector3.new(0, 0, -1) }, CFrame.new(0, 0.55, 3) * CFrame.Angles(math.rad(35), 0, 0), body, "Tail")
+	weldPart(root, { Name = "PuntaCola", Size = Vector3.new(0.45, 0.45, 0.9), Mesh = SPH, Color = light, Material = FAB }, CFrame.new(0, 1.15, 3.85) * CFrame.Angles(math.rad(35), 0, 0), tail)
 	return 2.4, 2.4
 end
 
@@ -2638,23 +2866,34 @@ function Builders.Esqueleto(root: BasePart): (number, number)
 end
 
 function Builders.Jabali(root: BasePart): (number, number)
-	local fur = Color3.fromRGB(110, 75, 50)
-	local dark = Color3.fromRGB(70, 45, 30)
-	local tusk = Color3.fromRGB(240, 235, 215)
+	local fur = Color3.fromRGB(104, 72, 50)
+	local dark = Color3.fromRGB(58, 40, 28)
+	local tusk = Color3.fromRGB(240, 232, 210)
+	local SPH = Enum.MeshType.Sphere
+	local FAB = Enum.Material.Fabric
 	root.Size = Vector3.new(2.4, 2.2, 4)
-	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(2.4, 2.2, 3.8), Color = fur, Material = Enum.Material.Fabric }, CFrame.new())
-	weldPart(root, { Name = "Lomo", Size = Vector3.new(0.6, 0.6, 3.2), Color = dark, Material = Enum.Material.Fabric }, CFrame.new(0, 1.2, 0), body)
-	local head = weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.8, 1.7, 1.6), Color = fur, Material = Enum.Material.Fabric, Pivot = Vector3.new(0, 0, 0.8) }, CFrame.new(0, 0.2, -2.5), body, "Head")
-	weldPart(root, { Name = "Hocico", Size = Vector3.new(1, 0.8, 0.6), Color = Color3.fromRGB(200, 140, 130) }, CFrame.new(0, -0.1, -3.5), head)
-	for _, x in { -0.55, 0.55 } do
-		weldPart(root, { ClassName = "WedgePart", Name = "Colmillo", Size = Vector3.new(0.18, 0.7, 0.3), Color = tusk }, CFrame.new(x, 0.1, -3.4) * CFrame.Angles(math.rad(-20), 0, 0), head)
-		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.22, 0.22, 0.1), Color = Color3.fromRGB(20, 10, 10) }, CFrame.new(x * 0.8, 0.55, -3.31), head)
-		weldPart(root, { ClassName = "WedgePart", Name = "Oreja", Size = Vector3.new(0.3, 0.6, 0.4), Color = dark }, CFrame.new(x, 1.25, -2.2), head)
+	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(2.4, 2.2, 4), Mesh = SPH, Color = fur, Material = FAB }, CFrame.new(0, 0, 0.2))
+	weldPart(root, { Name = "Joroba", Size = Vector3.new(2.5, 2.6, 2.2), Mesh = SPH, Color = fur:Lerp(dark, 0.3), Material = FAB }, CFrame.new(0, 0.35, -1), body)
+	-- cerdas del lomo
+	for i = 0, 8 do
+		for _, x in { -0.18, 0.18 } do
+			weldPart(root, { ClassName = "WedgePart", Name = "Cerda", Size = Vector3.new(0.22, 0.5 - math.abs(i - 3) * 0.04, 0.5), Color = dark, Material = FAB }, CFrame.new(x, 1.45 - math.abs(i - 2.5) * 0.08, -1.8 + i * 0.42) * CFrame.Angles(0, math.pi, math.rad(x * 60)), body)
+		end
 	end
-	for _, leg in { { -0.75, -1.3, "LegA" }, { 0.75, -1.3, "LegB" }, { -0.75, 1.3, "LegB" }, { 0.75, 1.3, "LegA" } } do
-		weldPart(root, { Name = "Pata", Size = Vector3.new(0.6, 1.3, 0.6), Color = dark }, CFrame.new(leg[1], -1.4, leg[2]), body, leg[3])
+	local head = weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.7, 1.6, 1.8), Mesh = SPH, Color = fur, Material = FAB, Pivot = Vector3.new(0, 0, 0.8) }, CFrame.new(0, 0.1, -2.4), body, "Head")
+	weldPart(root, { Name = "Hocico", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 0.95, 0.95), Color = fur:Lerp(Color3.fromRGB(190, 130, 120), 0.4), Material = FAB }, CFrame.new(0, -0.2, -3.35) * CFrame.Angles(0, math.rad(90), 0), head)
+	weldPart(root, { Name = "Morro", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 0.9, 0.9), Color = Color3.fromRGB(170, 110, 105) }, CFrame.new(0, -0.2, -3.82) * CFrame.Angles(0, math.rad(90), 0), head)
+	for _, x in { -1, 1 } do
+		weldPart(root, { Name = "Fosa", Size = Vector3.new(0.14, 0.2, 0.05), Color = Color3.fromRGB(60, 30, 30) }, CFrame.new(x * 0.16, -0.18, -3.88), head)
+		weldPart(root, { ClassName = "WedgePart", Name = "Colmillo", Size = Vector3.new(0.14, 0.6, 0.22), Color = tusk }, CFrame.new(x * 0.48, -0.15, -3.45) * CFrame.Angles(math.rad(-25), 0, math.rad(x * 15)), head)
+		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.18, 0.18, 0.18), Mesh = SPH, Color = Color3.fromRGB(20, 10, 10) }, CFrame.new(x * 0.5, 0.42, -3.05), head)
+		weldPart(root, { ClassName = "WedgePart", Name = "Oreja", Size = Vector3.new(0.22, 0.6, 0.5), Color = dark, Material = FAB }, CFrame.new(x * 0.6, 0.95, -2.1) * CFrame.Angles(math.rad(-20), 0, math.rad(x * -25)), head)
 	end
-	weldPart(root, { Name = "Cola", Size = Vector3.new(0.2, 0.2, 0.8), Color = dark, Pivot = Vector3.new(0, 0, -0.4) }, CFrame.new(0, 0.6, 2.2) * CFrame.Angles(math.rad(-30), 0, 0), body, "Tail")
+	for _, leg in { { -0.7, -1.2, "LegA" }, { 0.7, -1.2, "LegB" }, { -0.7, 1.3, "LegB" }, { 0.7, 1.3, "LegA" } } do
+		local l = weldPart(root, { Name = "Pata", Size = Vector3.new(0.55, 1.3, 0.6), Color = dark, Material = FAB }, CFrame.new(leg[1], -1.4, leg[2]), body, leg[3])
+		weldPart(root, { Name = "Pezuna", Size = Vector3.new(0.6, 0.28, 0.66), Color = Color3.fromRGB(30, 24, 20) }, CFrame.new(leg[1], -2.0, leg[2] - 0.04), l)
+	end
+	weldPart(root, { Name = "Cola", Size = Vector3.new(0.15, 0.15, 0.8), Color = dark, Pivot = Vector3.new(0, 0, -0.4) }, CFrame.new(0, 0.6, 2.4) * CFrame.Angles(math.rad(-30), 0, 0), body, "Tail")
 	return 2.15, 2.2
 end
 
@@ -2711,6 +2950,29 @@ function Builders.Golem(root: BasePart): (number, number)
 		weldPart(root, { Name = "Musgo", Size = Vector3.new(rng:NextNumber(1, 3), 0.35, rng:NextNumber(1, 2.5)), Color = Color3.fromRGB(70, 125, 60), Material = Enum.Material.Grass }, CFrame.new(rng:NextNumber(-3.5, 3.5), 4.85, rng:NextNumber(-2.5, 2.5)) * CFrame.Angles(0, i, 0), body)
 	end
 	return 9.6, 6
+end
+
+-- Modelo quieto de un enemigo (para la vitrina de pruebas de Studio)
+function Enemies.BuildDisplay(kind: string, cf: CFrame, parent: Instance): Model
+	local m = Instance.new("Model")
+	m.Name = kind
+	local root = Instance.new("Part")
+	root.Name = "HitBox"
+	root.Anchored = true
+	root.CanCollide = false
+	root.Transparency = 1
+	root.CFrame = cf
+	root.Parent = m
+	m.PrimaryPart = root
+	m.Parent = parent
+	local offset
+	if kind == "Slime" or kind == "SlimeRey" then
+		offset = Builders.Slime(root, kind == "SlimeRey")
+	else
+		offset = Builders[kind](root)
+	end
+	m:PivotTo(cf + Vector3.new(0, offset, 0))
+	return m
 end
 
 ----------------------------------------------------------------------
@@ -3983,6 +4245,7 @@ local function attach(parentPart: BasePart, folder: Instance, size: Vector3, off
 	p.CanQuery = false
 	p.CanTouch = false
 	p.Massless = true
+	p.CastShadow = false
 	p.CFrame = parentPart.CFrame * offset
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = parentPart
@@ -3998,6 +4261,12 @@ function Inventory.UpdateGear(player: Player)
 	if not data or not character then
 		return
 	end
+	Inventory.Dress(character, data.Equipped)
+end
+
+-- Pone sobre un personaje (o un maniquí) el equipo de la tabla equipped
+function Inventory.Dress(character: Model, equipped: { [string]: any })
+	local data = { Equipped = equipped }
 	local old = character:FindFirstChild("EquipoVisual")
 	if old then
 		old:Destroy()
@@ -4013,39 +4282,64 @@ function Inventory.UpdateGear(player: Player)
 	local headItem = Items.Get(data.Equipped.Head)
 	if head and headItem then
 		local c = headItem.Color or Color3.new(0.7, 0.7, 0.7)
+		local accent = Items.RarityColor(headItem)
+		local trim = c:Lerp(Color3.fromRGB(212, 172, 76), 0.6)
 		if headItem.Style == "Pesada" then
-			attach(head, folder, Vector3.new(1.35, 0.75, 1.35), CFrame.new(0, 0.42, 0), c, Enum.Material.Metal)
-			attach(head, folder, Vector3.new(1.4, 0.25, 1.4), CFrame.new(0, 0.05, 0), c, Enum.Material.Metal)
-			attach(head, folder, Vector3.new(0.2, 0.6, 1.1), CFrame.new(0, 0.95, 0), Items.RarityColor(headItem), Enum.Material.Neon)
-			-- protector de la nariz
-			attach(head, folder, Vector3.new(0.2, 0.6, 0.15), CFrame.new(0, 0.05, -0.68), c, Enum.Material.Metal)
+			-- yelmo redondo con banda, nasal, carrilleras y cresta
+			attach(head, folder, Vector3.new(1.42, 1.25, 1.48), CFrame.new(0, 0.3, 0.04), c, Enum.Material.Metal, Enum.PartType.Ball)
+			attach(head, folder, Vector3.new(0.22, 1.5, 1.52), CFrame.new(0, 0.12, 0.04) * CFrame.Angles(0, 0, math.rad(90)), trim, Enum.Material.Metal, Enum.PartType.Cylinder)
+			attach(head, folder, Vector3.new(0.18, 0.62, 0.14), CFrame.new(0, -0.08, -0.72), trim, Enum.Material.Metal)
+			for _, x in { -1, 1 } do
+				attach(head, folder, Vector3.new(0.12, 0.62, 0.62), CFrame.new(x * 0.7, -0.22, -0.08) * CFrame.Angles(math.rad(-8), 0, math.rad(x * 6)), c, Enum.Material.Metal)
+			end
+			for i = 0, 6 do
+				attach(head, folder, Vector3.new(0.14, 0.32 + math.sin(i / 6 * math.pi) * 0.22, 0.22), CFrame.new(0, 0.98 + math.sin(i / 6 * math.pi) * 0.12, -0.55 + i * 0.2), accent, Enum.Material.Fabric)
+			end
 		else
-			attach(head, folder, Vector3.new(1.45, 1.2, 1.4), CFrame.new(0, 0.2, 0.12), c, Enum.Material.Fabric)
-			attach(head, folder, Vector3.new(1.2, 0.3, 0.2), CFrame.new(0, 0.62, -0.58), Items.RarityColor(headItem), Enum.Material.Fabric)
+			-- capucha que deja ver la cara, con pico atrás
+			attach(head, folder, Vector3.new(1.5, 1.48, 1.45), CFrame.new(0, 0.16, 0.3), c, Enum.Material.Fabric, Enum.PartType.Ball)
+			attach(head, folder, Vector3.new(0.5, 0.6, 0.7), CFrame.new(0, 0.55, 0.85) * CFrame.Angles(math.rad(-35), 0, 0), c, Enum.Material.Fabric, nil)
+			attach(head, folder, Vector3.new(1.55, 0.14, 0.14), CFrame.new(0, 0.62, -0.38) * CFrame.Angles(math.rad(-20), 0, 0), accent, Enum.Material.Fabric)
+			attach(head, folder, Vector3.new(1.9, 0.5, 1.5), CFrame.new(0, -0.62, 0.12), c:Lerp(Color3.new(0, 0, 0), 0.15), Enum.Material.Fabric)
 		end
 	end
 
 	local bodyItem = Items.Get(data.Equipped.Body)
 	if torso and bodyItem then
 		local c = bodyItem.Color or Color3.new(0.7, 0.7, 0.7)
+		local accent = Items.RarityColor(bodyItem)
+		local trim = c:Lerp(Color3.fromRGB(212, 172, 76), 0.6)
 		local h = isR15 and 1.6 or 2
 		if bodyItem.Style == "Pesada" then
-			attach(torso, folder, Vector3.new(2.15, h * 0.9, 1.2), CFrame.new(0, 0.05, 0), c, Enum.Material.Metal)
-			attach(torso, folder, Vector3.new(0.6, 0.6, 0.15), CFrame.new(0, 0.2, -0.62), Items.RarityColor(bodyItem), Enum.Material.Neon)
+			-- peto con arista, cinturón, hombreras de láminas y tabardo
+			attach(torso, folder, Vector3.new(2.12, h * 0.92, 1.16), CFrame.new(0, 0.02, 0), c, Enum.Material.Metal)
+			attach(torso, folder, Vector3.new(0.16, h * 0.85, 0.1), CFrame.new(0, 0.05, -0.6), trim, Enum.Material.Metal)
+			attach(torso, folder, Vector3.new(2.16, 0.26, 1.2), CFrame.new(0, -h * 0.4, 0), Color3.fromRGB(60, 40, 28), Enum.Material.Fabric)
+			attach(torso, folder, Vector3.new(0.4, 0.3, 0.1), CFrame.new(0, -h * 0.4, -0.62), trim, Enum.Material.Metal)
+			attach(torso, folder, Vector3.new(0.75, h * 0.95, 0.06), CFrame.new(0, -h * 0.72, -0.63), accent:Lerp(Color3.new(0, 0, 0), 0.35), Enum.Material.Fabric)
 			for _, x in { -1, 1 } do
-				attach(torso, folder, Vector3.new(1.2, 0.5, 1.3), CFrame.new(x * 1.35, h / 2 - 0.05, 0) * CFrame.Angles(0, 0, math.rad(-x * 15)), c, Enum.Material.Metal)
+				for i = 0, 2 do
+					attach(torso, folder, Vector3.new(1.15 - i * 0.12, 0.3, 1.32 - i * 0.1), CFrame.new(x * (1.25 + i * 0.06), h / 2 - 0.05 - i * 0.24, 0) * CFrame.Angles(0, 0, math.rad(-x * (18 + i * 6))), i == 0 and trim or c, Enum.Material.Metal)
+				end
 			end
 		else
-			attach(torso, folder, Vector3.new(2.1, h * 0.92, 1.12), CFrame.new(0, 0, 0), c, Enum.Material.Fabric)
-			attach(torso, folder, Vector3.new(2.1, 0.3, 1.15), CFrame.new(0, -h * 0.3, 0), Color3.fromRGB(70, 45, 30), Enum.Material.Fabric)
-			-- capa
-			attach(torso, folder, Vector3.new(1.9, h + 1.2, 0.12), CFrame.new(0, -0.5, 0.62) * CFrame.Angles(math.rad(5), 0, 0), c:Lerp(Color3.new(0, 0, 0), 0.3), Enum.Material.Fabric)
+			-- túnica, cinturón con hebilla, esclavina y capa
+			attach(torso, folder, Vector3.new(2.08, h * 0.94, 1.1), CFrame.new(0, 0, 0), c, Enum.Material.Fabric)
+			attach(torso, folder, Vector3.new(2.12, 0.28, 1.14), CFrame.new(0, -h * 0.32, 0), Color3.fromRGB(70, 45, 30), Enum.Material.Leather)
+			attach(torso, folder, Vector3.new(0.34, 0.3, 0.06), CFrame.new(0, -h * 0.32, -0.6), Color3.fromRGB(212, 172, 76), Enum.Material.Metal)
+			attach(torso, folder, Vector3.new(2.3, 0.5, 1.3), CFrame.new(0, h / 2 - 0.1, 0.02), c:Lerp(Color3.new(0, 0, 0), 0.25), Enum.Material.Fabric)
+			attach(torso, folder, Vector3.new(0.9, 0.12, 0.08), CFrame.new(0, h / 2 - 0.25, -0.67), accent, Enum.Material.Fabric)
+			attach(torso, folder, Vector3.new(1.95, h + 1.3, 0.1), CFrame.new(0, -0.55, 0.64) * CFrame.Angles(math.rad(6), 0, 0), c:Lerp(Color3.new(0, 0, 0), 0.35), Enum.Material.Fabric)
 		end
 	end
 
 	local amulet = Items.Get(data.Equipped.Amulet)
 	if torso and amulet then
-		local gem = attach(torso, folder, Vector3.new(0.35, 0.35, 0.35), CFrame.new(0, 0.45, -0.68), amulet.Color, Enum.Material.Neon, Enum.PartType.Ball)
+		for i = -3, 3 do
+			attach(torso, folder, Vector3.new(0.1, 0.1, 0.1), CFrame.new(i * 0.12, 0.6 + math.abs(i) * 0.07, -0.6), Color3.fromRGB(212, 172, 76), Enum.Material.Metal, Enum.PartType.Ball)
+		end
+		attach(torso, folder, Vector3.new(0.32, 0.42, 0.12), CFrame.new(0, 0.42, -0.62), Color3.fromRGB(212, 172, 76), Enum.Material.Metal)
+		local gem = attach(torso, folder, Vector3.new(0.26, 0.26, 0.26), CFrame.new(0, 0.42, -0.7), amulet.Color, Enum.Material.Neon, Enum.PartType.Ball)
 		local light = Instance.new("PointLight")
 		light.Color = amulet.Color
 		light.Range = 5
@@ -7522,13 +7816,21 @@ local VIEWS = {
 	{ Vector3.new(230, 25, 120), Vector3.new(300, 12, 70), "Molino" },
 	{ Vector3.new(110, 16, -120), Vector3.new(150, 0, -170), "Lago Espejo" },
 	{ Vector3.new(0, 10, -100), Vector3.new(0, 8, -200), "Entrada al bosque" },
-	{ Vector3.new(25, 45, -190), Vector3.new(-20, 20, -250), "Dentro del bosque" },
+	{ Vector3.new(0, 50, -150), Vector3.new(-20, 10, -250), "Bosque desde arriba" },
 	{ Vector3.new(-150, 14, 20), Vector3.new(-260, 8, 40), "Ruinas" },
 	{ Vector3.new(-230, 30, -140), Vector3.new(-230, 5, -235), "Guarida del Golem" },
 	{ Vector3.new(0, 260, 300), Vector3.new(0, 0, -40), "Mapa entero" },
 	{ Vector3.new(13, 6, 4), Vector3.new(18, 4, -6), "Capitana Elara" },
 	{ Vector3.new(-17, 6, 0), Vector3.new(-20, 4, -9.5), "Bruno el Herrero" },
 	{ Vector3.new(14, 9, 14), Vector3.new(34, 8, 34), "Casa de cerca" },
+	{ Vector3.new(0, 404, 13), Vector3.new(0, 403.5, 0), "Armas de cobre" },
+	{ Vector3.new(80, 404, 13), Vector3.new(80, 403.5, 0), "Armas de aurora" },
+	{ Vector3.new(120, 404, 13), Vector3.new(120, 403.5, 0), "Armas especiales" },
+	{ Vector3.new(-60, 405, 14), Vector3.new(-60, 403.5, 0), "Armaduras" },
+	{ Vector3.new(-72, 405.5, 5), Vector3.new(-72, 404.5, 0), "Armadura pesada de cerca" },
+	{ Vector3.new(-56, 405.5, 5), Vector3.new(-56, 404.5, 0), "Armadura ligera de cerca" },
+	{ Vector3.new(185, 408, 22), Vector3.new(185, 402, 0), "Slimes, lobo y jabalí" },
+	{ Vector3.new(222, 410, 30), Vector3.new(222, 405, 0), "Esqueleto y Golem" },
 }
 
 local camera = workspace.CurrentCamera
