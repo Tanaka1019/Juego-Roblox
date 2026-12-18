@@ -1,4 +1,4 @@
--- Effects: números de daño que flotan sobre los golpes.
+-- Effects: números de daño, flechas y orbes, y destellos al recoger cosas.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -94,7 +94,10 @@ local function popup(position: any, amount: any, crit: any, onPlayer: any, attac
 	label.Font = Enum.Font.FredokaOne
 	label.TextStrokeTransparency = 0.2
 	label.Text = crit and (tostring(amount) .. "!") or tostring(amount)
-	if onPlayer then
+	if onPlayer and amount <= 0 then
+		label.TextColor3 = Color3.fromRGB(140, 255, 220)
+		label.Text = "¡Esquivado!"
+	elseif onPlayer then
 		label.TextColor3 = Color3.fromRGB(255, 80, 80)
 		label.Text = "-" .. tostring(amount)
 	elseif crit then
@@ -115,11 +118,99 @@ local function popup(position: any, amount: any, crit: any, onPlayer: any, attac
 	end)
 end
 
+-- Flechas y orbes mágicos que vuelan hacia el enemigo
+local function projectile(kind: any, from: any, to: any, travel: any, color: any)
+	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" or type(travel) ~= "number" then
+		return
+	end
+	local tint = typeof(color) == "Color3" and color or Color3.fromRGB(180, 140, 255)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	if kind == "Flecha" then
+		p.Size = Vector3.new(0.15, 0.15, 2.4)
+		p.Color = Color3.fromRGB(150, 110, 70)
+		p.Material = Enum.Material.Wood
+	else
+		p.Shape = Enum.PartType.Ball
+		p.Size = Vector3.one * 1.2
+		p.Color = tint
+		p.Material = Enum.Material.Neon
+		local light = Instance.new("PointLight")
+		light.Color = tint
+		light.Range = 10
+		light.Brightness = 2
+		light.Parent = p
+	end
+	p.CFrame = CFrame.lookAt(from, to)
+	p.Parent = folder
+
+	local a0 = Instance.new("Attachment")
+	a0.Position = kind == "Flecha" and Vector3.new(0, 0.1, 1) or Vector3.new(0, 0.4, 0)
+	a0.Parent = p
+	local a1 = Instance.new("Attachment")
+	a1.Position = kind == "Flecha" and Vector3.new(0, -0.1, 1) or Vector3.new(0, -0.4, 0)
+	a1.Parent = p
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.25
+	trail.LightEmission = 1
+	trail.Color = ColorSequence.new(kind == "Flecha" and Color3.new(1, 1, 1) or tint)
+	trail.Transparency = NumberSequence.new(0.2, 1)
+	trail.Parent = p
+
+	local tween = TweenService:Create(p, TweenInfo.new(math.max(0.05, travel), Enum.EasingStyle.Linear), { CFrame = CFrame.lookAt(to, to + (to - from).Unit) })
+	tween:Play()
+	tween.Completed:Connect(function()
+		p.Transparency = 1
+		task.delay(0.3, function()
+			p:Destroy()
+		end)
+	end)
+end
+
+-- Estallido de partículas al recoger, pescar, fabricar o abrir un cofre
+local function burst(position: any, color: any)
+	if typeof(position) ~= "Vector3" then
+		return
+	end
+	local tint = typeof(color) == "Color3" and color or Color3.new(1, 1, 1)
+	local holder = Instance.new("Part")
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.one
+	holder.Position = position
+	holder.Parent = folder
+	local e = Instance.new("ParticleEmitter")
+	e.Color = ColorSequence.new(tint, Color3.new(1, 1, 1))
+	e.LightEmission = 0.8
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) })
+	e.Lifetime = NumberRange.new(0.4, 0.8)
+	e.Speed = NumberRange.new(6, 14)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Acceleration = Vector3.new(0, -20, 0)
+	e.Rate = 0
+	e.Parent = holder
+	e:Emit(22)
+	task.delay(1, function()
+		holder:Destroy()
+	end)
+end
+
 function Effects.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "EfectosLocales"
 	folder.Parent = workspace
 	Remotes.DamagePopup.OnClientEvent:Connect(popup)
+	Remotes.Projectile.OnClientEvent:Connect(projectile)
+	Remotes.GatherFX.OnClientEvent:Connect(burst)
 end
 
 return Effects

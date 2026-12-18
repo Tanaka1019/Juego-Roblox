@@ -145,4 +145,136 @@ function UI.button(props: { [string]: any }): TextButton
 	})
 end
 
+-- Ventana centrada con título, botón X y escala automática para móviles.
+-- Devuelve (ventana, contenido, función para cerrar)
+function UI.window(parent: Instance, title: string, size: Vector2, accent: Color3?): (Frame, Frame, () -> ())
+	local window = UI.new("Frame", {
+		Name = title,
+		Size = UDim2.fromOffset(size.X, size.Y),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = UI.Colors.Panel,
+		Visible = false,
+		Parent = parent,
+	}, {
+		UI.corner(12),
+		UI.stroke(accent or Color3.fromRGB(200, 150, 80), 2),
+		UI.panelGradient(),
+	})
+	local scale = UI.new("UIScale", { Parent = window })
+	local function fit()
+		local camera = workspace.CurrentCamera
+		if camera then
+			scale.Scale = math.min(1, (camera.ViewportSize.X - 20) / size.X, (camera.ViewportSize.Y - 60) / size.Y)
+		end
+	end
+	fit()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
+	UI.label({
+		Size = UDim2.new(1, -70, 0, 34),
+		Position = UDim2.fromOffset(14, 8),
+		Text = title,
+		Font = Enum.Font.FredokaOne,
+		TextColor3 = UI.Colors.Gold,
+		Parent = window,
+	})
+	local close = UI.button({
+		Size = UDim2.fromOffset(36, 36),
+		Position = UDim2.new(1, -46, 0, 8),
+		Text = "X",
+		BackgroundColor3 = Color3.fromRGB(170, 60, 60),
+		Parent = window,
+	})
+	local content = UI.new("Frame", {
+		Name = "Contenido",
+		Size = UDim2.new(1, -28, 1, -58),
+		Position = UDim2.fromOffset(14, 50),
+		BackgroundTransparency = 1,
+		Parent = window,
+	})
+	local function closeWindow()
+		window.Visible = false
+	end
+	close.Activated:Connect(closeWindow)
+	return window, content, closeWindow
+end
+
+-- Fila de pestañas. Devuelve una función para cambiar de pestaña por código.
+function UI.tabs(parent: Instance, names: { string }, onChange: (string) -> ()): (string) -> ()
+	local bar = UI.new("Frame", {
+		Name = "Pestanas",
+		Size = UDim2.new(1, 0, 0, 34),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	}, {
+		UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local buttons = {}
+	local function select(name: string)
+		for n, b in buttons do
+			b.BackgroundColor3 = n == name and Color3.fromRGB(200, 150, 60) or UI.Colors.PanelLight
+		end
+		onChange(name)
+	end
+	for i, name in names do
+		local b = UI.button({
+			Size = UDim2.fromOffset(math.floor(560 / #names) - 6, 32),
+			Text = name,
+			LayoutOrder = i,
+			BackgroundColor3 = UI.Colors.PanelLight,
+			Parent = bar,
+		})
+		buttons[name] = b
+		b.Activated:Connect(function()
+			select(name)
+		end)
+	end
+	return select
+end
+
+-- Casilla de objeto: icono, borde del color de la rareza y cantidad
+function UI.itemSlot(item: any, count: number?, rarityColor: Color3, props: { [string]: any }?): TextButton
+	local base = {
+		Size = UDim2.fromOffset(64, 64),
+		BackgroundColor3 = Color3.fromRGB(35, 35, 48),
+		Text = "",
+		AutoButtonColor = true,
+		BorderSizePixel = 0,
+	}
+	for k, v in props or {} do
+		base[k] = v
+	end
+	local slot = UI.new("TextButton", base, {
+		UI.corner(8),
+		UI.stroke(rarityColor, 2),
+		UI.new("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Color3.new(1, 1, 1), rarityColor:Lerp(Color3.new(0, 0, 0), 0.5)),
+			Transparency = NumberSequence.new(0, 0.3),
+		}),
+	})
+	UI.label({
+		Size = UDim2.new(1, -8, 1, -8),
+		Position = UDim2.fromOffset(4, 4),
+		Text = item.Icon or "❔",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Font = Enum.Font.GothamBold,
+		Parent = slot,
+	})
+	if count and count > 1 then
+		UI.label({
+			Size = UDim2.new(1, -6, 0, 16),
+			Position = UDim2.new(0, 3, 1, -18),
+			Text = "x" .. count,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextStrokeTransparency = 0.2,
+			ZIndex = 3,
+			Parent = slot,
+		})
+	end
+	return slot
+end
+
 return UI

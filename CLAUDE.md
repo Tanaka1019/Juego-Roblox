@@ -5,7 +5,8 @@ del juego, los comentarios y la documentación van en **español**.
 
 ## Cómo está hecho
 - Proyecto **Rojo** (`default.project.json`). Código Luau en `src/`:
-  - `src/shared` → `ReplicatedStorage.Shared` (`Config.lua`: todos los datos de equilibrio).
+  - `src/shared` → `ReplicatedStorage.Shared` (`Config.lua`: datos de equilibrio, zonas, enemigos,
+    recolección; `Items.lua`: catálogo de objetos, rarezas, tipos de arma, recetas y mejoras).
   - `src/server` → `ServerScriptService.Server` (Script `init.server.lua` + ModuleScripts).
   - `src/client` → `StarterPlayer.StarterPlayerScripts.Client` (LocalScript + módulos de UI).
 - El mapa (terreno, casas, NPCs, luces) se genera por código en `World.lua` al arrancar el
@@ -18,7 +19,14 @@ del juego, los comentarios y la documentación van en **español**.
   cámara, temblor de cámara y animación de piezas con las etiquetas `Girar`, `Flotar` y `GirarModelo`.
 - Iluminación `Future` y hierba del terreno se activan en `default.project.json` (no se pueden poner
   por script).
-- El estado del jugador vive en `PlayerData.lua` y se copia a Attributes del Player para la UI.
+- El estado del jugador vive en `PlayerData.lua` (datos versión 2: `Inventory {id=n}`, `Equipped`
+  por hueco, `Upgrades`, `Skills` con XP total) y se copia a Attributes del Player para la UI (las
+  tablas van como JSON; el cliente las lee con `PlayerState.lua`). `Stats.lua` calcula daño, defensa,
+  vida, velocidad, crítico... a partir del equipo y las mejoras temporales (`Buffs`).
+- Sistemas: `Crafting.lua` (estaciones Forja/Cocina/Alquimia + mejoras), `Gathering.lua` (nodos con
+  ProximityPrompt etiquetados `Recoleccion`, pesca con token, cofres), `Inventory.lua` (equipar).
+- Para añadir un objeto: usa los ayudantes de `Items.lua`; el test rápido de referencias
+  (drops, recetas, tienda) conviene repetirlo tras cambiar ids.
 - El servidor valida todo lo que llega por RemoteEvents (distancia al NPC, nivel, oro, cooldowns).
 
 ## Comandos

@@ -9,6 +9,7 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local World = {}
+World.Stations = {} :: { [string]: ProximityPrompt }
 
 local mapFolder: Folder
 local rng = Random.new(2026) -- semilla fija: el mapa siempre sale igual
@@ -171,6 +172,9 @@ local function isClear(pos: Vector3): boolean
 	end
 	return true
 end
+
+World.GroundAt = groundAt
+World.IsClear = isClear
 
 ----------------------------------------------------------------------
 -- Terreno
@@ -654,6 +658,120 @@ local function stall(pos: Vector3, lookAt: Vector3, colorA: Color3, colorB: Colo
 	barrel((cf * CFrame.new(-5.5, 0, 1)).Position, m)
 end
 
+local function stationPrompt(parentPart: BasePart, action: string, name: string): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = action
+	prompt.ObjectText = name
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.Parent = parentPart
+	return prompt
+end
+
+local function stationSign(pos: Vector3, text: string, color: Color3, parent: Instance)
+	local holder = deco({ Name = "Rotulo", Size = Vector3.new(1, 1, 1), Position = pos, Transparency = 1 }, parent)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(200, 40)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 60
+	billboard.Parent = holder
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.3
+	label.Parent = billboard
+end
+
+-- Hoguera con olla para cocinar
+local function buildKitchen(pos: Vector3, parent: Instance): ProximityPrompt
+	local m = model("Cocina", parent)
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2
+		part({ Name = "PiedraHoguera", Size = Vector3.new(1.4, 1, 1.4), CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 2.4, 0.5, math.sin(a) * 2.4)) * CFrame.Angles(0, a, 0), Color = C.StoneDark, Material = Enum.Material.Slate }, m)
+	end
+	for i = 0, 2 do
+		deco({ Name = "Lena", Size = Vector3.new(0.6, 0.6, 3), CFrame = CFrame.new(pos + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, i * 1.05, math.rad(10)), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	end
+	local fireHolder = deco({ Name = "Fuego", Size = Vector3.new(1.5, 0.5, 1.5), Position = pos + Vector3.new(0, 0.9, 0), Color = C.Lava, Material = Enum.Material.Neon }, m)
+	local fire = Instance.new("Fire")
+	fire.Size = 4
+	fire.Heat = 7
+	fire.Color = Color3.fromRGB(255, 140, 40)
+	fire.SecondaryColor = Color3.fromRGB(255, 230, 120)
+	fire.Parent = fireHolder
+	light(fireHolder, Color3.fromRGB(255, 160, 70), 24, 2.5, true)
+	-- trípode y olla
+	for i = 0, 2 do
+		local a = i / 3 * math.pi * 2
+		deco({ Name = "Tripode", Size = Vector3.new(0.3, 7, 0.3), CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 2, 3.2, math.sin(a) * 2)) * CFrame.Angles(math.cos(a + math.pi / 2) * 0.3, 0, math.sin(a + math.pi / 2) * 0.3), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal }, m)
+	end
+	local pot = part({ Name = "Olla", Shape = Enum.PartType.Ball, Size = Vector3.new(2.6, 2.2, 2.6), Position = pos + Vector3.new(0, 3, 0), Color = Color3.fromRGB(45, 45, 50), Material = Enum.Material.Metal }, m)
+	cylinder({ Name = "Sopa", Height = 0.2, Diameter = 2, Position = pos + Vector3.new(0, 3.9, 0), Color = Color3.fromRGB(200, 130, 60), Material = Enum.Material.SmoothPlastic, CanCollide = false }, m)
+	emitter(pot, {
+		Color = ColorSequence.new(Color3.fromRGB(240, 240, 240)),
+		Size = NumberSequence.new(0.6, 2.5),
+		Transparency = NumberSequence.new(0.5, 1),
+		Lifetime = NumberRange.new(2, 3),
+		Rate = 5,
+		Speed = NumberRange.new(1.5, 2.5),
+		SpreadAngle = Vector2.new(15, 15),
+		EmissionDirection = Enum.NormalId.Top,
+	})
+	-- mesa con ingredientes
+	part({ Name = "Mesa", Size = Vector3.new(5, 0.4, 2.6), Position = pos + Vector3.new(-5.5, 2.6, 0), Color = C.WoodLight, Material = Enum.Material.WoodPlanks }, m)
+	for _, x in { -2, 2 } do
+		part({ Name = "PataMesa", Size = Vector3.new(0.4, 2.4, 2.2), Position = pos + Vector3.new(-5.5 + x, 1.2, 0), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	end
+	for i, c in { Color3.fromRGB(200, 60, 60), Color3.fromRGB(90, 60, 180), Color3.fromRGB(240, 200, 90), Color3.fromRGB(120, 200, 80) } do
+		deco({ Name = "Ingrediente", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.8, Position = pos + Vector3.new(-7 + i * 0.8, 3.2, rng:NextNumber(-0.6, 0.6)), Color = c }, m)
+	end
+	barrel(pos + Vector3.new(3.5, 0, 3.5), m)
+	stationSign(pos + Vector3.new(0, 7.5, 0), "🍳 Cocina", Color3.fromRGB(255, 200, 120), m)
+	return stationPrompt(pot, "Cocinar", "Hoguera")
+end
+
+-- Mesa de alquimia con frascos de colores
+local function buildAlchemy(pos: Vector3, parent: Instance): ProximityPrompt
+	local m = model("Alquimia", parent)
+	local table_ = part({ Name = "Mesa", Size = Vector3.new(7, 0.5, 3.4), Position = pos + Vector3.new(0, 3, 0), Color = Color3.fromRGB(80, 55, 45), Material = Enum.Material.WoodPlanks }, m)
+	for _, x in { -3, 3 } do
+		for _, z in { -1.3, 1.3 } do
+			part({ Name = "Pata", Size = Vector3.new(0.4, 3, 0.4), Position = pos + Vector3.new(x, 1.5, z), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+		end
+	end
+	local colors = { Color3.fromRGB(255, 80, 120), Color3.fromRGB(80, 200, 255), Color3.fromRGB(150, 255, 110), Color3.fromRGB(200, 110, 255), Color3.fromRGB(255, 200, 70) }
+	for i, c in colors do
+		local x = -2.8 + (i - 1) * 1.3
+		local h = rng:NextNumber(0.8, 1.6)
+		local bottle = deco({ Name = "Frasco", Size = Vector3.new(0.7, h, 0.7), Position = pos + Vector3.new(x, 3.25 + h / 2, rng:NextNumber(-0.8, 0.8)), Color = c, Material = Enum.Material.Neon, Transparency = 0.25 }, m)
+		if i % 2 == 1 then
+			light(bottle, c, 7, 1)
+		end
+	end
+	local cauldron = part({ Name = "Caldero", Shape = Enum.PartType.Ball, Size = Vector3.new(3.4, 3, 3.4), Position = pos + Vector3.new(0, 1.5, -3.5), Color = Color3.fromRGB(35, 35, 40), Material = Enum.Material.Metal }, m)
+	local brew = cylinder({ Name = "Pocion", Height = 0.2, Diameter = 2.6, Position = pos + Vector3.new(0, 2.7, -3.5), Color = Color3.fromRGB(160, 90, 255), Material = Enum.Material.Neon, CanCollide = false }, m)
+	light(brew, Color3.fromRGB(170, 100, 255), 14, 2)
+	emitter(brew, {
+		Color = ColorSequence.new(Color3.fromRGB(200, 140, 255), Color3.fromRGB(120, 255, 200)),
+		Size = NumberSequence.new(0.4, 0),
+		Lifetime = NumberRange.new(1, 2),
+		Rate = 12,
+		Speed = NumberRange.new(1, 3),
+		SpreadAngle = Vector2.new(25, 25),
+		LightEmission = 1,
+		EmissionDirection = Enum.NormalId.Top,
+	})
+	part({ Name = "Libro", Size = Vector3.new(1.6, 0.3, 1.2), CFrame = CFrame.new(pos + Vector3.new(2.6, 3.4, 0.5)) * CFrame.Angles(0, 0.4, 0), Color = Color3.fromRGB(120, 40, 40), Material = Enum.Material.Fabric }, m)
+	stationSign(pos + Vector3.new(0, 7, 0), "⚗️ Alquimia", Color3.fromRGB(210, 160, 255), m)
+	local _ = cauldron
+	return stationPrompt(table_, "Preparar", "Mesa de alquimia")
+end
+
 local function buildVillage(): (ProximityPrompt, ProximityPrompt)
 	local village = model("VillaAurora")
 
@@ -791,6 +909,10 @@ local function buildVillage(): (ProximityPrompt, ProximityPrompt)
 	end
 	barrel(Vector3.new(-12, 0, -4), village)
 	crate(Vector3.new(-12, 0, -1), 2, village)
+	World.Stations.Forja = stationPrompt(embers, "Forjar", "Forja")
+	stationSign(Vector3.new(-28, 9, -9), "🔨 Forja", Color3.fromRGB(255, 190, 110), village)
+	World.Stations.Cocina = buildKitchen(Vector3.new(20, 0, -28), village)
+	World.Stations.Alquimia = buildAlchemy(Vector3.new(-18, 0, 35), village)
 
 	-- NPCs
 	local questPrompt = npc("Capitana Elara", "Misiones", Vector3.new(18, 0, -6), Vector3.new(0, 0, 20), {
@@ -1244,6 +1366,7 @@ function World.Build()
 	return {
 		QuestPrompt = questPrompt,
 		ShopPrompt = shopPrompt,
+		Stations = World.Stations,
 	}
 end
 

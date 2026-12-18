@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
 local UI = require(script.Parent.UI)
 local Ambience = require(script.Parent.Ambience)
 
@@ -99,7 +100,7 @@ end
 ----------------------------------------------------------------------
 -- Construcción
 ----------------------------------------------------------------------
-function Hud.Start(onAbility: () -> (), onPotion: () -> ())
+function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), onBag: () -> ())
 	gui = UI.new("ScreenGui", {
 		Name = "HUD",
 		ResetOnSpawn = false,
@@ -225,8 +226,148 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		Text = "[R]\nPoción",
 		Parent = actions,
 	})
+	local dodgeButton = UI.button({
+		Size = UDim2.fromOffset(80, 70),
+		BackgroundColor3 = Color3.fromRGB(70, 170, 140),
+		Text = "[Q]\nEsquivar",
+		LayoutOrder = -1,
+		Parent = actions,
+	})
+	local dodgeCooldown = UI.new("Frame", {
+		Size = UDim2.fromScale(1, 0),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+		Parent = dodgeButton,
+	}, { UI.corner(8) })
+	local bagButton = UI.button({
+		Size = UDim2.fromOffset(80, 70),
+		BackgroundColor3 = Color3.fromRGB(150, 105, 60),
+		Text = "[B]\nMochila",
+		LayoutOrder = -2,
+		Parent = actions,
+	})
 	abilityButton.Activated:Connect(onAbility)
 	potionButton.Activated:Connect(onPotion)
+	dodgeButton.Activated:Connect(onDodge)
+	bagButton.Activated:Connect(onBag)
+
+	-- Mejoras activas (comida y elixires), encima de los botones
+	local buffBar = UI.new("Frame", {
+		Name = "Mejoras",
+		Size = UDim2.fromOffset(420, 34),
+		Position = UDim2.new(1, -12, 1, -92),
+		AnchorPoint = Vector2.new(1, 1),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	}, {
+		UI.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			Padding = UDim.new(0, 6),
+		}),
+	})
+	local buffLabels: { [string]: TextLabel } = {}
+	task.spawn(function()
+		while true do
+			local raw = player:GetAttribute("Buffs")
+			local ok, buffs = pcall(function()
+				return game:GetService("HttpService"):JSONDecode(raw or "{}")
+			end)
+			buffs = ok and buffs or {}
+			local now = workspace:GetServerTimeNow()
+			for stat, label in buffLabels do
+				if not buffs[stat] then
+					label:Destroy()
+					buffLabels[stat] = nil
+				end
+			end
+			for stat, b in buffs do
+				local left = math.max(0, math.floor((b.t or 0) - now))
+				local label = buffLabels[stat]
+				if not label then
+					label = UI.label({
+						Size = UDim2.fromOffset(150, 30),
+						BackgroundTransparency = 0.25,
+						BackgroundColor3 = Color3.fromRGB(30, 60, 45),
+						TextXAlignment = Enum.TextXAlignment.Center,
+						TextScaled = false,
+						TextSize = 13,
+						Parent = buffBar,
+					})
+					UI.corner(6).Parent = label
+					UI.stroke(Color3.fromRGB(120, 230, 160), 1).Parent = label
+					buffLabels[stat] = label
+				end
+				label.Text = string.format("✨ %s · %d:%02d", Items.FormatStat(stat, b.a or 0), left // 60, left % 60)
+			end
+			task.wait(0.5)
+		end
+	end)
+
+	-- Objetos conseguidos (a la derecha, en mitad de la pantalla)
+	local lootList = UI.new("Frame", {
+		Size = UDim2.fromOffset(260, 300),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		AnchorPoint = Vector2.new(1, 0.5),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	}, {
+		UI.new("UIListLayout", {
+			VerticalAlignment = Enum.VerticalAlignment.Bottom,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			Padding = UDim.new(0, 4),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	local lootOrder = 0
+	Remotes.ItemGained.OnClientEvent:Connect(function(itemId, amount)
+		local item = Items.Get(itemId)
+		if not item then
+			return
+		end
+		lootOrder += 1
+		local color = Items.RarityColor(item)
+		local toast = UI.new("Frame", {
+			Size = UDim2.fromOffset(250, 34),
+			BackgroundColor3 = UI.Colors.Panel,
+			BackgroundTransparency = 0.15,
+			LayoutOrder = lootOrder,
+			Parent = lootList,
+		}, { UI.corner(8), UI.stroke(color, 1.5) })
+		UI.label({
+			Size = UDim2.new(1, -12, 1, -8),
+			Position = UDim2.fromOffset(6, 4),
+			Text = string.format("%s %s ×%d", item.Icon or "❔", item.Name, amount or 1),
+			TextColor3 = color,
+			Font = Enum.Font.FredokaOne,
+			Parent = toast,
+		})
+		local scale = UI.new("UIScale", { Scale = 0.6, Parent = toast })
+		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		local kids = {}
+		for _, c in lootList:GetChildren() do
+			if c:IsA("Frame") then
+				table.insert(kids, c)
+			end
+		end
+		if #kids > 6 then
+			table.sort(kids, function(a, b)
+				return a.LayoutOrder < b.LayoutOrder
+			end)
+			kids[1]:Destroy()
+		end
+		task.delay(3.5, function()
+			if toast.Parent then
+				TweenService:Create(toast, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+				task.wait(0.5)
+				toast:Destroy()
+			end
+		end)
+	end)
 
 	-- Avisos (arriba en el centro)
 	notifyList = UI.new("Frame", {
@@ -372,6 +513,11 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		if readyAt then
 			local left = readyAt - workspace:GetServerTimeNow()
 			abilityCooldown.Size = UDim2.fromScale(1, math.clamp(left / Config.Ability.Cooldown, 0, 1))
+		end
+		local dodgeAt = player:GetAttribute("DodgeReadyAt")
+		if dodgeAt then
+			local left = dodgeAt - workspace:GetServerTimeNow()
+			dodgeCooldown.Size = UDim2.fromScale(1, math.clamp(left / Config.Dodge.Cooldown, 0, 1))
 		end
 	end)
 

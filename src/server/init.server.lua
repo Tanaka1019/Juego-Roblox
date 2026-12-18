@@ -5,21 +5,29 @@ local Players = game:GetService("Players")
 local Remotes = require(script.Remotes)
 local World = require(script.World)
 local PlayerData = require(script.PlayerData)
+local Stats = require(script.Stats)
 local Enemies = require(script.Enemies)
 local Combat = require(script.Combat)
+local Inventory = require(script.Inventory)
+local Crafting = require(script.Crafting)
+local Gathering = require(script.Gathering)
 local Quests = require(script.Quests)
 local Shop = require(script.Shop)
 
 local _ = Remotes -- crea los RemoteEvents al cargarse
 
-local npcs = World.Build()
+local world = World.Build()
 PlayerData.Start()
+Stats.Start()
 Enemies.Start()
 Combat.Start()
-Quests.Start(npcs.QuestPrompt)
-Shop.Start(npcs.ShopPrompt)
+Inventory.Start()
+Crafting.Start(world.Stations)
+Gathering.Start()
+Quests.Start(world.QuestPrompt)
+Shop.Start(world.ShopPrompt)
 
--- Cada vez que aparece el personaje: vida según nivel + espada
+-- Cada vez que aparece el personaje: vida y velocidad, arma y armadura visible
 local function setupCharacter(player: Player)
 	if not PlayerData.Get(player) or not player.Character then
 		return
@@ -28,8 +36,9 @@ local function setupCharacter(player: Player)
 	if not humanoid then
 		return
 	end
-	PlayerData.ApplyStats(player, true)
+	Stats.Apply(player, true)
 	Combat.GiveWeapon(player)
+	Inventory.UpdateGear(player)
 end
 
 local function onPlayer(player: Player)

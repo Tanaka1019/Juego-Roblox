@@ -29,13 +29,15 @@ Capitana Elara, mejora tu equipo en la tienda de Bruno el Herrero y derrota al *
 
 | Tecla | Acción |
 | --- | --- |
-| Clic izquierdo | Atacar con la espada |
-| **E** | Golpe giratorio (se desbloquea en el nivel 3) |
-| **R** | Beber poción de vida |
-| **F** | Hablar con los personajes (misiones y tienda) |
+| Clic izquierdo | Atacar con el arma que lleves |
+| **E** | Habilidad especial (se desbloquea en el nivel 3) |
+| **R** | Beber la mejor poción de vida que tengas |
+| **Q** | Esquivar (un salto rápido; durante un instante no te hacen daño) |
+| **B** | Abrir la mochila (equipo, materiales, comida y tu personaje) |
+| **F** | Hablar, recoger materiales, pescar, abrir cofres y usar la forja, la cocina o la alquimia |
 | Esc | Cerrar ventanas |
 
-En móvil hay botones en pantalla para la habilidad y la poción.
+En móvil hay botones en pantalla para la habilidad, la poción, la esquiva y la mochila.
 
 ## El mundo
 
@@ -47,8 +49,27 @@ En móvil hay botones en pantalla para la habilidad y la poción.
 | Ruinas Olvidadas | Oeste | Esqueletos (nivel 8) |
 | Guarida del Golem | Noroeste, pasando las ruinas | **Jefe: Golem Antiguo** (nivel 12). ¡Aléjate del círculo rojo! |
 
-Hay 5 misiones de historia y, al terminarlas, cacerías que se repiten. En la tienda hay 4 espadas,
-3 armaduras y pociones.
+Hay 5 misiones de historia y, al terminarlas, cacerías que se repiten. En la pradera también hay
+**jabalíes** que dan cuero y carne.
+
+## Objetos, forja y oficios
+
+- **Más de 100 objetos** con 5 rarezas (común, poco común, raro, épico y legendario): 7 tipos de
+  arma (espada, hacha, lanza, martillo, daga, arco y báculo), cada uno con su forma de atacar
+  (el arco dispara flechas, el báculo orbes que explotan, el martillo hace onda expansiva...), en
+  5 materiales: cobre, hierro, cristal, obsidiana y aurora. Además hay armas únicas que sueltan los
+  jefes, armaduras pesadas y ligeras (casco, coraza, capucha y túnica), anillos y amuletos.
+- **Recolección**: pica rocas y vetas (cobre, hierro, cristal, obsidiana), tala árboles y recoge
+  hierbas, setas y flores arcanas. Cada oficio sube de nivel (hasta 20): recoges más rápido, a veces
+  sacas el doble y desbloqueas materiales mejores.
+- **Pesca** en el Lago Espejo: lanza con F y, cuando salga **¡TIRA!**, pulsa rápido.
+- **Forja** (en la herrería de Bruno): fabrica armas, armaduras y joyas con materiales, y **mejora**
+  lo que llevas puesto de +1 a +5.
+- **Cocina**: platos que curan y dan mejoras temporales (más daño, defensa, velocidad, vida...).
+- **Alquimia**: pociones de vida y elixires con efectos fuertes.
+- **Cofres del tesoro** repartidos por el mapa (se rellenan cada 5 minutos).
+- **Tienda de Bruno**: compra lo básico y vende lo que te sobre.
+- Los enemigos sueltan materiales y, con suerte, objetos raros.
 
 ## Gráficos y efectos
 
@@ -67,28 +88,38 @@ Hay 5 misiones de historia y, al terminarlas, cacerías que se repiten. En la ti
 
 ## Cambiar cosas del juego
 
-Casi todos los números (vida y daño de los enemigos, precios, XP, misiones, zonas) están en
-**`src/shared/Config.lua`**. Cambia un valor, vuelve a construir el archivo y pruébalo.
+Casi todos los números (vida y daño de los enemigos, XP, misiones, zonas, puntos de recolección,
+cofres) están en **`src/shared/Config.lua`**, y los objetos, precios y recetas en
+**`src/shared/Items.lua`**. Cambia un valor, vuelve a construir el archivo y pruébalo.
 
 ## Estructura del código (Rojo)
 
 ```
 src/
   shared/Config.lua       datos del juego (ReplicatedStorage.Shared)
+  shared/Items.lua        todos los objetos y recetas
   server/                 scripts del servidor (ServerScriptService.Server)
     init.server.lua       arranque
     World.lua             construye el mapa, NPCs y la iluminación
     PlayerData.lua        nivel, oro, objetos y guardado (DataStore)
     Enemies.lua           enemigos, IA y jefe
-    Combat.lua            espada, habilidad y pociones
+    Combat.lua            armas, proyectiles, habilidad, comida, pociones y esquiva
+    Stats.lua             estadísticas del jugador y mejoras temporales
+    Inventory.lua         equipar objetos y verlos en el personaje
+    Crafting.lua          forja, cocina, alquimia y mejoras +1..+5
+    Gathering.lua         recolección, pesca y cofres
     Quests.lua            misiones
-    Shop.lua              tienda
+    Shop.lua              tienda (comprar y vender)
     Remotes.lua           comunicación servidor ↔ cliente
   client/                 interfaz y efectos (StarterPlayerScripts.Client)
     Hud.lua, ShopUI.lua, DialogUI.lua   interfaz
+    InventoryUI.lua       mochila
+    CraftUI.lua           ventanas de forja, cocina y alquimia
+    GatherUI.lua          tiempos de recolección y pesca
+    PlayerState.lua       lee los datos del jugador para la interfaz
     Ambience.lua          ambiente por zona, partículas, temblor de cámara
     EnemyAnimator.lua     animaciones de los enemigos
-    Effects.lua           números de daño y chispas
+    Effects.lua           números de daño, chispas, flechas, orbes y destellos
 ```
 
 Para volver a generar `AventuraEnAurora.rbxlx` después de cambiar el código, instala

@@ -17,6 +17,18 @@ local NAMES = {
 	"DamagePopup", -- servidor -> todos: número de daño flotante
 	"BossWarning", -- servidor -> todos: aviso de ataque del jefe
 	"CameraShake", -- servidor -> todos: temblor de cámara (posición, fuerza)
+	"ItemGained", -- servidor -> cliente: has conseguido un objeto
+	"EquipItem", -- cliente -> servidor: equipar / quitar objeto
+	"UseItem", -- cliente -> servidor: comer / beber
+	"SellItem", -- cliente -> servidor: vender a Bruno
+	"OpenStation", -- servidor -> cliente: abrir forja / cocina / alquimia
+	"Craft", -- cliente -> servidor: fabricar receta
+	"Upgrade", -- cliente -> servidor: mejorar equipo en la forja
+	"Dodge", -- cliente -> servidor: esquiva
+	"Projectile", -- servidor -> todos: flecha u orbe visual
+	"FishBite", -- servidor -> cliente: ¡pica un pez!
+	"FishReel", -- cliente -> servidor: tirar de la caña
+	"GatherFX", -- servidor -> todos: efecto al recolectar
 }
 
 local folder = Instance.new("Folder")

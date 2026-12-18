@@ -62,33 +62,129 @@ Config.Ability = {
 }
 
 Config.Potion = {
-	Heal = 60,
-	Cooldown = 2,
+	Cooldown = 2, -- segundos entre pociones / comidas
+}
+
+-- Esquiva (tecla Q): un salto rápido en el que no recibes daño
+Config.Dodge = {
+	Cooldown = 1.6,
+	Invulnerable = 0.45,
+	Power = 70,
 }
 
 ----------------------------------------------------------------------
--- Objetos de la tienda
+-- Tienda de Bruno (lo que vende). Los precios están en Items.lua (Price).
+-- Bruno compra cualquier objeto por su precio de venta (Sell).
 ----------------------------------------------------------------------
--- Kind: "Weapon" (daño), "Armor" (defensa, reduce el daño recibido), "Potion"
-Config.Items = {
-	{ Id = "EspadaMadera", Name = "Espada de madera", Kind = "Weapon", Damage = 10, Price = 0, Level = 1, Color = Color3.fromRGB(150, 100, 60) },
-	{ Id = "EspadaHierro", Name = "Espada de hierro", Kind = "Weapon", Damage = 20, Price = 100, Level = 3, Color = Color3.fromRGB(200, 200, 210) },
-	{ Id = "EspadaCristal", Name = "Espada de cristal", Kind = "Weapon", Damage = 35, Price = 350, Level = 6, Color = Color3.fromRGB(120, 220, 255) },
-	{ Id = "EspadaDragon", Name = "Espada del Dragón", Kind = "Weapon", Damage = 60, Price = 1000, Level = 10, Color = Color3.fromRGB(255, 80, 40) },
-	{ Id = "ArmaduraCuero", Name = "Armadura de cuero", Kind = "Armor", Defense = 3, Price = 80, Level = 2, Color = Color3.fromRGB(120, 80, 50) },
-	{ Id = "ArmaduraHierro", Name = "Armadura de hierro", Kind = "Armor", Defense = 8, Price = 300, Level = 5, Color = Color3.fromRGB(160, 160, 170) },
-	{ Id = "ArmaduraMithril", Name = "Armadura de mithril", Kind = "Armor", Defense = 15, Price = 900, Level = 9, Color = Color3.fromRGB(180, 240, 255) },
-	{ Id = "Pocion", Name = "Poción de vida", Kind = "Potion", Price = 15, Level = 1, Color = Color3.fromRGB(230, 50, 80) },
+Config.ShopStock = {
+	"PocionMenor",
+	"PocionMayor",
+	"ArcoMadera",
+	"VaraAprendiz",
+	"EspadaCobre",
+	"HachaCobre",
+	"LanzaCobre",
+	"MartilloCobre",
+	"DagaCobre",
+	"ArcoCobre",
+	"BaculoCobre",
+	"CascoCobre",
+	"CorazaCobre",
+	"CapuchaCobre",
+	"TunicaCobre",
 }
 
-function Config.GetItem(id: string)
-	for _, item in Config.Items do
-		if item.Id == id then
-			return item
-		end
-	end
-	return nil
+----------------------------------------------------------------------
+-- Oficios: suben de nivel al usarlos
+----------------------------------------------------------------------
+Config.Skills = {
+	{ Id = "Mineria", Name = "Minería", Icon = "⛏️" },
+	{ Id = "Tala", Name = "Tala", Icon = "🪓" },
+	{ Id = "Herboristeria", Name = "Herboristería", Icon = "🌿" },
+	{ Id = "Pesca", Name = "Pesca", Icon = "🎣" },
+	{ Id = "Herreria", Name = "Herrería", Icon = "🔨" },
+	{ Id = "Cocina", Name = "Cocina", Icon = "🍳" },
+	{ Id = "Alquimia", Name = "Alquimia", Icon = "⚗️" },
+}
+Config.SkillMaxLevel = 20
+
+function Config.SkillXPToNext(level: number): number
+	return math.floor(30 * level ^ 1.4)
 end
+
+-- Devuelve nivel, xp dentro del nivel y xp necesaria a partir de la xp total
+function Config.SkillLevel(totalXP: number): (number, number, number)
+	local level = 1
+	local xp = totalXP
+	while level < Config.SkillMaxLevel and xp >= Config.SkillXPToNext(level) do
+		xp -= Config.SkillXPToNext(level)
+		level += 1
+	end
+	return level, xp, Config.SkillXPToNext(level)
+end
+
+----------------------------------------------------------------------
+-- Puntos de recolección del mapa (Gathering.lua los coloca)
+-- Area = { centro, radio }. Hold = segundos manteniendo la tecla.
+----------------------------------------------------------------------
+Config.Nodes = {
+	{ Id = "Roca", Name = "Roca", Action = "Picar", Skill = "Mineria", Level = 1, Drops = { { "Piedra", 1, 3 } }, Hold = 1.2, Respawn = 25, XP = 4, Count = 14, Area = { Vector3.new(200, 0, 0), 120 }, Look = "Roca" },
+	{ Id = "VetaCobre", Name = "Veta de cobre", Action = "Picar", Skill = "Mineria", Level = 1, Drops = { { "MenaCobre", 1, 2 }, { "Piedra", 0, 1 } }, Hold = 1.6, Respawn = 35, XP = 8, Count = 10, Area = { Vector3.new(200, 0, 0), 120 }, Look = "Veta", Color = Color3.fromRGB(215, 120, 60) },
+	{ Id = "VetaHierro", Name = "Veta de hierro", Action = "Picar", Skill = "Mineria", Level = 3, Drops = { { "MenaHierro", 1, 2 }, { "Piedra", 0, 1 } }, Hold = 2, Respawn = 45, XP = 15, Count = 10, Area = { Vector3.new(0, 0, -230), 110 }, Look = "Veta", Color = Color3.fromRGB(170, 175, 190) },
+	{ Id = "VetaCristal", Name = "Cristal arcano", Action = "Picar", Skill = "Mineria", Level = 6, Drops = { { "Cristal", 1, 2 }, { "PolvoArcano", 0, 1 } }, Hold = 2.4, Respawn = 60, XP = 28, Count = 8, Area = { Vector3.new(-225, 0, 0), 100 }, Look = "Cristal", Color = Color3.fromRGB(110, 200, 255) },
+	{ Id = "VetaObsidiana", Name = "Obsidiana", Action = "Picar", Skill = "Mineria", Level = 9, Drops = { { "Obsidiana", 1, 2 } }, Hold = 2.8, Respawn = 80, XP = 45, Count = 6, Area = { Vector3.new(-230, 0, -235), 48 }, Look = "Cristal", Color = Color3.fromRGB(90, 40, 140) },
+	{ Id = "Roble", Name = "Roble", Action = "Talar", Skill = "Tala", Level = 1, Drops = { { "Madera", 2, 3 } }, Hold = 1.6, Respawn = 40, XP = 6, Count = 12, Area = { Vector3.new(200, 0, 0), 125 }, Look = "Arbol" },
+	{ Id = "PinoViejo", Name = "Pino viejo", Action = "Talar", Skill = "Tala", Level = 3, Drops = { { "MaderaOscura", 1, 3 } }, Hold = 2, Respawn = 50, XP = 14, Count = 10, Area = { Vector3.new(0, 0, -230), 110 }, Look = "Pino" },
+	{ Id = "Hierbas", Name = "Hierbas curativas", Action = "Recoger", Skill = "Herboristeria", Level = 1, Drops = { { "HierbaCurativa", 1, 3 } }, Hold = 0.8, Respawn = 30, XP = 5, Count = 16, Area = { Vector3.new(200, 0, 0), 125 }, Look = "Hierba", Color = Color3.fromRGB(90, 200, 90) },
+	{ Id = "Arbusto", Name = "Arbusto de bayas", Action = "Recoger", Skill = "Herboristeria", Level = 1, Drops = { { "Bayas", 2, 4 } }, Hold = 0.8, Respawn = 30, XP = 5, Count = 14, Area = { Vector3.new(120, 0, -60), 160 }, Look = "Arbusto", Color = Color3.fromRGB(110, 60, 200) },
+	{ Id = "Setas", Name = "Setas luminosas", Action = "Recoger", Skill = "Herboristeria", Level = 3, Drops = { { "SetaLuminosa", 1, 2 } }, Hold = 1, Respawn = 40, XP = 12, Count = 12, Area = { Vector3.new(0, 0, -230), 110 }, Look = "Seta", Color = Color3.fromRGB(110, 200, 255) },
+	{ Id = "FlorArcana", Name = "Flor arcana", Action = "Recoger", Skill = "Herboristeria", Level = 6, Drops = { { "FlorArcana", 1, 2 } }, Hold = 1.2, Respawn = 60, XP = 25, Count = 8, Area = { Vector3.new(-225, 0, 0), 100 }, Look = "Flor", Color = Color3.fromRGB(255, 120, 220) },
+}
+
+----------------------------------------------------------------------
+-- Pesca (en el muelle y la orilla del Lago Espejo)
+-- Weight = probabilidad relativa; Level = nivel de pesca necesario
+----------------------------------------------------------------------
+Config.Fishing = {
+	Spots = {
+		Vector3.new(150, 0.6, -135),
+		Vector3.new(120, 0, -150),
+		Vector3.new(180, 0, -150),
+		Vector3.new(150, 0, -205),
+	},
+	WaitMin = 2,
+	WaitMax = 6,
+	ReactTime = 1.3, -- segundos para pulsar cuando pica
+	Catches = {
+		{ Item = "PezComun", Weight = 60, Level = 1, XP = 6 },
+		{ Item = "Trucha", Weight = 25, Level = 3, XP = 14 },
+		{ Item = "PezDorado", Weight = 10, Level = 6, XP = 30 },
+		{ Item = "PezLuna", Weight = 3, Level = 10, XP = 70 },
+		{ Item = "FragmentoAurora", Weight = 0.5, Level = 12, XP = 120 },
+	},
+}
+
+----------------------------------------------------------------------
+-- Cofres del mapa: se abren con F, una vez cada X minutos por jugador
+----------------------------------------------------------------------
+Config.Chests = {
+	{ Position = Vector3.new(330, 0, -20), Tier = 1, Gold = { 20, 40 } },
+	{ Position = Vector3.new(240, 0, 120), Tier = 1, Gold = { 20, 40 } },
+	{ Position = Vector3.new(-90, 0, -300), Tier = 2, Gold = { 50, 90 } },
+	{ Position = Vector3.new(100, 0, -280), Tier = 2, Gold = { 50, 90 } },
+	{ Position = Vector3.new(-300, 0, -60), Tier = 3, Gold = { 100, 180 } },
+	{ Position = Vector3.new(-260, 0, 90), Tier = 3, Gold = { 100, 180 } },
+	{ Position = Vector3.new(-230, 0, -270), Tier = 4, Gold = { 250, 400 } },
+}
+Config.ChestCooldown = 300 -- segundos
+
+-- Botín posible de los cofres según su nivel: { objeto, probabilidad, mín, máx }
+Config.ChestLoot = {
+	[1] = { { "PocionMenor", 0.8, 1, 2 }, { "MenaCobre", 0.6, 2, 4 }, { "Bayas", 0.5, 2, 5 }, { "AnilloCobre", 0.08, 1, 1 }, { "HierbaCurativa", 0.5, 2, 4 } },
+	[2] = { { "PocionMayor", 0.6, 1, 2 }, { "MenaHierro", 0.6, 2, 4 }, { "SetaLuminosa", 0.5, 1, 3 }, { "AnilloRapidez", 0.06, 1, 1 }, { "AmuletoRegeneracion", 0.06, 1, 1 } },
+	[3] = { { "PocionMayor", 0.7, 1, 3 }, { "Cristal", 0.6, 1, 3 }, { "PolvoArcano", 0.5, 1, 3 }, { "AnilloCritico", 0.05, 1, 1 }, { "ElixirFuerza", 0.25, 1, 1 } },
+	[4] = { { "PocionSuprema", 0.6, 1, 2 }, { "Obsidiana", 0.6, 2, 4 }, { "FragmentoAurora", 0.15, 1, 1 }, { "AmuletoGuardian", 0.05, 1, 1 }, { "ElixirSabio", 0.3, 1, 1 } },
+}
 
 ----------------------------------------------------------------------
 -- Zonas del mapa (centro y radio). El cliente las usa para mostrar
@@ -122,6 +218,23 @@ Config.Enemies = {
 		Gold = { 3, 6 },
 		Respawn = 8,
 		Height = 3,
+		Drops = { { "Gel", 0.7, 1, 2 }, { "HierbaCurativa", 0.15, 1, 1 } },
+	},
+	Jabali = {
+		Name = "Jabalí",
+		Where = "Pradera Esmeralda (al este)",
+		Level = 2,
+		Health = 70,
+		Damage = 9,
+		Speed = 13,
+		AggroRange = 10,
+		AttackRange = 4,
+		AttackCooldown = 1.3,
+		XP = 18,
+		Gold = { 3, 7 },
+		Respawn = 10,
+		Height = 3,
+		Drops = { { "CarneCruda", 0.75, 1, 2 }, { "Cuero", 0.6, 1, 2 } },
 	},
 	SlimeRey = {
 		Name = "Slime Rey",
@@ -137,6 +250,7 @@ Config.Enemies = {
 		Gold = { 15, 25 },
 		Respawn = 30,
 		Height = 6,
+		Drops = { { "GelReal", 1, 1, 2 }, { "Gel", 1, 3, 5 }, { "CetroGelatinoso", 0.12, 1, 1 } },
 	},
 	Lobo = {
 		Name = "Lobo sombrío",
@@ -152,6 +266,7 @@ Config.Enemies = {
 		Gold = { 8, 14 },
 		Respawn = 10,
 		Height = 3,
+		Drops = { { "PielLobo", 0.55, 1, 2 }, { "Colmillo", 0.35, 1, 1 }, { "CarneCruda", 0.5, 1, 2 }, { "ColmilloLunar", 0.012, 1, 1 }, { "AmuletoLunar", 0.01, 1, 1 } },
 	},
 	Esqueleto = {
 		Name = "Esqueleto",
@@ -167,6 +282,7 @@ Config.Enemies = {
 		Gold = { 18, 30 },
 		Respawn = 12,
 		Height = 5,
+		Drops = { { "Hueso", 0.6, 1, 3 }, { "PolvoArcano", 0.3, 1, 2 }, { "ArcoEspectral", 0.015, 1, 1 } },
 	},
 	Golem = {
 		Name = "Golem Antiguo",
@@ -183,12 +299,14 @@ Config.Enemies = {
 		Respawn = 90,
 		Height = 14,
 		Boss = true,
+		Drops = { { "NucleoGolem", 1, 1, 1 }, { "Obsidiana", 1, 3, 6 }, { "FragmentoAurora", 0.5, 1, 2 }, { "Rompemontanas", 0.2, 1, 1 }, { "AnilloAurora", 0.15, 1, 1 }, { "PocionMayor", 1, 2, 3 } },
 	},
 }
 
 -- Dónde aparecen los enemigos: tipo, centro del grupo, cantidad y radio
 Config.Spawns = {
 	{ Enemy = "Slime", Center = Vector3.new(190, 0, 10), Count = 10, Radius = 60 },
+	{ Enemy = "Jabali", Center = Vector3.new(230, 0, 60), Count = 6, Radius = 55 },
 	{ Enemy = "SlimeRey", Center = Vector3.new(250, 0, -20), Count = 1, Radius = 8 },
 	{ Enemy = "Lobo", Center = Vector3.new(0, 0, -230), Count = 8, Radius = 65 },
 	{ Enemy = "Esqueleto", Center = Vector3.new(-220, 0, 15), Count = 8, Radius = 60 },
@@ -260,20 +378,427 @@ end
 ----------------------------------------------------------------------
 -- Guardado
 ----------------------------------------------------------------------
-Config.DataStoreName = "AventuraMMO_v1"
+Config.DataStoreName = "AventuraMMO_v1" -- no cambiar: se migran los datos antiguos
 Config.AutosaveInterval = 90
 
 return Config
 ]]></string>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">Items</string>
+          <string name="Source"><![CDATA[-- Items: el catálogo de TODOS los objetos del juego y sus recetas.
+-- Armas, armaduras, accesorios, materiales, comida y pociones.
+-- Las armas y armaduras normales se generan por "tipo × nivel de material"
+-- para que haya muchísimas sin escribirlas una a una.
+
+local Items = {}
+
+----------------------------------------------------------------------
+-- Rarezas
+----------------------------------------------------------------------
+Items.Rarities = {
+	Comun = { Name = "Común", Color = Color3.fromRGB(205, 205, 210), Order = 1, Sell = 2 },
+	PocoComun = { Name = "Poco común", Color = Color3.fromRGB(100, 225, 100), Order = 2, Sell = 6 },
+	Raro = { Name = "Raro", Color = Color3.fromRGB(80, 165, 255), Order = 3, Sell = 16 },
+	Epico = { Name = "Épico", Color = Color3.fromRGB(195, 100, 255), Order = 4, Sell = 40 },
+	Legendario = { Name = "Legendario", Color = Color3.fromRGB(255, 175, 40), Order = 5, Sell = 120 },
+}
+
+-- Categorías (para la mochila)
+Items.Categories = {
+	Weapon = { Name = "Arma", Tab = "Equipo" },
+	Head = { Name = "Cabeza", Tab = "Equipo" },
+	Body = { Name = "Cuerpo", Tab = "Equipo" },
+	Ring = { Name = "Anillo", Tab = "Equipo" },
+	Amulet = { Name = "Amuleto", Tab = "Equipo" },
+	Material = { Name = "Material", Tab = "Materiales" },
+	Food = { Name = "Comida", Tab = "Consumibles" },
+	Potion = { Name = "Poción", Tab = "Consumibles" },
+}
+
+-- Ranuras de equipo
+Items.Slots = { "Weapon", "Head", "Body", "Ring", "Amulet" }
+Items.SlotNames = { Weapon = "Arma", Head = "Cabeza", Body = "Cuerpo", Ring = "Anillo", Amulet = "Amuleto" }
+
+-- Nombres de las mejoras temporales (comida, elixires) y de los bonus del equipo
+Items.StatNames = {
+	Damage = "Daño",
+	Defense = "Defensa",
+	Regen = "Regeneración",
+	Speed = "Velocidad",
+	MaxHealth = "Vida máxima",
+	XP = "Experiencia",
+	Crit = "Crítico",
+	Gold = "Oro extra",
+}
+
+-- Cómo se muestra cada bonus: "pct" = porcentaje (0.1 → +10 %)
+Items.StatFormat = {
+	Damage = "pct",
+	XP = "pct",
+	Crit = "pct",
+	Gold = "pct",
+	Defense = "flat",
+	Regen = "persec",
+	Speed = "flat",
+	MaxHealth = "flat",
+}
+
+----------------------------------------------------------------------
+-- Tipos de arma: cómo se comporta cada uno en combate
+----------------------------------------------------------------------
+Items.WeaponTypes = {
+	Espada = { Name = "Espada", Icon = "⚔️", Cooldown = 0.45, Range = 9, Arc = 0.1, Targets = 3, Mult = 1.0, Anim = "Slash", Desc = "Equilibrada. Golpea a varios enemigos delante de ti." },
+	Hacha = { Name = "Hacha", Icon = "🪓", Cooldown = 0.75, Range = 9, Arc = 0.0, Targets = 4, Mult = 1.45, Anim = "Slash", Desc = "Lenta pero fuerte. Barre todo lo que tienes delante." },
+	Lanza = { Name = "Lanza", Icon = "🔱", Cooldown = 0.55, Range = 13, Arc = 0.6, Targets = 3, Mult = 1.1, Anim = "Lunge", Desc = "Mucho alcance en línea recta." },
+	Martillo = { Name = "Martillo", Icon = "🔨", Cooldown = 1.05, Range = 10, Arc = -1, Targets = 8, Mult = 2.0, Anim = "Slash", Shake = true, Desc = "Muy lento. Golpea a TODOS a tu alrededor." },
+	Daga = { Name = "Daga", Icon = "🗡️", Cooldown = 0.28, Range = 7, Arc = 0.3, Targets = 1, Mult = 0.62, Crit = 0.15, Anim = "Slash", Desc = "Rapidísima y con más críticos. Un enemigo a la vez." },
+	Arco = { Name = "Arco", Icon = "🏹", Cooldown = 0.65, Range = 80, Arc = 0.55, Targets = 1, Mult = 0.95, Projectile = "Flecha", Anim = "Slash", Desc = "Dispara flechas al enemigo que tengas delante." },
+	Baculo = { Name = "Báculo", Icon = "🪄", Cooldown = 0.85, Range = 60, Arc = 0.5, Targets = 6, Mult = 1.15, Projectile = "Orbe", Splash = 7, Anim = "Slash", Desc = "Lanza orbes mágicos que explotan y dañan en área." },
+}
+
+Items.WeaponTypeOrder = { "Espada", "Hacha", "Lanza", "Martillo", "Daga", "Arco", "Baculo" }
+
+----------------------------------------------------------------------
+-- Niveles de material para las armas y armaduras generadas
+----------------------------------------------------------------------
+Items.Tiers = {
+	{ Key = "Cobre", Adj = "de cobre", Level = 2, Rarity = "Comun", Mult = 1.3, Color = Color3.fromRGB(200, 125, 70), Material = Enum.Material.Metal, Gold = 25, Skill = 1, Mats = { MenaCobre = 3, Madera = 2 } },
+	{ Key = "Hierro", Adj = "de hierro", Level = 5, Rarity = "PocoComun", Mult = 2.1, Color = Color3.fromRGB(190, 195, 205), Material = Enum.Material.Metal, Gold = 80, Skill = 3, Mats = { MenaHierro = 4, MaderaOscura = 2, PielLobo = 1 } },
+	{ Key = "Cristal", Adj = "de cristal", Level = 8, Rarity = "Raro", Mult = 3.2, Color = Color3.fromRGB(120, 220, 255), Material = Enum.Material.Neon, Gold = 200, Skill = 6, Mats = { Cristal = 4, MenaHierro = 3, PolvoArcano = 2 } },
+	{ Key = "Obsidiana", Adj = "de obsidiana", Level = 11, Rarity = "Epico", Mult = 4.6, Color = Color3.fromRGB(120, 60, 200), Material = Enum.Material.Glass, Gold = 450, Skill = 9, Mats = { Obsidiana = 5, Cristal = 3, Hueso = 4 } },
+	{ Key = "Aurora", Adj = "de aurora", Level = 14, Rarity = "Legendario", Mult = 6.5, Color = Color3.fromRGB(120, 255, 210), Material = Enum.Material.Neon, Gold = 1000, Skill = 12, Mats = { FragmentoAurora = 2, NucleoGolem = 1, Obsidiana = 4 } },
+}
+
+-- Material extra que necesita cada tipo de arma (además del de su nivel)
+local TYPE_EXTRA = {
+	Espada = {},
+	Hacha = { Madera = 2 },
+	Lanza = { Madera = 3 },
+	Martillo = { Piedra = 4 },
+	Daga = { Gel = 2 },
+	Arco = { Madera = 3, Cuero = 1 },
+	Baculo = { SetaLuminosa = 2 },
+}
+
+-- Armaduras ligeras (tela y cuero): menos defensa pero dan crítico / velocidad
+local LIGHT_TIERS = {
+	{ Adj = "de cuero", Color = Color3.fromRGB(140, 95, 60), Mats = { Cuero = 3 } },
+	{ Adj = "de lobo", Color = Color3.fromRGB(85, 85, 100), Mats = { PielLobo = 3, Cuero = 2 } },
+	{ Adj = "arcana", Color = Color3.fromRGB(140, 90, 220), Mats = { PolvoArcano = 3, PielLobo = 2, FlorArcana = 1 } },
+	{ Adj = "de sombra", Color = Color3.fromRGB(45, 35, 60), Mats = { Obsidiana = 2, PolvoArcano = 4, Hueso = 3 } },
+	{ Adj = "celestial", Color = Color3.fromRGB(240, 240, 255), Mats = { FragmentoAurora = 2, NucleoGolem = 1, FlorArcana = 3 } },
+}
+
+----------------------------------------------------------------------
+-- Lista de objetos (se rellena abajo)
+----------------------------------------------------------------------
+Items.List = {} :: { any }
+Items.ById = {} :: { [string]: any }
+Items.Recipes = {} :: { any }
+
+local function add(item)
+	assert(not Items.ById[item.Id], "Objeto repetido: " .. item.Id)
+	item.Rarity = item.Rarity or "Comun"
+	item.Level = item.Level or 1
+	if not item.Sell then
+		local base = Items.Rarities[item.Rarity].Sell
+		if item.Category == "Material" or item.Category == "Food" or item.Category == "Potion" then
+			item.Sell = base
+		else
+			item.Sell = base * 6
+		end
+	end
+	table.insert(Items.List, item)
+	Items.ById[item.Id] = item
+	return item
+end
+
+local function recipe(station: string, result: string, mats: { [string]: number }, opts: any?)
+	opts = opts or {}
+	table.insert(Items.Recipes, {
+		Id = result,
+		Station = station, -- "Forja", "Cocina" o "Alquimia"
+		Result = result,
+		Amount = opts.Amount or 1,
+		Mats = mats,
+		Gold = opts.Gold or 0,
+		Skill = opts.Skill or 1, -- nivel de oficio necesario
+		Level = opts.Level or 1, -- nivel de jugador necesario
+		XP = opts.XP or 10, -- experiencia de oficio que da
+	})
+end
+
+local function merge(a: { [string]: number }, b: { [string]: number }): { [string]: number }
+	local out = {}
+	for k, v in a do
+		out[k] = v
+	end
+	for k, v in b do
+		out[k] = (out[k] or 0) + v
+	end
+	return out
+end
+
+----------------------------------------------------------------------
+-- MATERIALES
+----------------------------------------------------------------------
+for _, m in {
+	{ "Madera", "Madera", "🪵", "Comun", "Se consigue talando árboles en la pradera." },
+	{ "MaderaOscura", "Madera oscura", "🪵", "PocoComun", "Se consigue talando pinos del Bosque Sombrío." },
+	{ "Piedra", "Piedra", "🪨", "Comun", "Sale al picar cualquier roca." },
+	{ "MenaCobre", "Mena de cobre", "🟠", "Comun", "Vetas naranjas de la pradera." },
+	{ "MenaHierro", "Mena de hierro", "⚙️", "PocoComun", "Vetas grises del Bosque Sombrío." },
+	{ "Cristal", "Cristal", "💎", "Raro", "Cristales azules de las Ruinas Olvidadas." },
+	{ "Obsidiana", "Obsidiana", "🟣", "Epico", "Roca volcánica de la Guarida del Golem." },
+	{ "Gel", "Gel de slime", "🟢", "Comun", "Lo sueltan los slimes." },
+	{ "GelReal", "Gel real", "👑", "Raro", "Lo suelta el Slime Rey." },
+	{ "Cuero", "Cuero", "🟫", "Comun", "Lo sueltan los jabalíes." },
+	{ "PielLobo", "Piel de lobo", "🐺", "PocoComun", "La sueltan los lobos sombríos." },
+	{ "Colmillo", "Colmillo", "🦷", "PocoComun", "Lo sueltan los lobos sombríos." },
+	{ "Hueso", "Hueso", "🦴", "PocoComun", "Lo sueltan los esqueletos." },
+	{ "PolvoArcano", "Polvo arcano", "✨", "Raro", "Lo sueltan los esqueletos y los cristales." },
+	{ "NucleoGolem", "Núcleo de golem", "🔥", "Legendario", "El corazón del Golem Antiguo." },
+	{ "FragmentoAurora", "Fragmento de aurora", "🌈", "Legendario", "Muy raro. Del Golem y de cofres especiales." },
+	{ "HierbaCurativa", "Hierba curativa", "🌿", "Comun", "Crece en la pradera." },
+	{ "SetaLuminosa", "Seta luminosa", "🍄", "PocoComun", "Brilla en el Bosque Sombrío." },
+	{ "FlorArcana", "Flor arcana", "🌸", "Raro", "Florece entre las ruinas." },
+} do
+	add({ Id = m[1], Name = m[2], Icon = m[3], Rarity = m[4], Category = "Material", Desc = m[5] })
+end
+
+----------------------------------------------------------------------
+-- COMIDA (se cocina en la hoguera de la villa)
+----------------------------------------------------------------------
+-- Ingredientes que también se pueden comer crudos
+add({ Id = "Bayas", Name = "Bayas", Icon = "🫐", Category = "Food", Heal = 8, Desc = "Se recogen de los arbustos. Se pueden comer o cocinar." })
+add({ Id = "CarneCruda", Name = "Carne cruda", Icon = "🥩", Category = "Food", Heal = 5, Desc = "Mejor cocinarla en la hoguera." })
+add({ Id = "PezComun", Name = "Pez común", Icon = "🐟", Category = "Food", Heal = 6, Desc = "Se pesca en el lago." })
+add({ Id = "Trucha", Name = "Trucha", Icon = "🐟", Rarity = "PocoComun", Category = "Food", Heal = 10, Desc = "Un pez más difícil de pescar." })
+add({ Id = "PezDorado", Name = "Pez dorado", Icon = "🐠", Rarity = "Raro", Category = "Food", Heal = 15, Desc = "Brilla como el oro." })
+add({ Id = "PezLuna", Name = "Pez luna", Icon = "🌙", Rarity = "Epico", Category = "Food", Heal = 25, Desc = "Una leyenda del lago." })
+
+local function food(id, name, icon, rarity, heal, buff, mats, skill, desc)
+	add({ Id = id, Name = name, Icon = icon, Rarity = rarity, Category = "Food", Heal = heal, Buff = buff, Desc = desc })
+	recipe("Cocina", id, mats, { Skill = skill, XP = 8 + skill * 4 })
+end
+food("BayasAsadas", "Bayas asadas", "🍡", "Comun", 25, { Stat = "Speed", Amount = 2, Duration = 90 }, { Bayas = 3 }, 1, "Dulces y calentitas.")
+food("CarneAsada", "Carne asada", "🍖", "Comun", 40, { Stat = "Regen", Amount = 2, Duration = 90 }, { CarneCruda = 1 }, 1, "Clásica comida de aventurero.")
+food("PescadoBrasa", "Pescado a la brasa", "🍢", "Comun", 40, { Stat = "Defense", Amount = 3, Duration = 120 }, { PezComun = 1 }, 1, "Huele de maravilla.")
+food("TartaBayas", "Tarta de bayas", "🥧", "PocoComun", 50, { Stat = "Speed", Amount = 5, Duration = 150 }, { Bayas = 5, HierbaCurativa = 1 }, 3, "Te hace sentir ligero.")
+food("Estofado", "Estofado del bosque", "🍲", "PocoComun", 80, { Stat = "MaxHealth", Amount = 50, Duration = 240 }, { CarneCruda = 2, SetaLuminosa = 1, HierbaCurativa = 1 }, 4, "Contundente. Más vida máxima.")
+food("TruchaHierbas", "Trucha a las hierbas", "🐡", "Raro", 90, { Stat = "Damage", Amount = 0.15, Duration = 180 }, { Trucha = 1, HierbaCurativa = 2 }, 5, "Da fuerza para luchar.")
+food("BrochetaLobo", "Brocheta de lobo", "🍗", "Raro", 100, { Stat = "Crit", Amount = 0.08, Duration = 180 }, { CarneCruda = 2, Colmillo = 1, Bayas = 2 }, 6, "Picante. Más golpes críticos.")
+food("BanqueteDorado", "Banquete dorado", "🍱", "Epico", 160, { Stat = "XP", Amount = 0.3, Duration = 300 }, { PezDorado = 1, CarneCruda = 2, Bayas = 3 }, 8, "Comer bien hace aprender más.")
+food("SopaLunar", "Sopa lunar", "🥣", "Legendario", 250, { Stat = "Crit", Amount = 0.18, Duration = 300 }, { PezLuna = 1, FlorArcana = 1, SetaLuminosa = 2 }, 10, "Brilla en la oscuridad.")
+
+----------------------------------------------------------------------
+-- POCIONES Y ELIXIRES (mesa de alquimia)
+----------------------------------------------------------------------
+local function potion(id, name, icon, rarity, heal, buff, mats, skill, desc, price)
+	add({ Id = id, Name = name, Icon = icon, Rarity = rarity, Category = "Potion", Heal = heal, Buff = buff, Desc = desc, Price = price })
+	if mats then
+		recipe("Alquimia", id, mats, { Skill = skill, XP = 8 + skill * 4 })
+	end
+end
+potion("PocionMenor", "Poción menor", "🧪", "Comun", 60, nil, { HierbaCurativa = 2 }, 1, "Cura 60 de vida. Tecla R.", 15)
+potion("PocionMayor", "Poción mayor", "⚗️", "PocoComun", 150, nil, { HierbaCurativa = 3, SetaLuminosa = 1 }, 4, "Cura 150 de vida. Tecla R.", 60)
+potion("PocionSuprema", "Poción suprema", "🍷", "Raro", 400, nil, { FlorArcana = 2, SetaLuminosa = 2, Gel = 2 }, 8, "Cura 400 de vida. Tecla R.")
+potion("ElixirViento", "Elixir del viento", "🌪️", "PocoComun", 0, { Stat = "Speed", Amount = 8, Duration = 120 }, { Bayas = 3, Gel = 2 }, 2, "Corres mucho más rápido.")
+potion("ElixirPiedra", "Elixir de piedra", "🛡️", "PocoComun", 0, { Stat = "Defense", Amount = 10, Duration = 180 }, { Piedra = 5, Gel = 3 }, 3, "Tu piel se vuelve dura como la roca.")
+potion("ElixirFuerza", "Elixir de fuerza", "💪", "Raro", 0, { Stat = "Damage", Amount = 0.25, Duration = 180 }, { Colmillo = 2, SetaLuminosa = 2 }, 5, "+25 % de daño.")
+potion("ElixirVital", "Elixir vital", "❤️", "Raro", 0, { Stat = "Regen", Amount = 6, Duration = 120 }, { HierbaCurativa = 4, GelReal = 1 }, 6, "Te curas solo muy deprisa.")
+potion("ElixirSabio", "Elixir del sabio", "📜", "Epico", 0, { Stat = "XP", Amount = 0.5, Duration = 300 }, { PolvoArcano = 2, FlorArcana = 1 }, 7, "+50 % de experiencia.")
+potion("ElixirFortuna", "Elixir de la fortuna", "🍀", "Epico", 0, { Stat = "Gold", Amount = 0.5, Duration = 300 }, { FlorArcana = 1, Bayas = 4, PolvoArcano = 1 }, 7, "+50 % de oro de los enemigos.")
+
+----------------------------------------------------------------------
+-- ARMAS
+----------------------------------------------------------------------
+add({ Id = "EspadaMadera", Name = "Espada de madera", Icon = "⚔️", Category = "Weapon", WeaponType = "Espada", Damage = 9, Level = 1, Color = Color3.fromRGB(150, 100, 60), Material = Enum.Material.Wood, Price = 0, Desc = "Tu primera espada." })
+add({ Id = "ArcoMadera", Name = "Arco de madera", Icon = "🏹", Category = "Weapon", WeaponType = "Arco", Damage = 8, Level = 1, Color = Color3.fromRGB(150, 100, 60), Material = Enum.Material.Wood, Price = 40, Desc = "Un arco sencillo de entrenamiento." })
+add({ Id = "VaraAprendiz", Name = "Vara de aprendiz", Icon = "🪄", Category = "Weapon", WeaponType = "Baculo", Damage = 8, Level = 1, Color = Color3.fromRGB(150, 100, 60), Material = Enum.Material.Wood, Price = 40, Desc = "Para aprender magia." })
+
+for tierIndex, tier in Items.Tiers do
+	for _, typeKey in Items.WeaponTypeOrder do
+		local wt = Items.WeaponTypes[typeKey]
+		local id = typeKey .. tier.Key
+		add({
+			Id = id,
+			Name = wt.Name .. " " .. tier.Adj,
+			Icon = wt.Icon,
+			Category = "Weapon",
+			WeaponType = typeKey,
+			Damage = math.floor(10 * tier.Mult + 0.5),
+			Level = tier.Level,
+			Rarity = tier.Rarity,
+			Color = tier.Color,
+			Material = tier.Material,
+			Tier = tierIndex,
+			Price = tierIndex == 1 and 70 or nil,
+			Desc = wt.Desc,
+		})
+		recipe("Forja", id, merge(tier.Mats, TYPE_EXTRA[typeKey]), { Gold = tier.Gold, Skill = tier.Skill, Level = tier.Level - 1, XP = 15 * tierIndex })
+	end
+end
+
+-- Armas únicas que solo sueltan los enemigos
+add({ Id = "CetroGelatinoso", Name = "Cetro gelatinoso", Icon = "🪄", Category = "Weapon", WeaponType = "Baculo", Damage = 26, Level = 3, Rarity = "Raro", Color = Color3.fromRGB(80, 230, 120), Material = Enum.Material.Glass, Splash = 10, Desc = "Del Slime Rey. Sus orbes explotan en un área enorme." })
+add({ Id = "ColmilloLunar", Name = "Colmillo lunar", Icon = "🗡️", Category = "Weapon", WeaponType = "Daga", Damage = 34, Level = 5, Rarity = "Epico", Color = Color3.fromRGB(200, 220, 255), Material = Enum.Material.Neon, BonusCrit = 0.2, Desc = "Muy rara de los lobos. +20 % de crítico." })
+add({ Id = "ArcoEspectral", Name = "Arco espectral", Icon = "🏹", Category = "Weapon", WeaponType = "Arco", Damage = 42, Level = 8, Rarity = "Epico", Color = Color3.fromRGB(170, 120, 255), Material = Enum.Material.Neon, Desc = "Rara de los esqueletos. Flechas fantasma." })
+add({ Id = "Rompemontanas", Name = "Rompemontañas", Icon = "🔨", Category = "Weapon", WeaponType = "Martillo", Damage = 80, Level = 12, Rarity = "Legendario", Color = Color3.fromRGB(255, 120, 30), Material = Enum.Material.Neon, Desc = "El puño del Golem Antiguo convertido en martillo." })
+
+----------------------------------------------------------------------
+-- ARMADURAS
+----------------------------------------------------------------------
+for tierIndex, tier in Items.Tiers do
+	-- Pesada: más defensa
+	add({ Id = "Casco" .. tier.Key, Name = "Casco " .. tier.Adj, Icon = "⛑️", Category = "Head", Defense = math.floor(2 * tier.Mult + 0.5), Level = tier.Level, Rarity = tier.Rarity, Color = tier.Color, Tier = tierIndex, Style = "Pesada", Desc = "Armadura pesada." })
+	add({ Id = "Coraza" .. tier.Key, Name = "Coraza " .. tier.Adj, Icon = "🛡️", Category = "Body", Defense = math.floor(4 * tier.Mult + 0.5), Level = tier.Level, Rarity = tier.Rarity, Color = tier.Color, Tier = tierIndex, Style = "Pesada", Desc = "Armadura pesada." })
+	recipe("Forja", "Casco" .. tier.Key, tier.Mats, { Gold = math.floor(tier.Gold * 0.7), Skill = tier.Skill, Level = tier.Level - 1, XP = 12 * tierIndex })
+	recipe("Forja", "Coraza" .. tier.Key, merge(tier.Mats, tier.Mats), { Gold = tier.Gold, Skill = tier.Skill, Level = tier.Level - 1, XP = 18 * tierIndex })
+
+	-- Ligera: menos defensa, pero crítico y velocidad
+	local light = LIGHT_TIERS[tierIndex]
+	add({ Id = "Capucha" .. tier.Key, Name = "Capucha " .. light.Adj, Icon = "🎩", Category = "Head", Defense = math.floor(1.1 * tier.Mult + 0.5), Bonus = { Crit = 0.02 * tierIndex }, Level = tier.Level, Rarity = tier.Rarity, Color = light.Color, Tier = tierIndex, Style = "Ligera", Desc = "Armadura ligera: da crítico." })
+	add({ Id = "Tunica" .. tier.Key, Name = "Túnica " .. light.Adj, Icon = "🥋", Category = "Body", Defense = math.floor(2.2 * tier.Mult + 0.5), Bonus = { Speed = tierIndex }, Level = tier.Level, Rarity = tier.Rarity, Color = light.Color, Tier = tierIndex, Style = "Ligera", Desc = "Armadura ligera: da velocidad." })
+	recipe("Forja", "Capucha" .. tier.Key, light.Mats, { Gold = math.floor(tier.Gold * 0.6), Skill = tier.Skill, Level = tier.Level - 1, XP = 12 * tierIndex })
+	recipe("Forja", "Tunica" .. tier.Key, merge(light.Mats, light.Mats), { Gold = math.floor(tier.Gold * 0.9), Skill = tier.Skill, Level = tier.Level - 1, XP = 18 * tierIndex })
+end
+-- Se pueden comprar las de nivel 1
+Items.ById.CascoCobre.Price = 60
+Items.ById.CorazaCobre.Price = 110
+Items.ById.CapuchaCobre.Price = 50
+Items.ById.TunicaCobre.Price = 90
+
+----------------------------------------------------------------------
+-- ACCESORIOS (anillos y amuletos)
+----------------------------------------------------------------------
+local function accessory(id, name, icon, category, rarity, level, bonus, mats, opts, desc)
+	add({ Id = id, Name = name, Icon = icon, Category = category, Rarity = rarity, Level = level, Bonus = bonus, Color = Items.Rarities[rarity].Color, Desc = desc })
+	if mats then
+		recipe("Forja", id, mats, opts)
+	end
+end
+accessory("AnilloCobre", "Anillo de cobre", "💍", "Ring", "Comun", 2, { Damage = 0.05 }, { MenaCobre = 4, Gel = 2 }, { Gold = 30, Skill = 1, XP = 15 }, "+5 % de daño.")
+accessory("AnilloVida", "Anillo de vida", "💍", "Ring", "PocoComun", 4, { MaxHealth = 40 }, { MenaHierro = 3, HierbaCurativa = 5 }, { Gold = 90, Skill = 3, XP = 25 }, "+40 de vida máxima.")
+accessory("AnilloRapidez", "Anillo de rapidez", "💍", "Ring", "PocoComun", 4, { Speed = 3 }, { MenaHierro = 2, PielLobo = 3 }, { Gold = 90, Skill = 3, XP = 25 }, "Corres más.")
+accessory("AnilloCritico", "Anillo del halcón", "💍", "Ring", "Raro", 7, { Crit = 0.1 }, { Cristal = 3, Colmillo = 3 }, { Gold = 220, Skill = 6, XP = 40 }, "+10 % de crítico.")
+accessory("AnilloAurora", "Anillo de aurora", "💍", "Ring", "Legendario", 12, { Damage = 0.15, Crit = 0.1 }, nil, nil, "Lo suelta el Golem. +15 % de daño y +10 % de crítico.")
+accessory("AmuletoRegeneracion", "Amuleto de regeneración", "📿", "Amulet", "PocoComun", 3, { Regen = 2 }, { HierbaCurativa = 6, Gel = 4 }, { Gold = 70, Skill = 2, XP = 20 }, "Te curas poco a poco.")
+accessory("AmuletoSabio", "Amuleto del sabio", "📿", "Amulet", "Raro", 6, { XP = 0.2 }, { PolvoArcano = 3, FlorArcana = 2 }, { Gold = 200, Skill = 5, XP = 35 }, "+20 % de experiencia.")
+accessory("AmuletoFortuna", "Amuleto de la fortuna", "📿", "Amulet", "Raro", 6, { Gold = 0.3 }, { Cristal = 2, Bayas = 10 }, { Gold = 200, Skill = 5, XP = 35 }, "+30 % de oro.")
+accessory("AmuletoGuardian", "Amuleto guardián", "📿", "Amulet", "Epico", 9, { Defense = 8 }, { Obsidiana = 3, Hueso = 6 }, { Gold = 400, Skill = 8, XP = 50 }, "+8 de defensa.")
+accessory("AmuletoLunar", "Amuleto lunar", "📿", "Amulet", "Epico", 5, { Crit = 0.1, Speed = 2 }, nil, nil, "Muy raro de los lobos. Crítico y velocidad.")
+
+----------------------------------------------------------------------
+-- Funciones de ayuda
+----------------------------------------------------------------------
+function Items.Get(id: string?)
+	if not id then
+		return nil
+	end
+	return Items.ById[id]
+end
+
+function Items.RarityColor(item: any): Color3
+	return Items.Rarities[item.Rarity].Color
+end
+
+function Items.Icon(item: any): string
+	return item.Icon or "❔"
+end
+
+-- Bonus de mejora: cada +1 da +12 % al daño o a la defensa
+Items.MaxUpgrade = 5
+Items.UpgradeBonus = 0.12
+
+function Items.UpgradeCost(item: any, level: number): ({ [string]: number }, number)
+	local tier = Items.Tiers[item.Tier or 1] or Items.Tiers[1]
+	local mats = {}
+	for k, v in tier.Mats do
+		mats[k] = math.max(1, math.ceil(v * (level + 1) / 2))
+	end
+	local gold = math.floor((tier.Gold * 0.5 + 20) * (level + 1))
+	return mats, gold
+end
+
+-- Texto con los bonus de un objeto: { "Daño 25", "+5 % crítico" }
+function Items.FormatStat(stat: string, amount: number): string
+	local fmt = Items.StatFormat[stat]
+	local name = Items.StatNames[stat] or stat
+	if fmt == "pct" then
+		return string.format("+%d %% %s", math.floor(amount * 100 + 0.5), string.lower(name))
+	elseif fmt == "persec" then
+		return string.format("+%d vida/s", amount)
+	end
+	return string.format("+%d %s", amount, string.lower(name))
+end
+
+function Items.Describe(item: any, upgrade: number?): { string }
+	local lines = {}
+	local up = upgrade or 0
+	if item.Category == "Weapon" then
+		local wt = Items.WeaponTypes[item.WeaponType]
+		local dmg = math.floor(item.Damage * (1 + up * Items.UpgradeBonus))
+		table.insert(lines, string.format("%s · Daño %d", wt.Name, dmg))
+		table.insert(lines, string.format("Velocidad %.1f golpes/s · Alcance %d", 1 / wt.Cooldown, wt.Range))
+		if item.BonusCrit or wt.Crit then
+			table.insert(lines, Items.FormatStat("Crit", (item.BonusCrit or 0) + (wt.Crit or 0)))
+		end
+	elseif item.Category == "Head" or item.Category == "Body" then
+		table.insert(lines, string.format("Defensa %d", math.floor(item.Defense * (1 + up * Items.UpgradeBonus))))
+	elseif item.Heal and item.Heal > 0 then
+		table.insert(lines, string.format("Cura %d de vida", item.Heal))
+	end
+	if item.Bonus then
+		for stat, amount in item.Bonus do
+			table.insert(lines, Items.FormatStat(stat, amount))
+		end
+	end
+	if item.Buff then
+		table.insert(lines, string.format("%s durante %d s", Items.FormatStat(item.Buff.Stat, item.Buff.Amount), item.Buff.Duration))
+	end
+	return lines
+end
+
+function Items.RecipesFor(station: string): { any }
+	local list = {}
+	for _, r in Items.Recipes do
+		if r.Station == station then
+			table.insert(list, r)
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.Skill ~= b.Skill then
+			return a.Skill < b.Skill
+		end
+		return a.Id < b.Id
+	end)
+	return list
+end
+
+function Items.GetRecipe(id: string)
+	for _, r in Items.Recipes do
+		if r.Id == id then
+			return r
+		end
+	end
+	return nil
+end
+
+return Items
+]]></string>
+        </Properties>
+      </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="4">
+  <Item class="ServerScriptService" referent="5">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="5">
+    <Item class="Script" referent="6">
       <Properties>
         <string name="Name">Server</string>
         <token name="RunContext">0</token>
@@ -284,21 +809,29 @@ local Players = game:GetService("Players")
 local Remotes = require(script.Remotes)
 local World = require(script.World)
 local PlayerData = require(script.PlayerData)
+local Stats = require(script.Stats)
 local Enemies = require(script.Enemies)
 local Combat = require(script.Combat)
+local Inventory = require(script.Inventory)
+local Crafting = require(script.Crafting)
+local Gathering = require(script.Gathering)
 local Quests = require(script.Quests)
 local Shop = require(script.Shop)
 
 local _ = Remotes -- crea los RemoteEvents al cargarse
 
-local npcs = World.Build()
+local world = World.Build()
 PlayerData.Start()
+Stats.Start()
 Enemies.Start()
 Combat.Start()
-Quests.Start(npcs.QuestPrompt)
-Shop.Start(npcs.ShopPrompt)
+Inventory.Start()
+Crafting.Start(world.Stations)
+Gathering.Start()
+Quests.Start(world.QuestPrompt)
+Shop.Start(world.ShopPrompt)
 
--- Cada vez que aparece el personaje: vida según nivel + espada
+-- Cada vez que aparece el personaje: vida y velocidad, arma y armadura visible
 local function setupCharacter(player: Player)
 	if not PlayerData.Get(player) or not player.Character then
 		return
@@ -307,8 +840,9 @@ local function setupCharacter(player: Player)
 	if not humanoid then
 		return
 	end
-	PlayerData.ApplyStats(player, true)
+	Stats.Apply(player, true)
 	Combat.GiveWeapon(player)
+	Inventory.UpdateGear(player)
 end
 
 local function onPlayer(player: Player)
@@ -330,26 +864,29 @@ end)
 print("[Aventura en Aurora] Servidor listo")
 ]]></string>
       </Properties>
-      <Item class="ModuleScript" referent="6">
+      <Item class="ModuleScript" referent="7">
         <Properties>
           <string name="Name">Combat</string>
-          <string name="Source"><![CDATA[-- Combat: la espada del jugador, la habilidad especial y las pociones.
--- Todo se comprueba en el servidor (alcance, tiempos de espera, nivel),
--- así nadie puede hacer trampas desde su ordenador.
+          <string name="Source"><![CDATA[-- Combat: las armas del jugador (7 tipos), la habilidad especial,
+-- la esquiva y comer/beber. Todo se comprueba en el servidor (alcance,
+-- tiempos de espera, nivel), así nadie puede hacer trampas.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
 local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
+local Stats = require(script.Parent.Stats)
 local Enemies = require(script.Parent.Enemies)
 
 local Combat = {}
 
 local lastAttack: { [Player]: number } = {}
 local lastAbility: { [Player]: number } = {}
-local lastPotion: { [Player]: number } = {}
+local lastConsume: { [Player]: number } = {}
+local lastDodge: { [Player]: number } = {}
 local rng = Random.new()
 
 local WEAPON_TAG = "ArmaAventura"
@@ -367,35 +904,22 @@ local function getCharacter(player: Player): (Model?, BasePart?, Humanoid?)
 	return character, root, humanoid
 end
 
-local function playSound(parent: Instance, id: string, volume: number)
+local function playSound(parent: Instance, id: string, volume: number, pitch: number?)
 	local sound = Instance.new("Sound")
 	sound.SoundId = id
 	sound.Volume = volume
+	sound.PlaybackSpeed = pitch or 1
 	sound.Parent = parent
 	sound:Play()
-	sound.Ended:Connect(function()
+	task.delay(3, function()
 		sound:Destroy()
 	end)
-	task.delay(3, function()
-		if sound.Parent then
-			sound:Destroy()
-		end
-	end)
-end
-
-local function baseDamage(player: Player): number
-	local data = PlayerData.Get(player)
-	if not data then
-		return 0
-	end
-	local weapon = Config.GetItem(data.Weapon)
-	local weaponDamage = weapon and weapon.Damage or 5
-	return weaponDamage + (data.Level - 1) * Config.DamagePerLevel
 end
 
 local function rollDamage(player: Player, multiplier: number): (number, boolean)
-	local dmg = baseDamage(player) * multiplier * rng:NextNumber(0.9, 1.1)
-	local crit = rng:NextNumber() < Config.CritChance
+	local s = Stats.Get(player)
+	local dmg = s.Damage * s.DamageMult * multiplier * rng:NextNumber(0.9, 1.1)
+	local crit = rng:NextNumber() < s.Crit
 	if crit then
 		dmg *= Config.CritMultiplier
 	end
@@ -403,125 +927,178 @@ local function rollDamage(player: Player, multiplier: number): (number, boolean)
 end
 
 ----------------------------------------------------------------------
--- Espada
+-- Ataques
 ----------------------------------------------------------------------
-local function attack(player: Player, tool: Tool)
-	local now = os.clock()
-	if now - (lastAttack[player] or 0) < Config.AttackCooldown then
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+-- Enemigo más cercano dentro de un cono delante del jugador
+local function findTarget(root: BasePart, range: number, minDot: number)
+	local look = flat(root.CFrame.LookVector).Unit
+	local best, bestScore = nil, math.huge
+	for _, enemy in Enemies.GetInRadius(root.Position, range) do
+		local offset = flat(enemy.Position - root.Position)
+		local dist = offset.Magnitude
+		local dot = dist > 0.1 and offset.Unit:Dot(look) or 1
+		if dot >= minDot then
+			local score = dist * (2 - dot) -- prefiere los que están más centrados
+			if score < bestScore then
+				best, bestScore = enemy, score
+			end
+		end
+	end
+	return best
+end
+
+local function shootProjectile(player: Player, root: BasePart, item: any, wt: any)
+	local target = findTarget(root, wt.Range, wt.Arc)
+	if not target then
 		return
 	end
+	local from = root.Position + root.CFrame.LookVector * 2 + Vector3.new(0, 1.5, 0)
+	local to = target.Root.Position
+	local speed = wt.Projectile == "Flecha" and 140 or 70
+	local travel = (to - from).Magnitude / speed
+	Remotes.Events.Projectile:FireAllClients(wt.Projectile, from, to, travel, item.Color)
+	task.delay(travel, function()
+		if not player.Parent then
+			return
+		end
+		local splash = item.Splash or wt.Splash
+		if splash then
+			local hits = 0
+			for _, enemy in Enemies.GetInRadius(to, splash) do
+				local dmg, crit = rollDamage(player, wt.Mult)
+				Enemies.Damage(enemy, dmg, player, crit)
+				hits += 1
+				if hits >= wt.Targets then
+					break
+				end
+			end
+			Remotes.Events.CameraShake:FireAllClients(to, 0.15)
+		elseif not target.Dead then
+			local dmg, crit = rollDamage(player, wt.Mult)
+			Enemies.Damage(target, dmg, player, crit)
+		end
+	end)
+end
+
+local function attack(player: Player, tool: Tool)
+	local data = PlayerData.Get(player)
 	local character, root = getCharacter(player)
-	if not character or not root or tool.Parent ~= character then
+	if not data or not character or not root or tool.Parent ~= character then
+		return
+	end
+	local item = Items.Get(data.Equipped.Weapon)
+	if not item then
+		return
+	end
+	local wt = Items.WeaponTypes[item.WeaponType]
+	local now = os.clock()
+	if now - (lastAttack[player] or 0) < wt.Cooldown * 0.95 then
 		return
 	end
 	lastAttack[player] = now
 
-	-- animación de tajo de la plantilla de Roblox
+	-- animación de la plantilla de Roblox ("Slash" o "Lunge")
 	local anim = Instance.new("StringValue")
 	anim.Name = "toolanim"
-	anim.Value = "Slash"
+	anim.Value = wt.Anim
 	anim.Parent = tool
 	task.delay(0.3, function()
 		anim:Destroy()
 	end)
 	local handle = tool:FindFirstChild("Handle")
 	if handle then
-		playSound(handle, "rbxasset://sounds/swordslash.wav", 0.6)
+		if wt.Projectile then
+			playSound(handle, "rbxasset://sounds/swordlunge.wav", 0.4, wt.Projectile == "Flecha" and 1.6 or 0.8)
+		else
+			playSound(handle, "rbxasset://sounds/swordslash.wav", 0.6, item.WeaponType == "Martillo" and 0.6 or (item.WeaponType == "Daga" and 1.4 or 1))
+		end
 	end
 
-	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
+	if wt.Projectile then
+		shootProjectile(player, root, item, wt)
+		return
+	end
+
+	local look = flat(root.CFrame.LookVector).Unit
 	local hits = 0
-	for _, enemy in Enemies.GetInRadius(root.Position, Config.AttackRange) do
-		local offset = Vector3.new(enemy.Position.X - root.Position.X, 0, enemy.Position.Z - root.Position.Z)
-		local inFront = offset.Magnitude < enemy.HitRadius + 2 or offset.Unit:Dot(look) > 0.1
-		if inFront then
-			local dmg, crit = rollDamage(player, 1)
+	for _, enemy in Enemies.GetInRadius(root.Position, wt.Range) do
+		local offset = flat(enemy.Position - root.Position)
+		local inArc = wt.Arc < -0.99 or offset.Magnitude < enemy.HitRadius + 2 or offset.Unit:Dot(look) > wt.Arc
+		if inArc then
+			local dmg, crit = rollDamage(player, wt.Mult)
 			Enemies.Damage(enemy, dmg, player, crit)
 			hits += 1
-			if hits >= 3 then
+			if hits >= wt.Targets then
 				break
 			end
 		end
 	end
+	if wt.Shake then
+		Remotes.Events.CameraShake:FireAllClients(root.Position, 0.35)
+		-- onda en el suelo del martillo
+		local ring = Instance.new("Part")
+		ring.Anchored = true
+		ring.CanCollide = false
+		ring.CanQuery = false
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Material = Enum.Material.Neon
+		ring.Color = item.Color
+		ring.Transparency = 0.4
+		ring.Size = Vector3.new(0.3, 2, 2)
+		ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.8, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		ring.Parent = workspace
+		task.spawn(function()
+			for i = 1, 10 do
+				local d = wt.Range * 2 * i / 10
+				ring.Size = Vector3.new(0.3, d, d)
+				ring.Transparency = 0.4 + i * 0.06
+				task.wait(1 / 30)
+			end
+			ring:Destroy()
+		end)
+	end
 end
 
-local function buildSword(item: any): Tool
+----------------------------------------------------------------------
+-- Modelos de las armas (hechos con piezas)
+----------------------------------------------------------------------
+local function buildWeapon(item: any, upgrade: number): Tool
+	local wt = Items.WeaponTypes[item.WeaponType]
 	local tool = Instance.new("Tool")
-	tool.Name = item.Name
-	tool.ToolTip = string.format("Daño %d", item.Damage)
+	tool.Name = item.Name .. (upgrade > 0 and (" +" .. upgrade) or "")
+	tool.ToolTip = string.format("%s · Daño %d", wt.Name, math.floor(item.Damage * (1 + upgrade * Items.UpgradeBonus)))
 	tool.CanBeDropped = false
 	tool:SetAttribute(WEAPON_TAG, item.Id)
-	-- Mismo agarre que la espada clásica de Roblox
+	-- Mismo agarre que la espada clásica de Roblox: la hoja apunta hacia +Z del Handle
 	tool.GripPos = Vector3.new(0, 0, -1.6)
 	tool.GripForward = Vector3.new(-1, 0, 0)
 	tool.GripRight = Vector3.new(0, 1, 0)
 	tool.GripUp = Vector3.new(0, 0, 1)
 
+	local color = item.Color or Color3.fromRGB(200, 200, 210)
+	local material = item.Material or Enum.Material.Metal
+	local wood = Color3.fromRGB(90, 60, 40)
+	local gold = Color3.fromRGB(220, 180, 70)
+
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.25, 0.7, 4.6)
-	handle.Color = item.Color
-	handle.Material = item.Id == "EspadaMadera" and Enum.Material.Wood or Enum.Material.Metal
 	handle.CanCollide = false
 	handle.Massless = true
 	handle.Parent = tool
 
-	-- Estela de la espada al moverla
-	local a0 = Instance.new("Attachment")
-	a0.Name = "EstelaBase"
-	a0.Position = Vector3.new(0, 0, -0.9)
-	a0.Parent = handle
-	local a1 = Instance.new("Attachment")
-	a1.Name = "EstelaPunta"
-	a1.Position = Vector3.new(0, 0, 2.3)
-	a1.Parent = handle
-	local trail = Instance.new("Trail")
-	trail.Attachment0 = a0
-	trail.Attachment1 = a1
-	trail.Color = ColorSequence.new(Color3.new(1, 1, 1), item.Color)
-	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.35),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	trail.Lifetime = 0.16
-	trail.MinLength = 0.05
-	trail.LightEmission = 0.8
-	trail.Parent = handle
-
-	if item.Id ~= "EspadaMadera" then
-		handle.Reflectance = 0.25
-	end
-
-	if item.Id == "EspadaCristal" or item.Id == "EspadaDragon" then
-		local sparkle = Instance.new("ParticleEmitter")
-		sparkle.Color = ColorSequence.new(item.Color)
-		sparkle.LightEmission = 1
-		sparkle.Size = NumberSequence.new(0.25, 0)
-		sparkle.Lifetime = NumberRange.new(0.4, 0.8)
-		sparkle.Rate = item.Id == "EspadaDragon" and 25 or 12
-		sparkle.Speed = NumberRange.new(0.5, 1.5)
-		sparkle.SpreadAngle = Vector2.new(180, 180)
-		sparkle.Parent = handle
-		if item.Id == "EspadaDragon" then
-			sparkle.Acceleration = Vector3.new(0, 4, 0)
-			sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 220, 90), Color3.fromRGB(255, 50, 20))
-		end
-	end
-
-	if item.Id == "EspadaCristal" or item.Id == "EspadaDragon" then
-		handle.Material = Enum.Material.Neon
-		local light = Instance.new("PointLight")
-		light.Color = item.Color
-		light.Range = 8
-		light.Parent = handle
-	end
-
-	local function extra(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material)
+	local function piece(size: Vector3, offset: CFrame, c: Color3, mat: Enum.Material, shape: Enum.PartType?): BasePart
 		local p = Instance.new("Part")
-		p.Name = name
+		p.Name = "Pieza"
 		p.Size = size
-		p.Color = color
-		p.Material = material
+		p.Color = c
+		p.Material = mat
+		if shape then
+			p.Shape = shape
+		end
 		p.CanCollide = false
 		p.Massless = true
 		p.CFrame = handle.CFrame * offset
@@ -530,20 +1107,132 @@ local function buildSword(item: any): Tool
 		weld.Part1 = p
 		weld.Parent = p
 		p.Parent = tool
+		return p
 	end
-	extra("Guarda", Vector3.new(0.4, 2, 0.35), CFrame.new(0, 0, -1.25), Color3.fromRGB(180, 150, 60), Enum.Material.Metal)
-	extra("Empunadura", Vector3.new(0.3, 0.3, 1.3), CFrame.new(0, 0, -2.05), Color3.fromRGB(70, 45, 30), Enum.Material.Fabric)
+
+	local tipZ = 2.3 -- dónde empieza y acaba la estela
+	local baseZ = -0.9
+	local t = item.WeaponType
+	if t == "Espada" then
+		handle.Size = Vector3.new(0.25, 0.7, 4.6)
+		handle.Color = color
+		handle.Material = material
+		piece(Vector3.new(0.4, 2, 0.35), CFrame.new(0, 0, -1.25), gold, Enum.Material.Metal)
+		piece(Vector3.new(0.3, 0.3, 1.3), CFrame.new(0, 0, -2.05), wood, Enum.Material.Fabric)
+		piece(Vector3.new(0.45, 0.45, 0.45), CFrame.new(0, 0, -2.8), gold, Enum.Material.Metal, Enum.PartType.Ball)
+	elseif t == "Daga" then
+		handle.Size = Vector3.new(0.3, 0.3, 1.2)
+		handle.Color = wood
+		handle.Material = Enum.Material.Fabric
+		tool.GripPos = Vector3.new(0, 0, 0)
+		piece(Vector3.new(0.2, 0.55, 2), CFrame.new(0, 0, 1.6), color, material)
+		piece(Vector3.new(0.35, 1.3, 0.3), CFrame.new(0, 0, 0.6), gold, Enum.Material.Metal)
+		tipZ, baseZ = 2.5, 0.7
+	elseif t == "Hacha" then
+		handle.Size = Vector3.new(0.35, 0.35, 5)
+		handle.Color = wood
+		handle.Material = Enum.Material.Wood
+		piece(Vector3.new(0.3, 2.4, 1.6), CFrame.new(0, 0.9, 1.8), color, material)
+		piece(Vector3.new(0.32, 1, 1.2), CFrame.new(0, -0.5, 1.8), color, material)
+		tipZ, baseZ = 2.6, 1
+	elseif t == "Lanza" then
+		handle.Size = Vector3.new(0.3, 0.3, 8)
+		handle.Color = wood
+		handle.Material = Enum.Material.Wood
+		tool.GripPos = Vector3.new(0, 0, -0.5)
+		piece(Vector3.new(0.25, 0.8, 1.8), CFrame.new(0, 0, 4.7), color, material)
+		piece(Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, 0, 3.8), gold, Enum.Material.Metal)
+		tipZ, baseZ = 5.5, 3
+	elseif t == "Martillo" then
+		handle.Size = Vector3.new(0.4, 0.4, 5)
+		handle.Color = wood
+		handle.Material = Enum.Material.Wood
+		piece(Vector3.new(1.6, 1.6, 2.8), CFrame.new(0, 0, 2.6) * CFrame.Angles(0, math.rad(90), 0), color, material)
+		piece(Vector3.new(1.8, 0.3, 1.8), CFrame.new(0, 0, 2.6), gold, Enum.Material.Metal)
+		tipZ, baseZ = 3.4, 1.8
+	elseif t == "Arco" then
+		handle.Size = Vector3.new(0.3, 0.3, 1)
+		handle.Color = wood
+		handle.Material = Enum.Material.Fabric
+		tool.GripPos = Vector3.new(0, 0, 0)
+		-- dos brazos curvos y la cuerda
+		for _, side in { -1, 1 } do
+			piece(Vector3.new(0.25, 0.3, 2), CFrame.new(0, side * 0.2, side * 1.3) * CFrame.Angles(math.rad(side * 20), 0, 0), color, material)
+			piece(Vector3.new(0.22, 0.28, 1.4), CFrame.new(0, side * 0.9, side * 2.75) * CFrame.Angles(math.rad(side * 45), 0, 0), color, material)
+		end
+		piece(Vector3.new(0.05, 0.05, 6.4), CFrame.new(0, 1.45, 0), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+		tipZ, baseZ = 3, -3
+	elseif t == "Baculo" then
+		handle.Size = Vector3.new(0.3, 0.3, 6)
+		handle.Color = wood
+		handle.Material = Enum.Material.Wood
+		tool.GripPos = Vector3.new(0, 0, -0.5)
+		local orb = piece(Vector3.new(1, 1, 1), CFrame.new(0, 0, 3.4), color, Enum.Material.Neon, Enum.PartType.Ball)
+		for i = 0, 2 do
+			piece(Vector3.new(0.2, 0.2, 1), CFrame.new(0, 0, 3.2) * CFrame.Angles(0, 0, i * 2.1) * CFrame.new(0, 0.5, 0) * CFrame.Angles(math.rad(-25), 0, 0), gold, Enum.Material.Metal)
+		end
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = 10
+		light.Brightness = 1.5
+		light.Parent = orb
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Color = ColorSequence.new(color)
+		sparkle.LightEmission = 1
+		sparkle.Size = NumberSequence.new(0.25, 0)
+		sparkle.Lifetime = NumberRange.new(0.5, 1)
+		sparkle.Rate = 15
+		sparkle.Speed = NumberRange.new(0.5, 1.5)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Parent = orb
+		tipZ, baseZ = 3.8, 2.8
+	end
+
+	-- brillo de las armas de mejor rareza o muy mejoradas
+	local rarity = Items.Rarities[item.Rarity].Order
+	if material == Enum.Material.Metal and t ~= "Arco" then
+		handle.Reflectance = 0.2
+	end
+	if rarity >= 3 or upgrade >= 3 then
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Color = ColorSequence.new(color, Items.Rarities[item.Rarity].Color)
+		sparkle.LightEmission = 1
+		sparkle.Size = NumberSequence.new(0.2, 0)
+		sparkle.Lifetime = NumberRange.new(0.4, 0.8)
+		sparkle.Rate = 6 + rarity * 4 + upgrade * 3
+		sparkle.Speed = NumberRange.new(0.5, 1.5)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Parent = handle
+	end
+
+	-- Estela al moverla (no en arcos ni báculos)
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0, baseZ)
+	a0.Parent = handle
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, 0, tipZ)
+	a1.Parent = handle
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+	trail.Transparency = NumberSequence.new(0.35, 1)
+	trail.Lifetime = 0.16
+	trail.MinLength = 0.05
+	trail.LightEmission = 0.8
+	trail.Enabled = not wt.Projectile
+	trail.Parent = handle
 	return tool
 end
 
--- Da al jugador la espada que tiene equipada (y quita la anterior)
+-- Da al jugador el arma que tiene equipada (y quita la anterior)
 function Combat.GiveWeapon(player: Player)
 	local data = PlayerData.Get(player)
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if not data or not backpack then
 		return
 	end
-	local item = Config.GetItem(data.Weapon)
+	local item = Items.Get(data.Equipped.Weapon)
 	if not item then
 		return
 	end
@@ -563,13 +1252,12 @@ function Combat.GiveWeapon(player: Player)
 		end
 	end
 
-	local tool = buildSword(item)
+	local tool = buildWeapon(item, data.Upgrades[item.Id] or 0)
 	tool.Activated:Connect(function()
 		attack(player, tool)
 	end)
 	tool.Parent = backpack
 
-	-- equipada por defecto para que se pueda atacar nada más aparecer
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid and (wasEquipped or not character:FindFirstChildOfClass("Tool")) then
 		humanoid:EquipTool(tool)
@@ -597,7 +1285,6 @@ local function useAbility(player: Player)
 	lastAbility[player] = now
 	player:SetAttribute("AbilityReadyAt", workspace:GetServerTimeNow() + ability.Cooldown)
 
-	-- efecto visual: anillo que se expande
 	local ring = Instance.new("Part")
 	ring.Anchored = true
 	ring.CanCollide = false
@@ -619,6 +1306,7 @@ local function useAbility(player: Player)
 		ring:Destroy()
 	end)
 	playSound(root, "rbxasset://sounds/swordlunge.wav", 0.8)
+	Remotes.Events.CameraShake:FireAllClients(root.Position, 0.3)
 
 	for _, enemy in Enemies.GetInRadius(root.Position, ability.Radius) do
 		local dmg, crit = rollDamage(player, ability.DamageMultiplier)
@@ -627,35 +1315,13 @@ local function useAbility(player: Player)
 end
 
 ----------------------------------------------------------------------
--- Pociones
+-- Comer y beber
 ----------------------------------------------------------------------
-local function usePotion(player: Player)
-	local data = PlayerData.Get(player)
-	local character, root, humanoid = getCharacter(player)
-	if not data or not character or not root or not humanoid then
-		return
-	end
-	local now = os.clock()
-	if now - (lastPotion[player] or 0) < Config.Potion.Cooldown then
-		return
-	end
-	if data.Potions <= 0 then
-		Remotes.Send(player, "No te quedan pociones. Cómpralas a Bruno el Herrero.", Color3.fromRGB(255, 150, 150))
-		return
-	end
-	if humanoid.Health >= humanoid.MaxHealth then
-		Remotes.Send(player, "Ya tienes la vida al máximo.", Color3.fromRGB(200, 200, 200))
-		return
-	end
-	lastPotion[player] = now
-	data.Potions -= 1
-	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + Config.Potion.Heal)
-	PlayerData.Sync(player)
-
+local function healEffect(root: BasePart, color: Color3)
 	local attachment = Instance.new("Attachment")
 	attachment.Parent = root
 	local particles = Instance.new("ParticleEmitter")
-	particles.Color = ColorSequence.new(Color3.fromRGB(110, 255, 140))
+	particles.Color = ColorSequence.new(color)
 	particles.LightEmission = 1
 	particles.Size = NumberSequence.new(0.5, 0)
 	particles.Speed = NumberRange.new(3, 6)
@@ -670,13 +1336,101 @@ local function usePotion(player: Player)
 	end)
 end
 
+function Combat.Consume(player: Player, itemId: string): boolean
+	local data = PlayerData.Get(player)
+	local item = Items.Get(itemId)
+	local character, root, humanoid = getCharacter(player)
+	if not data or not item or not character or not root or not humanoid then
+		return false
+	end
+	if item.Category ~= "Food" and item.Category ~= "Potion" then
+		return false
+	end
+	local now = os.clock()
+	if now - (lastConsume[player] or 0) < Config.Potion.Cooldown then
+		return false
+	end
+	if PlayerData.Count(player, itemId) < 1 then
+		return false
+	end
+	if not item.Buff and humanoid.Health >= humanoid.MaxHealth then
+		Remotes.Send(player, "Ya tienes la vida al máximo.", Color3.fromRGB(200, 200, 200))
+		return false
+	end
+	lastConsume[player] = now
+	PlayerData.RemoveItem(player, itemId, 1)
+	if (item.Heal or 0) > 0 then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + item.Heal)
+	end
+	if item.Buff then
+		Stats.AddBuff(player, item.Buff.Stat, item.Buff.Amount, item.Buff.Duration, item.Name)
+		Remotes.Send(player, string.format("%s %s: %s", item.Icon, item.Name, Items.FormatStat(item.Buff.Stat, item.Buff.Amount)), Color3.fromRGB(150, 255, 170))
+	end
+	healEffect(root, item.Category == "Potion" and Color3.fromRGB(255, 110, 150) or Color3.fromRGB(110, 255, 140))
+	return true
+end
+
+-- Tecla R: bebe la poción curativa que mejor encaje con la vida que te falta
+local function quickPotion(player: Player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local _, _, humanoid = getCharacter(player)
+	if not humanoid then
+		return
+	end
+	local missing = humanoid.MaxHealth - humanoid.Health
+	local best, bestScore = nil, -1
+	for id in data.Inventory do
+		local item = Items.Get(id)
+		if item and item.Category == "Potion" and (item.Heal or 0) > 0 then
+			-- la más pequeña que cure lo que falta; si ninguna llega, la más grande
+			local heal = item.Heal
+			local score = heal >= missing and (100000 - heal) or heal
+			if score > bestScore then
+				best, bestScore = id, score
+			end
+		end
+	end
+	if not best then
+		Remotes.Send(player, "No te quedan pociones. Cómpralas a Bruno o haz más en la alquimia.", Color3.fromRGB(255, 150, 150))
+		return
+	end
+	Combat.Consume(player, best)
+end
+
+----------------------------------------------------------------------
+-- Esquiva (Q): el cliente da el impulso, el servidor da la invulnerabilidad
+----------------------------------------------------------------------
+local function dodge(player: Player)
+	local character, root = getCharacter(player)
+	if not character or not root then
+		return
+	end
+	local now = os.clock()
+	if now - (lastDodge[player] or 0) < Config.Dodge.Cooldown * 0.9 then
+		return
+	end
+	lastDodge[player] = now
+	Stats.SetInvulnerable(player, Config.Dodge.Invulnerable)
+	player:SetAttribute("DodgeReadyAt", workspace:GetServerTimeNow() + Config.Dodge.Cooldown)
+end
+
 function Combat.Start()
 	Remotes.Events.UseAbility.OnServerEvent:Connect(useAbility)
-	Remotes.Events.UsePotion.OnServerEvent:Connect(usePotion)
+	Remotes.Events.UsePotion.OnServerEvent:Connect(quickPotion)
+	Remotes.Events.UseItem.OnServerEvent:Connect(function(player, itemId)
+		if type(itemId) == "string" then
+			Combat.Consume(player, itemId)
+		end
+	end)
+	Remotes.Events.Dodge.OnServerEvent:Connect(dodge)
 	Players.PlayerRemoving:Connect(function(player)
 		lastAttack[player] = nil
 		lastAbility[player] = nil
-		lastPotion[player] = nil
+		lastConsume[player] = nil
+		lastDodge[player] = nil
 	end)
 end
 
@@ -684,7 +1438,152 @@ return Combat
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="7">
+      <Item class="ModuleScript" referent="8">
+        <Properties>
+          <string name="Name">Crafting</string>
+          <string name="Source"><![CDATA[-- Crafting: forja (armas, armaduras, accesorios y mejoras +1..+5),
+-- cocina (comida) y mesa de alquimia (pociones y elixires).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Items = require(ReplicatedStorage.Shared.Items)
+local Remotes = require(script.Parent.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+local Stats = require(script.Parent.Stats)
+local Combat = require(script.Parent.Combat)
+
+local Crafting = {}
+
+local STATION_SKILL = {
+	Forja = "Herreria",
+	Cocina = "Cocina",
+	Alquimia = "Alquimia",
+}
+
+local stations: { [string]: BasePart } = {}
+local lastCraft: { [Player]: number } = {}
+
+local function nearStation(player: Player, station: string): boolean
+	local part = stations[station]
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not part or not root then
+		return false
+	end
+	return (root.Position - part.Position).Magnitude <= 22
+end
+
+local function sparks(station: string)
+	local part = stations[station]
+	if part then
+		Remotes.Events.GatherFX:FireAllClients(part.Position + Vector3.new(0, 3, 0), station == "Cocina" and Color3.fromRGB(255, 170, 60) or (station == "Alquimia" and Color3.fromRGB(190, 110, 255) or Color3.fromRGB(255, 220, 120)))
+	end
+end
+
+local function throttle(player: Player): boolean
+	local now = os.clock()
+	if now - (lastCraft[player] or 0) < 0.4 then
+		return false
+	end
+	lastCraft[player] = now
+	return true
+end
+
+local function craft(player: Player, recipeId: any)
+	if type(recipeId) ~= "string" or not throttle(player) then
+		return
+	end
+	local recipe = Items.GetRecipe(recipeId)
+	local data = PlayerData.Get(player)
+	if not recipe or not data or not nearStation(player, recipe.Station) then
+		return
+	end
+	local skill = STATION_SKILL[recipe.Station]
+	local result = Items.Get(recipe.Result)
+	if PlayerData.SkillLevel(player, skill) < recipe.Skill then
+		Remotes.Send(player, string.format("Necesitas nivel %d de oficio.", recipe.Skill), Color3.fromRGB(255, 150, 150))
+		return
+	end
+	if data.Level < recipe.Level then
+		Remotes.Send(player, string.format("Necesitas nivel %d de personaje.", recipe.Level), Color3.fromRGB(255, 150, 150))
+		return
+	end
+	if data.Gold < recipe.Gold then
+		Remotes.Send(player, "No tienes suficiente oro.", Color3.fromRGB(255, 150, 150))
+		return
+	end
+	if not PlayerData.TakeMats(player, recipe.Mats) then
+		Remotes.Send(player, "Te faltan materiales.", Color3.fromRGB(255, 150, 150))
+		return
+	end
+	if recipe.Gold > 0 then
+		PlayerData.AddGold(player, -recipe.Gold)
+	end
+	PlayerData.AddItem(player, recipe.Result, recipe.Amount)
+	PlayerData.AddSkillXP(player, skill, recipe.XP)
+	sparks(recipe.Station)
+	Remotes.Send(player, string.format("¡Has fabricado %s %s!", result.Icon, result.Name), Items.RarityColor(result))
+end
+
+local function upgrade(player: Player, slot: any)
+	if (slot ~= "Weapon" and slot ~= "Head" and slot ~= "Body") or not throttle(player) then
+		return
+	end
+	local data = PlayerData.Get(player)
+	if not data or not nearStation(player, "Forja") then
+		return
+	end
+	local id = data.Equipped[slot]
+	local item = Items.Get(id)
+	if not item then
+		return
+	end
+	local level = data.Upgrades[id] or 0
+	if level >= Items.MaxUpgrade then
+		Remotes.Send(player, "Ya está al máximo (+" .. Items.MaxUpgrade .. ").", Color3.fromRGB(200, 200, 200))
+		return
+	end
+	local mats, gold = Items.UpgradeCost(item, level)
+	if data.Gold < gold then
+		Remotes.Send(player, "No tienes suficiente oro.", Color3.fromRGB(255, 150, 150))
+		return
+	end
+	if not PlayerData.TakeMats(player, mats) then
+		Remotes.Send(player, "Te faltan materiales.", Color3.fromRGB(255, 150, 150))
+		return
+	end
+	PlayerData.AddGold(player, -gold)
+	data.Upgrades[id] = level + 1
+	PlayerData.AddSkillXP(player, "Herreria", 20 + level * 15)
+	PlayerData.Sync(player)
+	Stats.Apply(player)
+	if slot == "Weapon" then
+		Combat.GiveWeapon(player)
+	end
+	sparks("Forja")
+	Remotes.Send(player, string.format("¡%s ahora es +%d!", item.Name, level + 1), Color3.fromRGB(255, 220, 90))
+end
+
+function Crafting.Start(prompts: { [string]: ProximityPrompt })
+	for station, prompt in prompts do
+		stations[station] = prompt.Parent :: BasePart
+		prompt.Triggered:Connect(function(player)
+			Remotes.Events.OpenStation:FireClient(player, station)
+		end)
+	end
+	Remotes.Events.Craft.OnServerEvent:Connect(craft)
+	Remotes.Events.Upgrade.OnServerEvent:Connect(upgrade)
+	Players.PlayerRemoving:Connect(function(player)
+		lastCraft[player] = nil
+	end)
+end
+
+return Crafting
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="9">
         <Properties>
           <string name="Name">Enemies</string>
           <string name="Source"><![CDATA[-- Enemies: crea, mueve y hace atacar a los enemigos.
@@ -699,6 +1598,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local Quests = require(script.Parent.Quests)
+local Stats = require(script.Parent.Stats)
 
 local Enemies = {}
 
@@ -918,6 +1818,27 @@ function Builders.Esqueleto(root: BasePart): (number, number)
 	return 3.85, 1.6
 end
 
+function Builders.Jabali(root: BasePart): (number, number)
+	local fur = Color3.fromRGB(110, 75, 50)
+	local dark = Color3.fromRGB(70, 45, 30)
+	local tusk = Color3.fromRGB(240, 235, 215)
+	root.Size = Vector3.new(2.4, 2.2, 4)
+	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(2.4, 2.2, 3.8), Color = fur, Material = Enum.Material.Fabric }, CFrame.new())
+	weldPart(root, { Name = "Lomo", Size = Vector3.new(0.6, 0.6, 3.2), Color = dark, Material = Enum.Material.Fabric }, CFrame.new(0, 1.2, 0), body)
+	local head = weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.8, 1.7, 1.6), Color = fur, Material = Enum.Material.Fabric, Pivot = Vector3.new(0, 0, 0.8) }, CFrame.new(0, 0.2, -2.5), body, "Head")
+	weldPart(root, { Name = "Hocico", Size = Vector3.new(1, 0.8, 0.6), Color = Color3.fromRGB(200, 140, 130) }, CFrame.new(0, -0.1, -3.5), head)
+	for _, x in { -0.55, 0.55 } do
+		weldPart(root, { ClassName = "WedgePart", Name = "Colmillo", Size = Vector3.new(0.18, 0.7, 0.3), Color = tusk }, CFrame.new(x, 0.1, -3.4) * CFrame.Angles(math.rad(-20), 0, 0), head)
+		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.22, 0.22, 0.1), Color = Color3.fromRGB(20, 10, 10) }, CFrame.new(x * 0.8, 0.55, -3.31), head)
+		weldPart(root, { ClassName = "WedgePart", Name = "Oreja", Size = Vector3.new(0.3, 0.6, 0.4), Color = dark }, CFrame.new(x, 1.25, -2.2), head)
+	end
+	for _, leg in { { -0.75, -1.3, "LegA" }, { 0.75, -1.3, "LegB" }, { -0.75, 1.3, "LegB" }, { 0.75, 1.3, "LegA" } } do
+		weldPart(root, { Name = "Pata", Size = Vector3.new(0.6, 1.3, 0.6), Color = dark }, CFrame.new(leg[1], -1.4, leg[2]), body, leg[3])
+	end
+	weldPart(root, { Name = "Cola", Size = Vector3.new(0.2, 0.2, 0.8), Color = dark, Pivot = Vector3.new(0, 0, -0.4) }, CFrame.new(0, 0.6, 2.2) * CFrame.Angles(math.rad(-30), 0, 0), body, "Tail")
+	return 2.15, 2.2
+end
+
 function Builders.Golem(root: BasePart): (number, number)
 	local stone = Color3.fromRGB(105, 100, 96)
 	local stoneDark = Color3.fromRGB(70, 66, 64)
@@ -1052,15 +1973,19 @@ local function randomSpawnPoint(group: any): Vector3
 end
 
 local function damagePlayer(enemy: Enemy, humanoid: Humanoid, player: Player, amount: number)
-	local data = PlayerData.Get(player)
-	local defense = 0
-	if data and data.Armor ~= "" then
-		local armor = Config.GetItem(data.Armor)
-		defense = armor and armor.Defense or 0
+	-- el enemigo se gira hacia quien ataca
+	if enemy.Target == nil then
+		enemy.Target = player
 	end
-	local final = math.max(1, math.floor(amount - defense))
-	humanoid:TakeDamage(final)
 	local root = getRoot(player)
+	if Stats.IsInvulnerable(player) then
+		if root then
+			Remotes.Events.DamagePopup:FireAllClients(root.Position + Vector3.new(0, 3, 0), 0, false, true)
+		end
+		return
+	end
+	local final = Stats.ReduceDamage(player, amount)
+	humanoid:TakeDamage(final)
 	if root then
 		Remotes.Events.DamagePopup:FireAllClients(root.Position + Vector3.new(0, 3, 0), final, false, true)
 	end
@@ -1158,17 +2083,16 @@ local function giveRewards(enemy: Enemy)
 	local def = enemy.Def
 	for player, t in enemy.Damagers do
 		if player.Parent and now - t <= CREDIT_TIME then
-			local gold = rng:NextInteger(def.Gold[1], def.Gold[2])
+			local s = Stats.Get(player)
+			local gold = math.floor(rng:NextInteger(def.Gold[1], def.Gold[2]) * (1 + s.Gold))
+			local xp = math.floor(def.XP * (1 + s.XP))
 			PlayerData.AddGold(player, gold)
-			PlayerData.AddXP(player, def.XP)
-			Remotes.Send(player, string.format("+%d XP   +%d oro", def.XP, gold), Color3.fromRGB(255, 220, 120))
-			if rng:NextNumber() < (def.Boss and 1 or 0.12) then
-				local data = PlayerData.Get(player)
-				if data then
-					local amount = def.Boss and 3 or 1
-					data.Potions += amount
-					PlayerData.Sync(player)
-					Remotes.Send(player, string.format("¡Has encontrado %d poción(es)!", amount), Color3.fromRGB(255, 120, 150))
+			PlayerData.AddXP(player, xp)
+			Remotes.Send(player, string.format("+%d XP   +%d oro", xp, gold), Color3.fromRGB(255, 220, 120))
+			-- botín: cada jugador que ayudó tira sus propios dados
+			for _, drop in def.Drops or {} do
+				if rng:NextNumber() < drop[2] then
+					PlayerData.AddItem(player, drop[1], rng:NextInteger(drop[3], drop[4]))
 				end
 			end
 			Quests.OnKill(player, enemy.Kind)
@@ -1489,12 +2413,656 @@ return Enemies
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="8">
+      <Item class="ModuleScript" referent="10">
+        <Properties>
+          <string name="Name">Gathering</string>
+          <string name="Source"><![CDATA[-- Gathering: puntos de recolección (minar, talar, recoger hierbas),
+-- pesca en el lago y cofres repartidos por el mapa.
+
+local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Remotes = require(script.Parent.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+local World = require(script.Parent.World)
+
+local Gathering = {}
+
+local rng = Random.new(77)
+local lootRng = Random.new()
+local folder: Folder
+
+----------------------------------------------------------------------
+-- Ayudas
+----------------------------------------------------------------------
+local function part(props: { [string]: any }, parent: Instance): BasePart
+	local p = Instance.new(props.ClassName or "Part") :: BasePart
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in props do
+		if k ~= "ClassName" then
+			(p :: any)[k] = v
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+local function near(player: Player, pos: Vector3, dist: number): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root ~= nil and (root.Position - pos).Magnitude <= dist
+end
+
+local function skillName(id: string): string
+	for _, s in Config.Skills do
+		if s.Id == id then
+			return s.Name
+		end
+	end
+	return id
+end
+
+----------------------------------------------------------------------
+-- Aspecto de cada punto de recolección
+----------------------------------------------------------------------
+local Looks = {}
+
+function Looks.Roca(m: Model, pos: Vector3, _color: Color3?): BasePart
+	local main = part({ Name = "Roca", Size = Vector3.new(5, 3.6, 4.4), CFrame = CFrame.new(pos + Vector3.new(0, 1.4, 0)) * CFrame.Angles(0.2, rng:NextNumber(0, 6), 0.1), Color = Color3.fromRGB(125, 120, 115), Material = Enum.Material.Slate }, m)
+	part({ Name = "Roca", Size = Vector3.new(2.6, 2, 2.4), CFrame = main.CFrame * CFrame.new(2, -0.6, 1) * CFrame.Angles(0.4, 0.5, 0), Color = Color3.fromRGB(105, 100, 98), Material = Enum.Material.Slate }, m)
+	return main
+end
+
+function Looks.Veta(m: Model, pos: Vector3, color: Color3?): BasePart
+	local main = Looks.Roca(m, pos, nil)
+	for _ = 1, 6 do
+		part({ Name = "Mineral", Size = Vector3.one * rng:NextNumber(0.6, 1.1), CFrame = main.CFrame * CFrame.new(rng:NextNumber(-2, 2), rng:NextNumber(0.2, 1.7), rng:NextNumber(-2, 2)) * CFrame.Angles(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0), Color = color or Color3.new(1, 0.6, 0.3), Material = Enum.Material.Metal, Reflectance = 0.3, CanCollide = false }, m)
+	end
+	return main
+end
+
+function Looks.Cristal(m: Model, pos: Vector3, color: Color3?): BasePart
+	local base = part({ Name = "Base", Size = Vector3.new(4, 1.2, 4), CFrame = CFrame.new(pos + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = Color3.fromRGB(70, 65, 70), Material = Enum.Material.Slate }, m)
+	local main
+	for i = 1, 5 do
+		local h = rng:NextNumber(2.5, 5)
+		local c = part({ Name = "Cristal", Size = Vector3.new(1, h, 1), CFrame = CFrame.new(pos + Vector3.new(rng:NextNumber(-1.2, 1.2), h / 2, rng:NextNumber(-1.2, 1.2))) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)), Color = color or Color3.new(0.5, 0.8, 1), Material = Enum.Material.Neon, Transparency = 0.1, CanCollide = false }, m)
+		if i == 1 then
+			main = c
+			local light = Instance.new("PointLight")
+			light.Color = c.Color
+			light.Range = 12
+			light.Brightness = 1.5
+			light.Parent = c
+		end
+	end
+	local _ = base
+	return main
+end
+
+function Looks.Arbol(m: Model, pos: Vector3, _color: Color3?): BasePart
+	local trunk = part({ Name = "Tronco", Shape = Enum.PartType.Cylinder, Size = Vector3.new(12, 2.4, 2.4), CFrame = CFrame.new(pos + Vector3.new(0, 6, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(115, 78, 50), Material = Enum.Material.Wood }, m)
+	for _ = 1, 5 do
+		part({ Name = "Hojas", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(6, 8), Position = pos + Vector3.new(rng:NextNumber(-3, 3), 12 + rng:NextNumber(-1, 2), rng:NextNumber(-3, 3)), Color = Color3.fromRGB(100, 175, 70), Material = Enum.Material.LeafyGrass, CanCollide = false }, m)
+	end
+	-- marca de hacha en el tronco para que se vea que se puede talar
+	part({ Name = "Marca", Size = Vector3.new(0.3, 1.2, 1.4), CFrame = CFrame.new(pos + Vector3.new(0, 2.5, -1.15)), Color = Color3.fromRGB(230, 200, 150), Material = Enum.Material.Wood, CanCollide = false }, m)
+	return trunk
+end
+
+function Looks.Pino(m: Model, pos: Vector3, _color: Color3?): BasePart
+	local trunk = part({ Name = "Tronco", Shape = Enum.PartType.Cylinder, Size = Vector3.new(18, 2.2, 2.2), CFrame = CFrame.new(pos + Vector3.new(0, 9, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(75, 50, 35), Material = Enum.Material.Wood }, m)
+	for i = 0, 4 do
+		local size = 12 - i * 2.2
+		part({ Name = "Copa", Size = Vector3.new(size, 3.4, size), CFrame = CFrame.new(pos + Vector3.new(0, 6 + i * 3.4, 0)) * CFrame.Angles(0, math.rad(i * 25), 0), Color = Color3.fromRGB(25, 70, 45), Material = Enum.Material.LeafyGrass, CanCollide = false }, m)
+	end
+	part({ Name = "Marca", Size = Vector3.new(0.3, 1.2, 1.4), CFrame = CFrame.new(pos + Vector3.new(0, 2.5, -1.05)), Color = Color3.fromRGB(220, 190, 140), Material = Enum.Material.Wood, CanCollide = false }, m)
+	return trunk
+end
+
+local function plant(m: Model, pos: Vector3, leaf: Color3, top: Color3?, glow: boolean): BasePart
+	local main
+	for i = 1, 5 do
+		local p = part({ Name = "Planta", Size = Vector3.new(0.3, rng:NextNumber(1.2, 2), 0.3), CFrame = CFrame.new(pos + Vector3.new(rng:NextNumber(-0.8, 0.8), 0.8, rng:NextNumber(-0.8, 0.8))) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), 0, rng:NextNumber(-0.4, 0.4)), Color = leaf, Material = Enum.Material.Grass, CanCollide = false }, m)
+		if top then
+			local t = part({ Name = "Flor", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, Position = p.Position + Vector3.new(0, p.Size.Y / 2, 0), Color = top, Material = glow and Enum.Material.Neon or Enum.Material.SmoothPlastic, CanCollide = false }, m)
+			if glow and i == 1 then
+				local light = Instance.new("PointLight")
+				light.Color = top
+				light.Range = 8
+				light.Parent = t
+			end
+		end
+		main = main or p
+	end
+	return main
+end
+
+function Looks.Hierba(m: Model, pos: Vector3, _color: Color3?): BasePart
+	return plant(m, pos, Color3.fromRGB(70, 170, 70), Color3.fromRGB(240, 250, 200), false)
+end
+
+function Looks.Flor(m: Model, pos: Vector3, color: Color3?): BasePart
+	return plant(m, pos, Color3.fromRGB(60, 120, 80), color, true)
+end
+
+function Looks.Arbusto(m: Model, pos: Vector3, color: Color3?): BasePart
+	local main
+	for _ = 1, 4 do
+		local b = part({ Name = "Hoja", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(2.6, 3.6), Position = pos + Vector3.new(rng:NextNumber(-1.2, 1.2), 1.2, rng:NextNumber(-1.2, 1.2)), Color = Color3.fromRGB(60, 130, 55), Material = Enum.Material.LeafyGrass, CanCollide = false }, m)
+		main = main or b
+	end
+	for _ = 1, 10 do
+		part({ Name = "Baya", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.5, Position = pos + Vector3.new(rng:NextNumber(-1.8, 1.8), rng:NextNumber(1, 2.8), rng:NextNumber(-1.8, 1.8)), Color = color or Color3.new(0.5, 0.2, 0.8), CanCollide = false }, m)
+	end
+	return main
+end
+
+function Looks.Seta(m: Model, pos: Vector3, color: Color3?): BasePart
+	local main
+	for _ = 1, 3 do
+		local p = pos + Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1))
+		local s = rng:NextNumber(0.8, 1.4)
+		part({ Name = "Pie", Size = Vector3.new(0.4, 1.2, 0.4) * s, Position = p + Vector3.new(0, 0.6 * s, 0), Color = Color3.fromRGB(230, 230, 210), CanCollide = false }, m)
+		local cap = part({ Name = "Sombrero", Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.6, 1.6) * s, Position = p + Vector3.new(0, 1.25 * s, 0), Color = color or Color3.new(0.4, 0.8, 1), Material = Enum.Material.Neon, CanCollide = false }, m)
+		if not main then
+			main = cap
+			local light = Instance.new("PointLight")
+			light.Color = cap.Color
+			light.Range = 9
+			light.Parent = cap
+		end
+	end
+	return main
+end
+
+----------------------------------------------------------------------
+-- Puntos de recolección
+----------------------------------------------------------------------
+local function setVisible(m: Model, visible: boolean)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d:GetAttribute("BaseTransparency") == nil then
+				d:SetAttribute("BaseTransparency", d.Transparency)
+			end
+			d.Transparency = visible and d:GetAttribute("BaseTransparency") or 0.85
+		elseif d:IsA("PointLight") then
+			d.Enabled = visible
+		end
+	end
+end
+
+local function findSpot(area: any, allowArena: boolean): Vector3?
+	for _ = 1, 30 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local d = math.sqrt(rng:NextNumber()) * area[2]
+		local x = area[1].X + math.cos(a) * d
+		local z = area[1].Z + math.sin(a) * d
+		local p = Vector3.new(x, 0, z)
+		if allowArena then
+			-- en la guarida solo se evita el centro, donde pelea el jefe
+			if (p - area[1]).Magnitude > 12 then
+				return Vector3.new(x, World.GroundAt(x, z), z)
+			end
+		elseif World.IsClear(p) then
+			return Vector3.new(x, World.GroundAt(x, z), z)
+		end
+	end
+	return nil
+end
+
+local function spawnNode(def: any)
+	local pos = findSpot(def.Area, def.Id == "VetaObsidiana")
+	if not pos then
+		return
+	end
+	local m = Instance.new("Model")
+	m.Name = def.Name
+	m.Parent = folder
+	local main = Looks[def.Look](m, pos, def.Color)
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = def.Action
+	prompt.ObjectText = def.Level > 1 and string.format("%s (%s %d)", def.Name, skillName(def.Skill), def.Level) or def.Name
+	prompt.HoldDuration = def.Hold
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt:SetAttribute("BaseHold", def.Hold)
+	prompt:SetAttribute("Skill", def.Skill)
+	CollectionService:AddTag(prompt, "Recoleccion") -- el cliente acorta el tiempo según tu oficio
+	prompt.Parent = main
+
+	local active = true
+	prompt.Triggered:Connect(function(player)
+		if not active or not near(player, main.Position, 14) then
+			return
+		end
+		local level = PlayerData.SkillLevel(player, def.Skill)
+		if level < def.Level then
+			Remotes.Send(player, string.format("Necesitas %s %d.", skillName(def.Skill), def.Level), Color3.fromRGB(255, 150, 150))
+			return
+		end
+		active = false
+		prompt.Enabled = false
+		-- cada nivel de oficio da un 3 % de cosecha doble
+		local double = lootRng:NextNumber() < (level - 1) * 0.03
+		for _, drop in def.Drops do
+			local n = lootRng:NextInteger(drop[2], drop[3])
+			if double then
+				n *= 2
+			end
+			if n > 0 then
+				PlayerData.AddItem(player, drop[1], n)
+			end
+		end
+		if double then
+			Remotes.Send(player, "¡Cosecha doble!", Color3.fromRGB(255, 230, 120))
+		end
+		PlayerData.AddSkillXP(player, def.Skill, def.XP)
+		Remotes.Events.GatherFX:FireAllClients(main.Position, def.Color or main.Color)
+		setVisible(m, false)
+		task.delay(def.Respawn, function()
+			active = true
+			prompt.Enabled = true
+			setVisible(m, true)
+		end)
+	end)
+end
+
+----------------------------------------------------------------------
+-- Pesca
+----------------------------------------------------------------------
+type FishState = { Token: string, BiteAt: number?, Bobber: BasePart, Spot: Vector3 }
+local fishing: { [Player]: FishState } = {}
+
+local function endFishing(player: Player)
+	local state = fishing[player]
+	if state then
+		state.Bobber:Destroy()
+		fishing[player] = nil
+	end
+end
+
+local function rollCatch(level: number)
+	local pool, total = {}, 0
+	for _, c in Config.Fishing.Catches do
+		if level >= c.Level then
+			table.insert(pool, c)
+			total += c.Weight
+		end
+	end
+	local r = lootRng:NextNumber() * total
+	for _, c in pool do
+		r -= c.Weight
+		if r <= 0 then
+			return c
+		end
+	end
+	return pool[1]
+end
+
+local function startFishing(player: Player, spot: Vector3)
+	if fishing[player] or not near(player, spot, 14) then
+		return
+	end
+	local lakeCenter = Vector3.new(150, 0, -170)
+	local dir = (Vector3.new(lakeCenter.X, 0, lakeCenter.Z) - Vector3.new(spot.X, 0, spot.Z)).Unit
+	local bobberPos = Vector3.new(spot.X, -1.6, spot.Z) + dir * 12
+	local bobber = part({ Name = "Corcho", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.8, Position = bobberPos, Color = Color3.fromRGB(230, 50, 50), Material = Enum.Material.SmoothPlastic, CanCollide = false, CanQuery = false }, workspace)
+	part({ Name = "CorchoBlanco", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.5, Position = bobberPos + Vector3.new(0, 0.4, 0), Color = Color3.new(1, 1, 1), Material = Enum.Material.SmoothPlastic, CanCollide = false, CanQuery = false }, bobber)
+	local token = HttpService:GenerateGUID(false)
+	local state: FishState = { Token = token, BiteAt = nil, Bobber = bobber, Spot = spot }
+	fishing[player] = state
+	Remotes.Events.FishBite:FireClient(player, token, "cast", bobberPos)
+
+	local level = PlayerData.SkillLevel(player, "Pesca")
+	local wait = lootRng:NextNumber(Config.Fishing.WaitMin, Config.Fishing.WaitMax) * math.max(0.5, 1 - level * 0.025)
+	task.delay(wait, function()
+		if fishing[player] ~= state then
+			return
+		end
+		state.BiteAt = os.clock()
+		bobber.Position = bobberPos - Vector3.new(0, 0.5, 0)
+		Remotes.Events.GatherFX:FireAllClients(bobberPos, Color3.fromRGB(200, 230, 255))
+		Remotes.Events.FishBite:FireClient(player, token, "bite", bobberPos)
+		task.delay(Config.Fishing.ReactTime + 0.6, function()
+			if fishing[player] == state then
+				Remotes.Send(player, "El pez se ha escapado...", Color3.fromRGB(190, 190, 200))
+				Remotes.Events.FishBite:FireClient(player, token, "end")
+				endFishing(player)
+			end
+		end)
+	end)
+end
+
+local function reel(player: Player, token: any)
+	local state = fishing[player]
+	if not state or state.Token ~= token then
+		return
+	end
+	if not state.BiteAt then
+		Remotes.Send(player, "¡Demasiado pronto! Espera a que pique.", Color3.fromRGB(255, 190, 120))
+		Remotes.Events.FishBite:FireClient(player, token, "end")
+		endFishing(player)
+		return
+	end
+	-- un poco de margen por el lag
+	if os.clock() - state.BiteAt <= Config.Fishing.ReactTime + 0.4 then
+		local catch = rollCatch(PlayerData.SkillLevel(player, "Pesca"))
+		PlayerData.AddItem(player, catch.Item, 1)
+		PlayerData.AddSkillXP(player, "Pesca", catch.XP)
+		Remotes.Events.GatherFX:FireAllClients(state.Bobber.Position, Color3.fromRGB(120, 200, 255))
+	end
+	Remotes.Events.FishBite:FireClient(player, token, "end")
+	endFishing(player)
+end
+
+local function buildFishingSpot(pos: Vector3)
+	local ground = Vector3.new(pos.X, math.max(pos.Y, World.GroundAt(pos.X, pos.Z)), pos.Z)
+	local post = part({ Name = "PuestoPesca", Size = Vector3.new(0.5, 4, 0.5), Position = ground + Vector3.new(0, 2, 0), Color = Color3.fromRGB(100, 70, 45), Material = Enum.Material.Wood }, folder)
+	local sign = part({ Name = "Cartel", Size = Vector3.new(2.4, 1.2, 0.2), Position = ground + Vector3.new(0, 4.2, 0), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.WoodPlanks, CanCollide = false }, folder)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.Parent = sign
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = "🎣"
+	label.TextScaled = true
+	label.Parent = gui
+	local back = gui:Clone()
+	back.Face = Enum.NormalId.Back
+	back.Parent = sign
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Pescar"
+	prompt.ObjectText = "Lago Espejo"
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.Parent = post
+	prompt.Triggered:Connect(function(player)
+		startFishing(player, post.Position)
+	end)
+end
+
+----------------------------------------------------------------------
+-- Cofres
+----------------------------------------------------------------------
+local chestTimes: { [Player]: { [number]: number } } = {}
+
+local function buildChest(index: number, def: any)
+	local pos = Vector3.new(def.Position.X, World.GroundAt(def.Position.X, def.Position.Z), def.Position.Z)
+	local m = Instance.new("Model")
+	m.Name = "Cofre"
+	m.Parent = folder
+	local wood = Color3.fromRGB(120, 75, 40)
+	local trim = def.Tier >= 3 and Color3.fromRGB(190, 120, 255) or Color3.fromRGB(230, 185, 70)
+	local cf = CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+	local body = part({ Name = "Caja", Size = Vector3.new(3.6, 2.2, 2.4), CFrame = cf * CFrame.new(0, 1.1, 0), Color = wood, Material = Enum.Material.WoodPlanks }, m)
+	part({ Name = "Tapa", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.6, 2.4, 2.4), CFrame = cf * CFrame.new(0, 2.2, 0), Color = wood, Material = Enum.Material.WoodPlanks }, m)
+	for _, x in { -1.4, 1.4 } do
+		part({ Name = "Refuerzo", Size = Vector3.new(0.3, 2.3, 2.5), CFrame = cf * CFrame.new(x, 1.15, 0), Color = trim, Material = Enum.Material.Metal, Reflectance = 0.3, CanCollide = false }, m)
+	end
+	local lock = part({ Name = "Cerradura", Size = Vector3.new(0.6, 0.7, 0.2), CFrame = cf * CFrame.new(0, 1.9, -1.25), Color = trim, Material = Enum.Material.Neon, CanCollide = false }, m)
+	local light = Instance.new("PointLight")
+	light.Color = trim
+	light.Range = 10
+	light.Brightness = 1.2
+	light.Parent = lock
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Color = ColorSequence.new(trim)
+	sparkle.LightEmission = 1
+	sparkle.Size = NumberSequence.new(0.3, 0)
+	sparkle.Lifetime = NumberRange.new(1, 2)
+	sparkle.Rate = 4
+	sparkle.Speed = NumberRange.new(1, 2)
+	sparkle.SpreadAngle = Vector2.new(60, 60)
+	sparkle.Parent = body
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Abrir"
+	prompt.ObjectText = "Cofre del tesoro"
+	prompt.HoldDuration = 0.6
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.Parent = body
+	prompt.Triggered:Connect(function(player)
+		if not near(player, body.Position, 14) then
+			return
+		end
+		chestTimes[player] = chestTimes[player] or {}
+		local last = chestTimes[player][index] or -math.huge
+		local left = Config.ChestCooldown - (os.clock() - last)
+		if left > 0 then
+			Remotes.Send(player, string.format("Ya lo abriste. Vuelve en %d:%02d.", math.floor(left / 60), math.floor(left % 60)), Color3.fromRGB(200, 200, 200))
+			return
+		end
+		chestTimes[player][index] = os.clock()
+		local gold = lootRng:NextInteger(def.Gold[1], def.Gold[2])
+		PlayerData.AddGold(player, gold)
+		Remotes.Send(player, string.format("¡Cofre! +%d oro", gold), Color3.fromRGB(255, 220, 100))
+		local gotSomething = false
+		for _, loot in Config.ChestLoot[def.Tier] do
+			if lootRng:NextNumber() < loot[2] then
+				PlayerData.AddItem(player, loot[1], lootRng:NextInteger(loot[3], loot[4]))
+				gotSomething = true
+			end
+		end
+		if not gotSomething then
+			local first = Config.ChestLoot[def.Tier][1]
+			PlayerData.AddItem(player, first[1], first[3])
+		end
+		Remotes.Events.GatherFX:FireAllClients(body.Position + Vector3.new(0, 2, 0), trim)
+	end)
+end
+
+----------------------------------------------------------------------
+function Gathering.Start()
+	folder = Instance.new("Folder")
+	folder.Name = "Recoleccion"
+	folder.Parent = workspace
+
+	for _, def in Config.Nodes do
+		for _ = 1, def.Count do
+			spawnNode(def)
+		end
+	end
+	for _, spot in Config.Fishing.Spots do
+		buildFishingSpot(spot)
+	end
+	for i, def in Config.Chests do
+		buildChest(i, def)
+	end
+
+	Remotes.Events.FishReel.OnServerEvent:Connect(reel)
+	Players.PlayerRemoving:Connect(function(player)
+		endFishing(player)
+		chestTimes[player] = nil
+	end)
+	local _ = Items
+end
+
+return Gathering
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">Inventory</string>
+          <string name="Source"><![CDATA[-- Inventory: equipar objetos desde la mochila y mostrar la armadura y
+-- los accesorios sobre el personaje.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Items = require(ReplicatedStorage.Shared.Items)
+local Remotes = require(script.Parent.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+local Stats = require(script.Parent.Stats)
+local Combat = require(script.Parent.Combat)
+
+local Inventory = {}
+
+----------------------------------------------------------------------
+-- Equipo visible en el personaje
+----------------------------------------------------------------------
+local function attach(parentPart: BasePart, folder: Instance, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?): BasePart
+	local p = Instance.new("Part")
+	p.Name = "Pieza"
+	p.Size = size
+	p.Color = color
+	p.Material = material
+	if shape then
+		p.Shape = shape
+	end
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.CFrame = parentPart.CFrame * offset
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = parentPart
+	weld.Part1 = p
+	weld.Parent = p
+	p.Parent = folder
+	return p
+end
+
+function Inventory.UpdateGear(player: Player)
+	local data = PlayerData.Get(player)
+	local character = player.Character
+	if not data or not character then
+		return
+	end
+	local old = character:FindFirstChild("EquipoVisual")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "EquipoVisual"
+	folder.Parent = character
+
+	local head = character:FindFirstChild("Head") :: BasePart?
+	local torso = (character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")) :: BasePart?
+	local isR15 = character:FindFirstChild("UpperTorso") ~= nil
+
+	local headItem = Items.Get(data.Equipped.Head)
+	if head and headItem then
+		local c = headItem.Color or Color3.new(0.7, 0.7, 0.7)
+		if headItem.Style == "Pesada" then
+			attach(head, folder, Vector3.new(1.35, 0.75, 1.35), CFrame.new(0, 0.42, 0), c, Enum.Material.Metal)
+			attach(head, folder, Vector3.new(1.4, 0.25, 1.4), CFrame.new(0, 0.05, 0), c, Enum.Material.Metal)
+			attach(head, folder, Vector3.new(0.2, 0.6, 1.1), CFrame.new(0, 0.95, 0), Items.RarityColor(headItem), Enum.Material.Neon)
+			-- protector de la nariz
+			attach(head, folder, Vector3.new(0.2, 0.6, 0.15), CFrame.new(0, 0.05, -0.68), c, Enum.Material.Metal)
+		else
+			attach(head, folder, Vector3.new(1.45, 1.2, 1.4), CFrame.new(0, 0.2, 0.12), c, Enum.Material.Fabric)
+			attach(head, folder, Vector3.new(1.2, 0.3, 0.2), CFrame.new(0, 0.62, -0.58), Items.RarityColor(headItem), Enum.Material.Fabric)
+		end
+	end
+
+	local bodyItem = Items.Get(data.Equipped.Body)
+	if torso and bodyItem then
+		local c = bodyItem.Color or Color3.new(0.7, 0.7, 0.7)
+		local h = isR15 and 1.6 or 2
+		if bodyItem.Style == "Pesada" then
+			attach(torso, folder, Vector3.new(2.15, h * 0.9, 1.2), CFrame.new(0, 0.05, 0), c, Enum.Material.Metal)
+			attach(torso, folder, Vector3.new(0.6, 0.6, 0.15), CFrame.new(0, 0.2, -0.62), Items.RarityColor(bodyItem), Enum.Material.Neon)
+			for _, x in { -1, 1 } do
+				attach(torso, folder, Vector3.new(1.2, 0.5, 1.3), CFrame.new(x * 1.35, h / 2 - 0.05, 0) * CFrame.Angles(0, 0, math.rad(-x * 15)), c, Enum.Material.Metal)
+			end
+		else
+			attach(torso, folder, Vector3.new(2.1, h * 0.92, 1.12), CFrame.new(0, 0, 0), c, Enum.Material.Fabric)
+			attach(torso, folder, Vector3.new(2.1, 0.3, 1.15), CFrame.new(0, -h * 0.3, 0), Color3.fromRGB(70, 45, 30), Enum.Material.Fabric)
+			-- capa
+			attach(torso, folder, Vector3.new(1.9, h + 1.2, 0.12), CFrame.new(0, -0.5, 0.62) * CFrame.Angles(math.rad(5), 0, 0), c:Lerp(Color3.new(0, 0, 0), 0.3), Enum.Material.Fabric)
+		end
+	end
+
+	local amulet = Items.Get(data.Equipped.Amulet)
+	if torso and amulet then
+		local gem = attach(torso, folder, Vector3.new(0.35, 0.35, 0.35), CFrame.new(0, 0.45, -0.68), amulet.Color, Enum.Material.Neon, Enum.PartType.Ball)
+		local light = Instance.new("PointLight")
+		light.Color = amulet.Color
+		light.Range = 5
+		light.Brightness = 1
+		light.Parent = gem
+	end
+end
+
+----------------------------------------------------------------------
+-- Equipar
+----------------------------------------------------------------------
+local function slotFor(item: any): string?
+	local c = item.Category
+	if c == "Weapon" or c == "Head" or c == "Body" or c == "Ring" or c == "Amulet" then
+		return c
+	end
+	return nil
+end
+
+-- Equipa un objeto, o quita lo que haya en `unequipSlot`
+local function equip(player: Player, itemId: any, unequipSlot: any)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	if type(unequipSlot) == "string" and data.Equipped[unequipSlot] ~= nil then
+		if unequipSlot == "Weapon" then
+			return -- siempre hay que llevar un arma
+		end
+		data.Equipped[unequipSlot] = ""
+	else
+		if type(itemId) ~= "string" then
+			return
+		end
+		local item = Items.Get(itemId)
+		if not item or PlayerData.Count(player, itemId) < 1 then
+			return
+		end
+		local slot = slotFor(item)
+		if not slot then
+			return
+		end
+		if data.Level < item.Level then
+			Remotes.Send(player, string.format("Necesitas nivel %d para %s.", item.Level, item.Name), Color3.fromRGB(255, 150, 150))
+			return
+		end
+		data.Equipped[slot] = itemId
+		Remotes.Send(player, "Equipas " .. item.Name, Color3.fromRGB(150, 255, 170))
+		if slot == "Weapon" then
+			PlayerData.Sync(player)
+			Combat.GiveWeapon(player)
+		end
+	end
+	PlayerData.Sync(player)
+	Stats.Apply(player)
+	Inventory.UpdateGear(player)
+end
+
+function Inventory.Start()
+	Remotes.Events.EquipItem.OnServerEvent:Connect(equip)
+end
+
+return Inventory
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
         <Properties>
           <string name="Name">PlayerData</string>
-          <string name="Source"><![CDATA[-- PlayerData: carga, guarda y modifica los datos de cada jugador.
--- Los datos se copian a Attributes del jugador para que el cliente
--- (la interfaz) pueda leerlos sin poder cambiarlos.
+          <string name="Source"><![CDATA[-- PlayerData: carga, guarda y modifica los datos de cada jugador
+-- (nivel, oro, mochila, equipo, mejoras, oficios y misiones).
+-- Los datos se copian a Attributes del jugador para que la interfaz
+-- los pueda leer sin poder cambiarlos.
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
@@ -1502,6 +3070,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
 local Remotes = require(script.Parent.Remotes)
 
 local PlayerData = {}
@@ -1510,7 +3079,9 @@ local profiles: { [Player]: any } = {}
 local canSave: { [Player]: boolean } = {}
 
 local loadedEvent = Instance.new("BindableEvent")
-PlayerData.Loaded = loadedEvent.Event -- se dispara con (player) al cargar
+PlayerData.Loaded = loadedEvent.Event -- (player) al cargar
+local changedEvent = Instance.new("BindableEvent")
+PlayerData.Changed = changedEvent.Event -- (player, motivo) cuando cambia el equipo o el nivel
 
 local store: DataStore? = nil
 do
@@ -1524,16 +3095,18 @@ do
 	end
 end
 
+local DATA_VERSION = 2
+
 local function defaultData()
 	return {
-		Version = 1,
+		Version = DATA_VERSION,
 		Level = 1,
 		XP = 0,
 		Gold = Config.StartingGold,
-		Potions = Config.StartingPotions,
-		Weapon = "EspadaMadera",
-		Armor = "",
-		Owned = { EspadaMadera = true },
+		Inventory = { EspadaMadera = 1, PocionMenor = Config.StartingPotions, Bayas = 3 },
+		Equipped = { Weapon = "EspadaMadera", Head = "", Body = "", Ring = "", Amulet = "" },
+		Upgrades = {},
+		Skills = {},
 		QuestIndex = 1,
 		QuestProgress = 0,
 		QuestAccepted = false,
@@ -1541,13 +3114,57 @@ local function defaultData()
 	}
 end
 
+-- Objetos de la versión 1 que cambiaron de nombre
+local OLD_IDS = {
+	EspadaDragon = "EspadaObsidiana",
+	ArmaduraCuero = "TunicaCobre",
+	ArmaduraHierro = "CorazaHierro",
+	ArmaduraMithril = "CorazaCristal",
+	Pocion = "PocionMenor",
+}
+
+local function migrate(data)
+	if (data.Version or 1) < 2 then
+		data.Inventory = {}
+		for id, owned in data.Owned or {} do
+			if owned then
+				local newId = OLD_IDS[id] or id
+				if Items.Get(newId) then
+					data.Inventory[newId] = 1
+				end
+			end
+		end
+		if (data.Potions or 0) > 0 then
+			data.Inventory.PocionMenor = data.Potions
+		end
+		local weapon = OLD_IDS[data.Weapon or ""] or data.Weapon or "EspadaMadera"
+		local armor = OLD_IDS[data.Armor or ""] or data.Armor or ""
+		data.Equipped = { Weapon = weapon, Head = "", Body = armor, Ring = "", Amulet = "" }
+		data.Owned, data.Potions, data.Weapon, data.Armor = nil, nil, nil, nil
+		data.Version = 2
+	end
+	return data
+end
+
 -- Rellena campos que falten (por si en el futuro se añaden más)
 local function reconcile(data)
 	local base = defaultData()
-	for key, value in base do
-		if data[key] == nil then
-			data[key] = value
+	for k, value in base do
+		if data[k] == nil then
+			data[k] = value
 		end
+	end
+	for slot, value in base.Equipped do
+		if data.Equipped[slot] == nil then
+			data.Equipped[slot] = value
+		end
+	end
+	-- nunca sin arma
+	if not Items.Get(data.Equipped.Weapon) then
+		data.Equipped.Weapon = "EspadaMadera"
+	end
+	if (data.Inventory[data.Equipped.Weapon] or 0) < 1 then
+		data.Inventory[data.Equipped.Weapon] = 1
 	end
 	return data
 end
@@ -1559,6 +3176,17 @@ end
 ----------------------------------------------------------------------
 -- Sincronizar atributos y tabla de clasificación
 ----------------------------------------------------------------------
+local function healingPotions(data): number
+	local total = 0
+	for id, count in data.Inventory do
+		local item = Items.Get(id)
+		if item and item.Category == "Potion" and (item.Heal or 0) > 0 then
+			total += count
+		end
+	end
+	return total
+end
+
 function PlayerData.Sync(player: Player)
 	local data = profiles[player]
 	if not data then
@@ -1568,10 +3196,12 @@ function PlayerData.Sync(player: Player)
 	player:SetAttribute("XP", data.XP)
 	player:SetAttribute("XPNext", Config.XPToNext(data.Level))
 	player:SetAttribute("Gold", data.Gold)
-	player:SetAttribute("Potions", data.Potions)
-	player:SetAttribute("Weapon", data.Weapon)
-	player:SetAttribute("Armor", data.Armor)
-	player:SetAttribute("Owned", HttpService:JSONEncode(data.Owned))
+	player:SetAttribute("Potions", healingPotions(data))
+	player:SetAttribute("Inventory", HttpService:JSONEncode(data.Inventory))
+	player:SetAttribute("Equipped", HttpService:JSONEncode(data.Equipped))
+	player:SetAttribute("Upgrades", HttpService:JSONEncode(data.Upgrades))
+	player:SetAttribute("Skills", HttpService:JSONEncode(data.Skills))
+	player:SetAttribute("Weapon", data.Equipped.Weapon)
 	player:SetAttribute("QuestIndex", data.QuestIndex)
 	player:SetAttribute("QuestProgress", data.QuestProgress)
 	player:SetAttribute("QuestAccepted", data.QuestAccepted)
@@ -1583,33 +3213,20 @@ function PlayerData.Sync(player: Player)
 	end
 end
 
--- Aplica vida máxima según nivel al personaje actual
-function PlayerData.ApplyStats(player: Player, healFull: boolean?)
-	local data = profiles[player]
-	local character = player.Character
-	if not data or not character then
-		return
-	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return
-	end
-	humanoid.MaxHealth = Config.MaxHealthFor(data.Level)
-	if healFull then
-		humanoid.Health = humanoid.MaxHealth
-	end
-end
-
 function PlayerData.Get(player: Player)
 	return profiles[player]
 end
 
+function PlayerData.FireChanged(player: Player, reason: string)
+	changedEvent:Fire(player, reason)
+end
+
 ----------------------------------------------------------------------
--- Cambios de datos
+-- Experiencia y oro
 ----------------------------------------------------------------------
 local function levelUpEffect(player: Player)
 	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
 		return
 	end
@@ -1655,7 +3272,7 @@ function PlayerData.AddXP(player: Player, amount: number)
 	if not data then
 		return
 	end
-	data.XP += amount
+	data.XP += math.floor(amount)
 	local leveled = false
 	while data.Level < Config.MaxLevel and data.XP >= Config.XPToNext(data.Level) do
 		data.XP -= Config.XPToNext(data.Level)
@@ -1665,15 +3282,15 @@ function PlayerData.AddXP(player: Player, amount: number)
 	if data.Level >= Config.MaxLevel then
 		data.XP = math.min(data.XP, Config.XPToNext(data.Level))
 	end
+	PlayerData.Sync(player)
 	if leveled then
 		Remotes.Send(player, "¡Subes a nivel " .. data.Level .. "!", Color3.fromRGB(255, 225, 80))
 		if data.Level == Config.Ability.UnlockLevel then
 			Remotes.Send(player, "Nueva habilidad: " .. Config.Ability.Name .. " (tecla E)", Color3.fromRGB(120, 220, 255))
 		end
-		PlayerData.ApplyStats(player, true)
+		changedEvent:Fire(player, "LevelUp")
 		levelUpEffect(player)
 	end
-	PlayerData.Sync(player)
 end
 
 function PlayerData.AddGold(player: Player, amount: number)
@@ -1681,8 +3298,114 @@ function PlayerData.AddGold(player: Player, amount: number)
 	if not data then
 		return
 	end
-	data.Gold = math.max(0, data.Gold + amount)
+	data.Gold = math.max(0, data.Gold + math.floor(amount))
 	PlayerData.Sync(player)
+end
+
+----------------------------------------------------------------------
+-- Mochila
+----------------------------------------------------------------------
+function PlayerData.Count(player: Player, itemId: string): number
+	local data = profiles[player]
+	return data and (data.Inventory[itemId] or 0) or 0
+end
+
+-- Añade objetos. notify = false para no mostrar el aviso de "has conseguido..."
+function PlayerData.AddItem(player: Player, itemId: string, amount: number, notify: boolean?)
+	local data = profiles[player]
+	local item = Items.Get(itemId)
+	if not data or not item or amount <= 0 then
+		return
+	end
+	data.Inventory[itemId] = (data.Inventory[itemId] or 0) + amount
+	PlayerData.Sync(player)
+	if notify ~= false then
+		Remotes.Events.ItemGained:FireClient(player, itemId, amount)
+	end
+end
+
+-- Quita objetos. Devuelve false si no había suficientes.
+function PlayerData.RemoveItem(player: Player, itemId: string, amount: number): boolean
+	local data = profiles[player]
+	if not data or amount <= 0 then
+		return false
+	end
+	local have = data.Inventory[itemId] or 0
+	if have < amount then
+		return false
+	end
+	if have == amount then
+		data.Inventory[itemId] = nil
+	else
+		data.Inventory[itemId] = have - amount
+	end
+	PlayerData.Sync(player)
+	return true
+end
+
+function PlayerData.HasMats(player: Player, mats: { [string]: number }): boolean
+	for id, n in mats do
+		if PlayerData.Count(player, id) < n then
+			return false
+		end
+	end
+	return true
+end
+
+function PlayerData.TakeMats(player: Player, mats: { [string]: number }): boolean
+	if not PlayerData.HasMats(player, mats) then
+		return false
+	end
+	for id, n in mats do
+		PlayerData.RemoveItem(player, id, n)
+	end
+	return true
+end
+
+-- ¿Cuántas unidades de este objeto lleva puestas el jugador?
+function PlayerData.EquippedCount(player: Player, itemId: string): number
+	local data = profiles[player]
+	if not data then
+		return 0
+	end
+	local n = 0
+	for _, id in data.Equipped do
+		if id == itemId then
+			n += 1
+		end
+	end
+	return n
+end
+
+----------------------------------------------------------------------
+-- Oficios
+----------------------------------------------------------------------
+function PlayerData.SkillLevel(player: Player, skill: string): number
+	local data = profiles[player]
+	if not data then
+		return 1
+	end
+	return (Config.SkillLevel(data.Skills[skill] or 0))
+end
+
+function PlayerData.AddSkillXP(player: Player, skill: string, amount: number)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	local before = Config.SkillLevel(data.Skills[skill] or 0)
+	data.Skills[skill] = (data.Skills[skill] or 0) + amount
+	local after = Config.SkillLevel(data.Skills[skill])
+	PlayerData.Sync(player)
+	if after > before then
+		local name = skill
+		for _, s in Config.Skills do
+			if s.Id == skill then
+				name = s.Icon .. " " .. s.Name
+			end
+		end
+		Remotes.Send(player, string.format("¡%s sube a nivel %d!", name, after), Color3.fromRGB(140, 230, 255))
+	end
 end
 
 ----------------------------------------------------------------------
@@ -1725,7 +3448,7 @@ function PlayerData.Load(player: Player)
 		return -- se fue mientras cargaba
 	end
 
-	profiles[player] = reconcile(data or defaultData())
+	profiles[player] = reconcile(migrate(data or defaultData()))
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -1812,7 +3535,7 @@ return PlayerData
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="9">
+      <Item class="ModuleScript" referent="13">
         <Properties>
           <string name="Name">Quests</string>
           <string name="Source"><![CDATA[-- Quests: misiones de la Capitana Elara (aceptar, progreso, entregar).
@@ -1939,7 +3662,7 @@ return Quests
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="10">
+      <Item class="ModuleScript" referent="14">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[-- Remotes: crea los RemoteEvents que usan servidor y cliente.
@@ -1961,6 +3684,18 @@ local NAMES = {
 	"DamagePopup", -- servidor -> todos: número de daño flotante
 	"BossWarning", -- servidor -> todos: aviso de ataque del jefe
 	"CameraShake", -- servidor -> todos: temblor de cámara (posición, fuerza)
+	"ItemGained", -- servidor -> cliente: has conseguido un objeto
+	"EquipItem", -- cliente -> servidor: equipar / quitar objeto
+	"UseItem", -- cliente -> servidor: comer / beber
+	"SellItem", -- cliente -> servidor: vender a Bruno
+	"OpenStation", -- servidor -> cliente: abrir forja / cocina / alquimia
+	"Craft", -- cliente -> servidor: fabricar receta
+	"Upgrade", -- cliente -> servidor: mejorar equipo en la forja
+	"Dodge", -- cliente -> servidor: esquiva
+	"Projectile", -- servidor -> todos: flecha u orbe visual
+	"FishBite", -- servidor -> cliente: ¡pica un pez!
+	"FishReel", -- cliente -> servidor: tirar de la caña
+	"GatherFX", -- servidor -> todos: efecto al recolectar
 }
 
 local folder = Instance.new("Folder")
@@ -1984,17 +3719,18 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="15">
         <Properties>
           <string name="Name">Shop</string>
-          <string name="Source"><![CDATA[-- Shop: la tienda de Bruno el Herrero (comprar y equipar).
+          <string name="Source"><![CDATA[-- Shop: la tienda de Bruno el Herrero. Vende lo básico y compra
+-- cualquier objeto que le lleves (materiales, comida, equipo...).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
 local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
-local Combat = require(script.Parent.Combat)
 
 local Shop = {}
 
@@ -2006,47 +3742,51 @@ local function nearNpc(player: Player): boolean
 	if not root or not npcPart then
 		return false
 	end
-	return (root.Position - npcPart.Position).Magnitude <= 20
+	return (root.Position - npcPart.Position).Magnitude <= 22
 end
 
-local function buy(player: Player, itemId: any)
+local function buy(player: Player, itemId: any, amount: any)
+	if type(itemId) ~= "string" or not nearNpc(player) or not table.find(Config.ShopStock, itemId) then
+		return
+	end
+	local n = (type(amount) == "number" and amount == 5) and 5 or 1
+	local data = PlayerData.Get(player)
+	local item = Items.Get(itemId)
+	if not data or not item or not item.Price then
+		return
+	end
+	if data.Level < item.Level then
+		Remotes.Send(player, string.format("Necesitas nivel %d para %s.", item.Level, item.Name), Color3.fromRGB(255, 150, 150))
+		return
+	end
+	local cost = item.Price * n
+	if data.Gold < cost then
+		Remotes.Send(player, "No tienes suficiente oro.", Color3.fromRGB(255, 150, 150))
+		return
+	end
+	PlayerData.AddGold(player, -cost)
+	PlayerData.AddItem(player, itemId, n)
+end
+
+local function sell(player: Player, itemId: any, amount: any)
 	if type(itemId) ~= "string" or not nearNpc(player) then
 		return
 	end
-	local data = PlayerData.Get(player)
-	local item = Config.GetItem(itemId)
-	if not data or not item then
+	local item = Items.Get(itemId)
+	if not item then
 		return
 	end
-
-	local owned = data.Owned[item.Id] == true
-	if not owned or item.Kind == "Potion" then
-		if data.Level < item.Level then
-			Remotes.Send(player, string.format("Necesitas nivel %d para %s.", item.Level, item.Name), Color3.fromRGB(255, 150, 150))
-			return
-		end
-		if data.Gold < item.Price then
-			Remotes.Send(player, "No tienes suficiente oro.", Color3.fromRGB(255, 150, 150))
-			return
-		end
-		data.Gold -= item.Price
+	-- no se puede vender lo que llevas puesto
+	local free = PlayerData.Count(player, itemId) - PlayerData.EquippedCount(player, itemId)
+	local n = (amount == "all") and free or 1
+	if n < 1 or free < n then
+		Remotes.Send(player, "No puedes vender lo que llevas equipado.", Color3.fromRGB(255, 150, 150))
+		return
 	end
-
-	if item.Kind == "Potion" then
-		data.Potions += 1
-		Remotes.Send(player, "Compras una poción de vida.", Color3.fromRGB(255, 150, 180))
-	else
-		data.Owned[item.Id] = true
-		if item.Kind == "Weapon" then
-			data.Weapon = item.Id
-		else
-			data.Armor = item.Id
-		end
-		Remotes.Send(player, (owned and "Equipas " or "¡Compras y equipas ") .. item.Name .. (owned and "." or "!"), Color3.fromRGB(150, 255, 170))
-	end
-	PlayerData.Sync(player)
-	if item.Kind == "Weapon" then
-		Combat.GiveWeapon(player)
+	if PlayerData.RemoveItem(player, itemId, n) then
+		local gold = item.Sell * n
+		PlayerData.AddGold(player, gold)
+		Remotes.Send(player, string.format("Vendes %d × %s por %d de oro.", n, item.Name, gold), Color3.fromRGB(255, 220, 120))
 	end
 end
 
@@ -2056,13 +3796,240 @@ function Shop.Start(prompt: ProximityPrompt)
 		Remotes.Events.OpenShop:FireClient(player)
 	end)
 	Remotes.Events.BuyItem.OnServerEvent:Connect(buy)
+	Remotes.Events.SellItem.OnServerEvent:Connect(sell)
 end
 
 return Shop
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="16">
+        <Properties>
+          <string name="Name">Stats</string>
+          <string name="Source"><![CDATA[-- Stats: calcula las estadísticas finales del jugador sumando nivel,
+-- equipo (con sus mejoras), accesorios y mejoras temporales (comida y
+-- elixires). También aplica la vida máxima, la velocidad y la regeneración.
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Remotes = require(script.Parent.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+
+local Stats = {}
+
+export type PlayerStats = {
+	Damage: number, -- daño base del arma (ya con nivel y mejoras)
+	DamageMult: number, -- multiplicador (anillos, comida...)
+	Defense: number,
+	MaxHealth: number,
+	Speed: number, -- velocidad extra al andar
+	Crit: number, -- probabilidad 0..1
+	Regen: number, -- vida por segundo
+	XP: number, -- bonus de experiencia (0.2 = +20 %)
+	Gold: number, -- bonus de oro
+	WeaponType: string,
+	Weapon: any,
+}
+
+-- buffs[player][stat] = { Amount, Expires (hora del servidor), Name }
+local buffs: { [Player]: { [string]: any } } = {}
+local invulnerableUntil: { [Player]: number } = {}
+
+local function syncBuffs(player: Player)
+	local list = {}
+	for stat, b in buffs[player] or {} do
+		list[stat] = { a = b.Amount, t = b.Expires, n = b.Name }
+	end
+	player:SetAttribute("Buffs", HttpService:JSONEncode(list))
+end
+
+function Stats.Get(player: Player): PlayerStats
+	local data = PlayerData.Get(player)
+	local s: PlayerStats = {
+		Damage = 5,
+		DamageMult = 1,
+		Defense = 0,
+		MaxHealth = Config.BaseHealth,
+		Speed = 0,
+		Crit = Config.CritChance,
+		Regen = 0,
+		XP = 0,
+		Gold = 0,
+		WeaponType = "Espada",
+		Weapon = nil,
+	}
+	if not data then
+		return s
+	end
+	s.MaxHealth = Config.MaxHealthFor(data.Level)
+
+	local function addBonus(bonus: { [string]: number }?)
+		if not bonus then
+			return
+		end
+		for stat, amount in bonus do
+			if stat == "Damage" then
+				s.DamageMult += amount
+			elseif stat == "Defense" then
+				s.Defense += amount
+			elseif stat == "MaxHealth" then
+				s.MaxHealth += amount
+			elseif stat == "Speed" then
+				s.Speed += amount
+			elseif stat == "Crit" then
+				s.Crit += amount
+			elseif stat == "Regen" then
+				s.Regen += amount
+			elseif stat == "XP" then
+				s.XP += amount
+			elseif stat == "Gold" then
+				s.Gold += amount
+			end
+		end
+	end
+
+	for slot, id in data.Equipped do
+		local item = Items.Get(id)
+		if item then
+			local up = data.Upgrades[id] or 0
+			if slot == "Weapon" then
+				local wt = Items.WeaponTypes[item.WeaponType]
+				s.Weapon = item
+				s.WeaponType = item.WeaponType
+				s.Damage = item.Damage * (1 + up * Items.UpgradeBonus) + (data.Level - 1) * Config.DamagePerLevel
+				s.Crit += (item.BonusCrit or 0) + (wt.Crit or 0)
+			elseif item.Defense then
+				s.Defense += item.Defense * (1 + up * Items.UpgradeBonus)
+			end
+			addBonus(item.Bonus)
+		end
+	end
+
+	local now = workspace:GetServerTimeNow()
+	for stat, b in buffs[player] or {} do
+		if b.Expires > now then
+			addBonus({ [stat] = b.Amount })
+		end
+	end
+	s.Defense = math.floor(s.Defense)
+	s.Crit = math.min(s.Crit, 0.75)
+	return s
+end
+
+-- Aplica vida máxima y velocidad al personaje y manda las stats a la UI
+function Stats.Apply(player: Player, healFull: boolean?)
+	local s = Stats.Get(player)
+	player:SetAttribute(
+		"Stats",
+		HttpService:JSONEncode({
+			Damage = math.floor(s.Damage * s.DamageMult),
+			Defense = s.Defense,
+			MaxHealth = s.MaxHealth,
+			Speed = s.Speed,
+			Crit = s.Crit,
+			Regen = s.Regen,
+			XP = s.XP,
+			Gold = s.Gold,
+		})
+	)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local ratio = humanoid.MaxHealth > 0 and humanoid.Health / humanoid.MaxHealth or 1
+	humanoid.MaxHealth = s.MaxHealth
+	if healFull then
+		humanoid.Health = s.MaxHealth
+	elseif humanoid.Health > 0 then
+		humanoid.Health = math.min(s.MaxHealth, ratio * s.MaxHealth)
+	end
+	humanoid.WalkSpeed = 16 + s.Speed
+end
+
+function Stats.AddBuff(player: Player, stat: string, amount: number, duration: number, name: string)
+	buffs[player] = buffs[player] or {}
+	local now = workspace:GetServerTimeNow()
+	local current = buffs[player][stat]
+	-- si ya tenía una mejora igual o mayor, solo se alarga el tiempo
+	if current and current.Expires > now and current.Amount > amount then
+		current.Expires = math.max(current.Expires, now + duration)
+	else
+		buffs[player][stat] = { Amount = amount, Expires = now + duration, Name = name }
+	end
+	syncBuffs(player)
+	Stats.Apply(player)
+end
+
+----------------------------------------------------------------------
+-- Invulnerabilidad (esquiva)
+----------------------------------------------------------------------
+function Stats.SetInvulnerable(player: Player, seconds: number)
+	invulnerableUntil[player] = os.clock() + seconds
+end
+
+function Stats.IsInvulnerable(player: Player): boolean
+	return (invulnerableUntil[player] or 0) > os.clock()
+end
+
+-- Daño recibido después de restar la defensa
+function Stats.ReduceDamage(player: Player, amount: number): number
+	local s = Stats.Get(player)
+	-- la defensa resta daño, pero siempre entra al menos un 15 %
+	return math.max(math.floor(amount * 0.15), math.floor(amount - s.Defense), 1)
+end
+
+function Stats.Start()
+	PlayerData.Changed:Connect(function(player, reason)
+		Stats.Apply(player, reason == "LevelUp")
+	end)
+
+	-- Regeneración y caducidad de mejoras, una vez por segundo
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local now = workspace:GetServerTimeNow()
+			for _, player in Players:GetPlayers() do
+				local list = buffs[player]
+				if list then
+					local expired = false
+					for stat, b in list do
+						if b.Expires <= now then
+							list[stat] = nil
+							expired = true
+							Remotes.Send(player, "Se acabó: " .. b.Name, Color3.fromRGB(190, 190, 200))
+						end
+					end
+					if expired then
+						syncBuffs(player)
+						Stats.Apply(player)
+					end
+				end
+				local s = Stats.Get(player)
+				local character = player.Character
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				if humanoid and humanoid.Health > 0 and s.Regen > 0 then
+					humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + s.Regen)
+				end
+			end
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		buffs[player] = nil
+		invulnerableUntil[player] = nil
+	end)
+end
+
+return Stats
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[-- World: construye el mapa al arrancar el servidor (terreno, villa,
@@ -2076,6 +4043,7 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local World = {}
+World.Stations = {} :: { [string]: ProximityPrompt }
 
 local mapFolder: Folder
 local rng = Random.new(2026) -- semilla fija: el mapa siempre sale igual
@@ -2238,6 +4206,9 @@ local function isClear(pos: Vector3): boolean
 	end
 	return true
 end
+
+World.GroundAt = groundAt
+World.IsClear = isClear
 
 ----------------------------------------------------------------------
 -- Terreno
@@ -2721,6 +4692,120 @@ local function stall(pos: Vector3, lookAt: Vector3, colorA: Color3, colorB: Colo
 	barrel((cf * CFrame.new(-5.5, 0, 1)).Position, m)
 end
 
+local function stationPrompt(parentPart: BasePart, action: string, name: string): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = action
+	prompt.ObjectText = name
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.Parent = parentPart
+	return prompt
+end
+
+local function stationSign(pos: Vector3, text: string, color: Color3, parent: Instance)
+	local holder = deco({ Name = "Rotulo", Size = Vector3.new(1, 1, 1), Position = pos, Transparency = 1 }, parent)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(200, 40)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 60
+	billboard.Parent = holder
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.3
+	label.Parent = billboard
+end
+
+-- Hoguera con olla para cocinar
+local function buildKitchen(pos: Vector3, parent: Instance): ProximityPrompt
+	local m = model("Cocina", parent)
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2
+		part({ Name = "PiedraHoguera", Size = Vector3.new(1.4, 1, 1.4), CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 2.4, 0.5, math.sin(a) * 2.4)) * CFrame.Angles(0, a, 0), Color = C.StoneDark, Material = Enum.Material.Slate }, m)
+	end
+	for i = 0, 2 do
+		deco({ Name = "Lena", Size = Vector3.new(0.6, 0.6, 3), CFrame = CFrame.new(pos + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, i * 1.05, math.rad(10)), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	end
+	local fireHolder = deco({ Name = "Fuego", Size = Vector3.new(1.5, 0.5, 1.5), Position = pos + Vector3.new(0, 0.9, 0), Color = C.Lava, Material = Enum.Material.Neon }, m)
+	local fire = Instance.new("Fire")
+	fire.Size = 4
+	fire.Heat = 7
+	fire.Color = Color3.fromRGB(255, 140, 40)
+	fire.SecondaryColor = Color3.fromRGB(255, 230, 120)
+	fire.Parent = fireHolder
+	light(fireHolder, Color3.fromRGB(255, 160, 70), 24, 2.5, true)
+	-- trípode y olla
+	for i = 0, 2 do
+		local a = i / 3 * math.pi * 2
+		deco({ Name = "Tripode", Size = Vector3.new(0.3, 7, 0.3), CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 2, 3.2, math.sin(a) * 2)) * CFrame.Angles(math.cos(a + math.pi / 2) * 0.3, 0, math.sin(a + math.pi / 2) * 0.3), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal }, m)
+	end
+	local pot = part({ Name = "Olla", Shape = Enum.PartType.Ball, Size = Vector3.new(2.6, 2.2, 2.6), Position = pos + Vector3.new(0, 3, 0), Color = Color3.fromRGB(45, 45, 50), Material = Enum.Material.Metal }, m)
+	cylinder({ Name = "Sopa", Height = 0.2, Diameter = 2, Position = pos + Vector3.new(0, 3.9, 0), Color = Color3.fromRGB(200, 130, 60), Material = Enum.Material.SmoothPlastic, CanCollide = false }, m)
+	emitter(pot, {
+		Color = ColorSequence.new(Color3.fromRGB(240, 240, 240)),
+		Size = NumberSequence.new(0.6, 2.5),
+		Transparency = NumberSequence.new(0.5, 1),
+		Lifetime = NumberRange.new(2, 3),
+		Rate = 5,
+		Speed = NumberRange.new(1.5, 2.5),
+		SpreadAngle = Vector2.new(15, 15),
+		EmissionDirection = Enum.NormalId.Top,
+	})
+	-- mesa con ingredientes
+	part({ Name = "Mesa", Size = Vector3.new(5, 0.4, 2.6), Position = pos + Vector3.new(-5.5, 2.6, 0), Color = C.WoodLight, Material = Enum.Material.WoodPlanks }, m)
+	for _, x in { -2, 2 } do
+		part({ Name = "PataMesa", Size = Vector3.new(0.4, 2.4, 2.2), Position = pos + Vector3.new(-5.5 + x, 1.2, 0), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	end
+	for i, c in { Color3.fromRGB(200, 60, 60), Color3.fromRGB(90, 60, 180), Color3.fromRGB(240, 200, 90), Color3.fromRGB(120, 200, 80) } do
+		deco({ Name = "Ingrediente", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.8, Position = pos + Vector3.new(-7 + i * 0.8, 3.2, rng:NextNumber(-0.6, 0.6)), Color = c }, m)
+	end
+	barrel(pos + Vector3.new(3.5, 0, 3.5), m)
+	stationSign(pos + Vector3.new(0, 7.5, 0), "🍳 Cocina", Color3.fromRGB(255, 200, 120), m)
+	return stationPrompt(pot, "Cocinar", "Hoguera")
+end
+
+-- Mesa de alquimia con frascos de colores
+local function buildAlchemy(pos: Vector3, parent: Instance): ProximityPrompt
+	local m = model("Alquimia", parent)
+	local table_ = part({ Name = "Mesa", Size = Vector3.new(7, 0.5, 3.4), Position = pos + Vector3.new(0, 3, 0), Color = Color3.fromRGB(80, 55, 45), Material = Enum.Material.WoodPlanks }, m)
+	for _, x in { -3, 3 } do
+		for _, z in { -1.3, 1.3 } do
+			part({ Name = "Pata", Size = Vector3.new(0.4, 3, 0.4), Position = pos + Vector3.new(x, 1.5, z), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+		end
+	end
+	local colors = { Color3.fromRGB(255, 80, 120), Color3.fromRGB(80, 200, 255), Color3.fromRGB(150, 255, 110), Color3.fromRGB(200, 110, 255), Color3.fromRGB(255, 200, 70) }
+	for i, c in colors do
+		local x = -2.8 + (i - 1) * 1.3
+		local h = rng:NextNumber(0.8, 1.6)
+		local bottle = deco({ Name = "Frasco", Size = Vector3.new(0.7, h, 0.7), Position = pos + Vector3.new(x, 3.25 + h / 2, rng:NextNumber(-0.8, 0.8)), Color = c, Material = Enum.Material.Neon, Transparency = 0.25 }, m)
+		if i % 2 == 1 then
+			light(bottle, c, 7, 1)
+		end
+	end
+	local cauldron = part({ Name = "Caldero", Shape = Enum.PartType.Ball, Size = Vector3.new(3.4, 3, 3.4), Position = pos + Vector3.new(0, 1.5, -3.5), Color = Color3.fromRGB(35, 35, 40), Material = Enum.Material.Metal }, m)
+	local brew = cylinder({ Name = "Pocion", Height = 0.2, Diameter = 2.6, Position = pos + Vector3.new(0, 2.7, -3.5), Color = Color3.fromRGB(160, 90, 255), Material = Enum.Material.Neon, CanCollide = false }, m)
+	light(brew, Color3.fromRGB(170, 100, 255), 14, 2)
+	emitter(brew, {
+		Color = ColorSequence.new(Color3.fromRGB(200, 140, 255), Color3.fromRGB(120, 255, 200)),
+		Size = NumberSequence.new(0.4, 0),
+		Lifetime = NumberRange.new(1, 2),
+		Rate = 12,
+		Speed = NumberRange.new(1, 3),
+		SpreadAngle = Vector2.new(25, 25),
+		LightEmission = 1,
+		EmissionDirection = Enum.NormalId.Top,
+	})
+	part({ Name = "Libro", Size = Vector3.new(1.6, 0.3, 1.2), CFrame = CFrame.new(pos + Vector3.new(2.6, 3.4, 0.5)) * CFrame.Angles(0, 0.4, 0), Color = Color3.fromRGB(120, 40, 40), Material = Enum.Material.Fabric }, m)
+	stationSign(pos + Vector3.new(0, 7, 0), "⚗️ Alquimia", Color3.fromRGB(210, 160, 255), m)
+	local _ = cauldron
+	return stationPrompt(table_, "Preparar", "Mesa de alquimia")
+end
+
 local function buildVillage(): (ProximityPrompt, ProximityPrompt)
 	local village = model("VillaAurora")
 
@@ -2858,6 +4943,10 @@ local function buildVillage(): (ProximityPrompt, ProximityPrompt)
 	end
 	barrel(Vector3.new(-12, 0, -4), village)
 	crate(Vector3.new(-12, 0, -1), 2, village)
+	World.Stations.Forja = stationPrompt(embers, "Forjar", "Forja")
+	stationSign(Vector3.new(-28, 9, -9), "🔨 Forja", Color3.fromRGB(255, 190, 110), village)
+	World.Stations.Cocina = buildKitchen(Vector3.new(20, 0, -28), village)
+	World.Stations.Alquimia = buildAlchemy(Vector3.new(-18, 0, 35), village)
 
 	-- NPCs
 	local questPrompt = npc("Capitana Elara", "Misiones", Vector3.new(18, 0, -6), Vector3.new(0, 0, 20), {
@@ -3311,6 +5400,7 @@ function World.Build()
 	return {
 		QuestPrompt = questPrompt,
 		ShopPrompt = shopPrompt,
+		Stations = World.Stations,
 	}
 end
 
@@ -3320,28 +5410,32 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="13">
+  <Item class="StarterPlayer" referent="18">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="14">
+    <Item class="StarterPlayerScripts" referent="19">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="15">
+      <Item class="LocalScript" referent="20">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[-- Cliente de "Aventura en Aurora": interfaz y controles.
--- Controles: clic = atacar con la espada, E = golpe giratorio,
--- R = beber poción, F = hablar con NPCs.
+-- Controles: clic = atacar con el arma, E = habilidad, R = poción rápida,
+-- Q = esquivar, B = mochila, F = hablar, recoger, pescar y usar estaciones.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Hud = require(script.Hud)
 local ShopUI = require(script.ShopUI)
 local DialogUI = require(script.DialogUI)
+local InventoryUI = require(script.InventoryUI)
+local CraftUI = require(script.CraftUI)
+local GatherUI = require(script.GatherUI)
 local Effects = require(script.Effects)
 local Ambience = require(script.Ambience)
 local EnemyAnimator = require(script.EnemyAnimator)
@@ -3362,7 +5456,73 @@ local function usePotion()
 	Remotes.UsePotion:FireServer()
 end
 
-Hud.Start(useAbility, usePotion)
+-- Esquiva: un pequeño impulso hacia donde te mueves (o hacia delante).
+-- El servidor decide si puedes esquivar y te hace invulnerable un instante.
+local function dodge()
+	local readyAt = player:GetAttribute("DodgeReadyAt")
+	if readyAt and workspace:GetServerTimeNow() < readyAt then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not humanoid or not root or humanoid.Health <= 0 then
+		return
+	end
+	Remotes.Dodge:FireServer()
+	local dir = humanoid.MoveDirection
+	if dir.Magnitude < 0.1 then
+		dir = root.CFrame.LookVector
+	end
+	dir = Vector3.new(dir.X, 0, dir.Z).Unit
+
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = root
+	local push = Instance.new("LinearVelocity")
+	push.Attachment0 = attachment
+	push.RelativeTo = Enum.ActuatorRelativeTo.World
+	push.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	push.PrimaryTangentAxis = Vector3.xAxis
+	push.SecondaryTangentAxis = Vector3.zAxis
+	push.PlaneVelocity = Vector2.new(dir.X, dir.Z) * Config.Dodge.Power
+	push.MaxForce = math.huge
+	push.Parent = root
+
+	-- rastro breve para que se note el movimiento
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 1, 0)
+	a0.Parent = root
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -1.5, 0)
+	a1.Parent = root
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.2
+	trail.LightEmission = 0.6
+	trail.Color = ColorSequence.new(Color3.fromRGB(150, 255, 220))
+	trail.Transparency = NumberSequence.new(0.4, 1)
+	trail.Parent = root
+
+	task.delay(0.18, function()
+		push:Destroy()
+		attachment:Destroy()
+	end)
+	task.delay(0.45, function()
+		trail:Destroy()
+		a0:Destroy()
+		a1:Destroy()
+	end)
+end
+
+local function closeAll()
+	ShopUI.Close()
+	DialogUI.Close()
+	InventoryUI.Close()
+	CraftUI.Close()
+end
+
+Hud.Start(useAbility, usePotion, dodge, InventoryUI.Toggle)
 
 local menus = Instance.new("ScreenGui")
 menus.Name = "Menus"
@@ -3372,6 +5532,9 @@ menus.Parent = player:WaitForChild("PlayerGui")
 
 ShopUI.Start(menus)
 DialogUI.Start(menus)
+InventoryUI.Start(menus)
+CraftUI.Start(menus)
+GatherUI.Start(menus)
 Effects.Start()
 Ambience.Start()
 task.spawn(EnemyAnimator.Start)
@@ -3384,16 +5547,20 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		useAbility()
 	elseif input.KeyCode == Enum.KeyCode.R then
 		usePotion()
+	elseif input.KeyCode == Enum.KeyCode.Q then
+		dodge()
+	elseif input.KeyCode == Enum.KeyCode.B then
+		InventoryUI.Toggle()
 	elseif input.KeyCode == Enum.KeyCode.Escape then
-		ShopUI.Close()
-		DialogUI.Close()
+		closeAll()
 	end
 end)
 
 Hud.Notify("¡Bienvenido a Aurora! Habla con la Capitana Elara (tecla F) para empezar.", Color3.fromRGB(140, 255, 200))
+Hud.Notify("Pulsa B para abrir la mochila. Recoge materiales y fabrica en la forja.", Color3.fromRGB(255, 220, 140))
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="16">
+        <Item class="ModuleScript" referent="21">
           <Properties>
             <string name="Name">Ambience</string>
             <string name="Source"><![CDATA[-- Ambience: el "ambiente" de cada zona en el ordenador del jugador.
@@ -3730,7 +5897,466 @@ return Ambience
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="17">
+        <Item class="ModuleScript" referent="22">
+          <Properties>
+            <string name="Name">CraftUI</string>
+            <string name="Source"><![CDATA[-- CraftUI: ventana de la Forja, la Cocina y la Mesa de alquimia.
+-- A la izquierda las recetas, a la derecha lo que necesitas y el botón
+-- "Fabricar". En la forja hay además una pestaña para mejorar tu equipo.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
+local UI = require(script.Parent.UI)
+local PlayerState = require(script.Parent.PlayerState)
+
+local player = Players.LocalPlayer
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local CraftUI = {}
+
+local STATIONS = {
+	Forja = { Title = "🔥 Forja", Skill = "Herreria", Accent = Color3.fromRGB(255, 140, 60), Tabs = { "Armas", "Armaduras", "Joyas", "Mejorar" } },
+	Cocina = { Title = "🍳 Cocina", Skill = "Cocina", Accent = Color3.fromRGB(255, 190, 90), Tabs = { "Platos" } },
+	Alquimia = { Title = "⚗️ Alquimia", Skill = "Alquimia", Accent = Color3.fromRGB(190, 120, 255), Tabs = { "Pociones" } },
+}
+
+local gui: ScreenGui
+local window: Frame? = nil
+local list: ScrollingFrame
+local details: Frame
+local skillLabel: TextLabel
+local station = "Forja"
+local tab = "Armas"
+local selected: string? = nil
+local openedAt: Vector3? = nil
+
+local function clear(container: Instance)
+	for _, child in container:GetChildren() do
+		if not child:IsA("UIListLayout") and not child:IsA("UIGridLayout") and not child:IsA("UIPadding") then
+			child:Destroy()
+		end
+	end
+end
+
+local function skillLevel(skill: string): number
+	local level = Config.SkillLevel(PlayerState.Skills()[skill] or 0)
+	return level
+end
+
+local function tabOf(item: any): string
+	local c = item.Category
+	if c == "Weapon" then
+		return "Armas"
+	elseif c == "Head" or c == "Body" then
+		return "Armaduras"
+	elseif c == "Ring" or c == "Amulet" then
+		return "Joyas"
+	elseif station == "Cocina" then
+		return "Platos"
+	elseif station == "Alquimia" then
+		return "Pociones"
+	end
+	return "Joyas"
+end
+
+-- ¿Puedo fabricar la receta? Devuelve (sí/no, motivo)
+local function canCraft(recipe: any): (boolean, string?)
+	local def = STATIONS[recipe.Station]
+	if skillLevel(def.Skill) < recipe.Skill then
+		return false, "Oficio nivel " .. recipe.Skill
+	end
+	if (player:GetAttribute("Level") or 1) < recipe.Level then
+		return false, "Nivel " .. recipe.Level
+	end
+	if (player:GetAttribute("Gold") or 0) < recipe.Gold then
+		return false, "Falta oro"
+	end
+	for id, n in recipe.Mats do
+		if PlayerState.Count(id) < n then
+			return false, "Faltan materiales"
+		end
+	end
+	return true, nil
+end
+
+-- Lista de materiales con "tengo / necesito" en verde o rojo
+local function matsList(parent: Instance, mats: { [string]: number }, gold: number, order: number)
+	local ids = {}
+	for id in mats do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	for i, id in ids do
+		local item = Items.Get(id)
+		local have = PlayerState.Count(id)
+		local need = mats[id]
+		local rowFrame = UI.new("Frame", {
+			Size = UDim2.new(1, 0, 0, 30),
+			BackgroundColor3 = Color3.fromRGB(35, 35, 48),
+			LayoutOrder = order + i,
+			Parent = parent,
+		}, { UI.corner(6) })
+		UI.label({
+			Size = UDim2.new(1, -90, 1, -6),
+			Position = UDim2.fromOffset(6, 3),
+			Text = (item and item.Icon or "❔") .. " " .. (item and item.Name or id),
+			TextColor3 = item and Items.RarityColor(item) or UI.Colors.Text,
+			Font = Enum.Font.GothamMedium,
+			Parent = rowFrame,
+		})
+		UI.label({
+			Size = UDim2.new(0, 80, 1, -6),
+			Position = UDim2.new(1, -86, 0, 3),
+			Text = have .. " / " .. need,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3 = have >= need and Color3.fromRGB(120, 230, 130) or Color3.fromRGB(255, 110, 110),
+			Parent = rowFrame,
+		})
+	end
+	if gold > 0 then
+		local enough = (player:GetAttribute("Gold") or 0) >= gold
+		UI.label({
+			Size = UDim2.new(1, 0, 0, 24),
+			Text = "💰 " .. gold .. " de oro",
+			TextColor3 = enough and UI.Colors.Gold or Color3.fromRGB(255, 110, 110),
+			LayoutOrder = order + 50,
+			Parent = parent,
+		})
+	end
+end
+
+local function text(parent: Instance, value: string, order: number, color: Color3?, size: number?)
+	return UI.label({
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = value,
+		TextScaled = false,
+		TextSize = size or 14,
+		TextWrapped = true,
+		Font = Enum.Font.GothamMedium,
+		TextColor3 = color or UI.Colors.Muted,
+		LayoutOrder = order,
+		Parent = parent,
+	})
+end
+
+----------------------------------------------------------------------
+-- Recetas
+----------------------------------------------------------------------
+local function showRecipe()
+	clear(details)
+	local recipe = selected and Items.GetRecipe(selected)
+	if not recipe then
+		text(details, "Elige una receta de la lista.", 1)
+		return
+	end
+	local item = Items.Get(recipe.Result)
+	local rarity = Items.Rarities[item.Rarity]
+	UI.itemSlot(item, recipe.Amount, rarity.Color, { Size = UDim2.fromOffset(64, 64), AutoButtonColor = false, LayoutOrder = 1, Parent = details })
+	UI.label({
+		Size = UDim2.new(1, 0, 0, 24),
+		Text = item.Name .. (recipe.Amount > 1 and (" ×" .. recipe.Amount) or ""),
+		TextColor3 = rarity.Color,
+		Font = Enum.Font.FredokaOne,
+		LayoutOrder = 2,
+		Parent = details,
+	})
+	local lines = Items.Describe(item)
+	table.insert(lines, 1, rarity.Name .. ((item.Level and item.Level > 1) and (" · Nivel " .. item.Level) or ""))
+	if item.Desc then
+		table.insert(lines, item.Desc)
+	end
+	text(details, table.concat(lines, "\n"), 3)
+	text(details, "Necesitas:", 4, UI.Colors.Text, 15)
+	matsList(details, recipe.Mats, recipe.Gold, 10)
+
+	local ok, why = canCraft(recipe)
+	local button = UI.button({
+		Size = UDim2.new(1, 0, 0, 42),
+		Text = ok and "🔨 Fabricar" or ("🔒 " .. (why or "")),
+		BackgroundColor3 = ok and UI.Colors.Good or UI.Colors.Bad,
+		AutoButtonColor = ok,
+		LayoutOrder = 100,
+		Parent = details,
+	})
+	button.Activated:Connect(function()
+		if ok then
+			Remotes.Craft:FireServer(recipe.Id)
+		end
+	end)
+	text(details, string.format("+%d exp. de oficio", recipe.XP), 101)
+end
+
+local function refreshList()
+	clear(list)
+	local recipes = Items.RecipesFor(station)
+	local first: string? = nil
+	local order = 0
+	for _, recipe in recipes do
+		local item = Items.Get(recipe.Result)
+		if item and tabOf(item) == tab then
+			order += 1
+			first = first or recipe.Id
+			local ok, why = canCraft(recipe)
+			local rarity = Items.Rarities[item.Rarity]
+			local b = UI.new("TextButton", {
+				Size = UDim2.new(1, -8, 0, 44),
+				LayoutOrder = order,
+				Text = "",
+				AutoButtonColor = true,
+				BackgroundColor3 = selected == recipe.Id and Color3.fromRGB(80, 70, 50) or UI.Colors.PanelLight,
+				Parent = list,
+			}, { UI.corner(6) })
+			UI.label({
+				Size = UDim2.new(1, -12, 0, 22),
+				Position = UDim2.fromOffset(6, 3),
+				Text = item.Icon .. " " .. item.Name,
+				TextColor3 = rarity.Color,
+				Parent = b,
+			})
+			UI.label({
+				Size = UDim2.new(1, -12, 0, 15),
+				Position = UDim2.fromOffset(6, 25),
+				Text = ok and "✅ Puedes fabricarlo" or ("🔒 " .. (why or "")),
+				TextColor3 = ok and Color3.fromRGB(140, 230, 140) or UI.Colors.Muted,
+				Font = Enum.Font.GothamMedium,
+				Parent = b,
+			})
+			b.Activated:Connect(function()
+				selected = recipe.Id
+				refreshList()
+				showRecipe()
+			end)
+		end
+	end
+	if not selected or not Items.GetRecipe(selected) or Items.GetRecipe(selected).Station ~= station then
+		selected = first
+	end
+end
+
+----------------------------------------------------------------------
+-- Mejoras (solo en la forja)
+----------------------------------------------------------------------
+local function showUpgrades()
+	clear(list)
+	clear(details)
+	local equipped = PlayerState.Equipped()
+	local upgrades = PlayerState.Upgrades()
+	text(list, "Mejora el arma y la armadura que llevas puestas. Cada +1 da un 12 % más de daño o defensa (máximo +" .. Items.MaxUpgrade .. ").", 0, UI.Colors.Muted, 13)
+	local order = 0
+	for _, slot in { "Weapon", "Head", "Body" } do
+		local item = Items.Get(equipped[slot])
+		order += 1
+		if item then
+			local level = upgrades[item.Id] or 0
+			local b = UI.new("TextButton", {
+				Size = UDim2.new(1, -8, 0, 52),
+				LayoutOrder = order,
+				Text = "",
+				BackgroundColor3 = selected == slot and Color3.fromRGB(80, 70, 50) or UI.Colors.PanelLight,
+				Parent = list,
+			}, { UI.corner(6) })
+			UI.label({
+				Size = UDim2.new(1, -12, 0, 24),
+				Position = UDim2.fromOffset(6, 3),
+				Text = item.Icon .. " " .. item.Name .. (level > 0 and (" +" .. level) or ""),
+				TextColor3 = Items.RarityColor(item),
+				Parent = b,
+			})
+			UI.label({
+				Size = UDim2.new(1, -12, 0, 16),
+				Position = UDim2.fromOffset(6, 30),
+				Text = Items.SlotNames[slot] .. " · " .. string.rep("★", level) .. string.rep("☆", Items.MaxUpgrade - level),
+				TextColor3 = UI.Colors.Gold,
+				Font = Enum.Font.GothamMedium,
+				Parent = b,
+			})
+			b.Activated:Connect(function()
+				selected = slot
+				showUpgrades()
+			end)
+		else
+			text(list, Items.SlotNames[slot] .. ": nada equipado", order, UI.Colors.Muted)
+		end
+	end
+
+	local slot = selected
+	if slot ~= "Weapon" and slot ~= "Head" and slot ~= "Body" then
+		slot = "Weapon"
+		selected = slot
+	end
+	local item = Items.Get(equipped[slot])
+	if not item then
+		text(details, "No llevas nada en ese hueco.", 1)
+		return
+	end
+	local level = upgrades[item.Id] or 0
+	local rarity = Items.Rarities[item.Rarity]
+	UI.itemSlot(item, nil, rarity.Color, { Size = UDim2.fromOffset(64, 64), AutoButtonColor = false, LayoutOrder = 1, Parent = details })
+	UI.label({
+		Size = UDim2.new(1, 0, 0, 24),
+		Text = item.Name .. (level > 0 and (" +" .. level) or ""),
+		TextColor3 = rarity.Color,
+		Font = Enum.Font.FredokaOne,
+		LayoutOrder = 2,
+		Parent = details,
+	})
+	if level >= Items.MaxUpgrade then
+		text(details, "¡Ya está al máximo! " .. table.concat(Items.Describe(item, level), " · "), 3, UI.Colors.Gold)
+		return
+	end
+	local now = Items.Describe(item, level)[1]
+	local nextLine = Items.Describe(item, level + 1)[1]
+	text(details, "Ahora: " .. now .. "\nCon +" .. (level + 1) .. ": " .. nextLine, 3, UI.Colors.Text)
+	text(details, "Necesitas:", 4, UI.Colors.Text, 15)
+	local mats, gold = Items.UpgradeCost(item, level)
+	matsList(details, mats, gold, 10)
+	local ok = (player:GetAttribute("Gold") or 0) >= gold
+	for id, n in mats do
+		if PlayerState.Count(id) < n then
+			ok = false
+		end
+	end
+	local button = UI.button({
+		Size = UDim2.new(1, 0, 0, 42),
+		Text = ok and ("⬆️ Mejorar a +" .. (level + 1)) or "🔒 Te faltan cosas",
+		BackgroundColor3 = ok and Color3.fromRGB(220, 150, 40) or UI.Colors.Bad,
+		AutoButtonColor = ok,
+		LayoutOrder = 100,
+		Parent = details,
+	})
+	button.Activated:Connect(function()
+		if ok then
+			Remotes.Upgrade:FireServer(slot)
+		end
+	end)
+end
+
+local function refresh()
+	if not window or not window.Visible then
+		return
+	end
+	local def = STATIONS[station]
+	local level, xp, need = Config.SkillLevel(PlayerState.Skills()[def.Skill] or 0)
+	local skillDef
+	for _, s in Config.Skills do
+		if s.Id == def.Skill then
+			skillDef = s
+		end
+	end
+	skillLabel.Text = string.format("%s %s nivel %d  (%d/%d)", skillDef.Icon, skillDef.Name, level, xp, need)
+	if tab == "Mejorar" then
+		showUpgrades()
+	else
+		refreshList()
+		showRecipe()
+	end
+end
+
+-- Cada estación tiene su propia ventana (con sus pestañas)
+local windows: { [string]: { Window: Frame, List: ScrollingFrame, Details: Frame, Skill: TextLabel, Select: (string) -> () } } = {}
+
+local function build(name: string)
+	local def = STATIONS[name]
+	local w, content = UI.window(gui, def.Title, Vector2.new(700, 500), def.Accent)
+	local skill = UI.label({
+		Size = UDim2.fromOffset(300, 22),
+		Position = UDim2.new(1, -360, 0, 14),
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = UI.Colors.Muted,
+		Font = Enum.Font.GothamMedium,
+		Parent = w,
+	})
+	local l = UI.new("ScrollingFrame", {
+		Size = UDim2.new(0.45, -6, 1, -42),
+		Position = UDim2.fromOffset(0, 42),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Parent = content,
+	}, { UI.new("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	local d = UI.new("ScrollingFrame", {
+		Size = UDim2.new(0.55, -6, 1, -42),
+		Position = UDim2.new(0.45, 6, 0, 42),
+		BackgroundColor3 = Color3.fromRGB(20, 20, 28),
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Parent = content,
+	}, {
+		UI.corner(8),
+		UI.padding(10),
+		UI.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local entry
+	local select = UI.tabs(content, def.Tabs, function(tabName)
+		if windows[name] and station == name then
+			tab = tabName
+			selected = nil
+			refresh()
+		end
+	end)
+	entry = { Window = w, List = l, Details = d, Skill = skill, Select = select }
+	windows[name] = entry
+	return entry
+end
+
+function CraftUI.Open(name: string)
+	if not STATIONS[name] then
+		return
+	end
+	CraftUI.Close()
+	local entry = windows[name] or build(name)
+	station = name
+	window = entry.Window
+	list = entry.List
+	details = entry.Details
+	skillLabel = entry.Skill
+	entry.Window.Visible = true
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	openedAt = root and root.Position or nil
+	entry.Select(STATIONS[name].Tabs[1])
+end
+
+function CraftUI.Close()
+	for _, entry in windows do
+		entry.Window.Visible = false
+	end
+end
+
+function CraftUI.IsOpen(): boolean
+	return window ~= nil and window.Visible
+end
+
+function CraftUI.Start(screenGui: ScreenGui)
+	gui = screenGui
+	Remotes.OpenStation.OnClientEvent:Connect(CraftUI.Open)
+	PlayerState.OnChange({ "Inventory", "Gold", "Level", "Skills", "Equipped", "Upgrades" }, refresh)
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			if window and window.Visible and openedAt then
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if not root or (root.Position - openedAt).Magnitude > 20 then
+					CraftUI.Close()
+				end
+			end
+		end
+	end)
+end
+
+return CraftUI
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="23">
           <Properties>
             <string name="Name">DialogUI</string>
             <string name="Source"><![CDATA[-- DialogUI: cuadro de diálogo de los NPCs (misiones).
@@ -3844,10 +6470,10 @@ return DialogUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="18">
+        <Item class="ModuleScript" referent="24">
           <Properties>
             <string name="Name">Effects</string>
-            <string name="Source"><![CDATA[-- Effects: números de daño que flotan sobre los golpes.
+            <string name="Source"><![CDATA[-- Effects: números de daño, flechas y orbes, y destellos al recoger cosas.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3943,7 +6569,10 @@ local function popup(position: any, amount: any, crit: any, onPlayer: any, attac
 	label.Font = Enum.Font.FredokaOne
 	label.TextStrokeTransparency = 0.2
 	label.Text = crit and (tostring(amount) .. "!") or tostring(amount)
-	if onPlayer then
+	if onPlayer and amount <= 0 then
+		label.TextColor3 = Color3.fromRGB(140, 255, 220)
+		label.Text = "¡Esquivado!"
+	elseif onPlayer then
 		label.TextColor3 = Color3.fromRGB(255, 80, 80)
 		label.Text = "-" .. tostring(amount)
 	elseif crit then
@@ -3964,18 +6593,106 @@ local function popup(position: any, amount: any, crit: any, onPlayer: any, attac
 	end)
 end
 
+-- Flechas y orbes mágicos que vuelan hacia el enemigo
+local function projectile(kind: any, from: any, to: any, travel: any, color: any)
+	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" or type(travel) ~= "number" then
+		return
+	end
+	local tint = typeof(color) == "Color3" and color or Color3.fromRGB(180, 140, 255)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	if kind == "Flecha" then
+		p.Size = Vector3.new(0.15, 0.15, 2.4)
+		p.Color = Color3.fromRGB(150, 110, 70)
+		p.Material = Enum.Material.Wood
+	else
+		p.Shape = Enum.PartType.Ball
+		p.Size = Vector3.one * 1.2
+		p.Color = tint
+		p.Material = Enum.Material.Neon
+		local light = Instance.new("PointLight")
+		light.Color = tint
+		light.Range = 10
+		light.Brightness = 2
+		light.Parent = p
+	end
+	p.CFrame = CFrame.lookAt(from, to)
+	p.Parent = folder
+
+	local a0 = Instance.new("Attachment")
+	a0.Position = kind == "Flecha" and Vector3.new(0, 0.1, 1) or Vector3.new(0, 0.4, 0)
+	a0.Parent = p
+	local a1 = Instance.new("Attachment")
+	a1.Position = kind == "Flecha" and Vector3.new(0, -0.1, 1) or Vector3.new(0, -0.4, 0)
+	a1.Parent = p
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.25
+	trail.LightEmission = 1
+	trail.Color = ColorSequence.new(kind == "Flecha" and Color3.new(1, 1, 1) or tint)
+	trail.Transparency = NumberSequence.new(0.2, 1)
+	trail.Parent = p
+
+	local tween = TweenService:Create(p, TweenInfo.new(math.max(0.05, travel), Enum.EasingStyle.Linear), { CFrame = CFrame.lookAt(to, to + (to - from).Unit) })
+	tween:Play()
+	tween.Completed:Connect(function()
+		p.Transparency = 1
+		task.delay(0.3, function()
+			p:Destroy()
+		end)
+	end)
+end
+
+-- Estallido de partículas al recoger, pescar, fabricar o abrir un cofre
+local function burst(position: any, color: any)
+	if typeof(position) ~= "Vector3" then
+		return
+	end
+	local tint = typeof(color) == "Color3" and color or Color3.new(1, 1, 1)
+	local holder = Instance.new("Part")
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.one
+	holder.Position = position
+	holder.Parent = folder
+	local e = Instance.new("ParticleEmitter")
+	e.Color = ColorSequence.new(tint, Color3.new(1, 1, 1))
+	e.LightEmission = 0.8
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) })
+	e.Lifetime = NumberRange.new(0.4, 0.8)
+	e.Speed = NumberRange.new(6, 14)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Acceleration = Vector3.new(0, -20, 0)
+	e.Rate = 0
+	e.Parent = holder
+	e:Emit(22)
+	task.delay(1, function()
+		holder:Destroy()
+	end)
+end
+
 function Effects.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "EfectosLocales"
 	folder.Parent = workspace
 	Remotes.DamagePopup.OnClientEvent:Connect(popup)
+	Remotes.Projectile.OnClientEvent:Connect(projectile)
+	Remotes.GatherFX.OnClientEvent:Connect(burst)
 end
 
 return Effects
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="19">
+        <Item class="ModuleScript" referent="25">
           <Properties>
             <string name="Name">EnemyAnimator</string>
             <string name="Source"><![CDATA[-- EnemyAnimator: anima a los enemigos en el ordenador de cada jugador.
@@ -4227,7 +6944,156 @@ return EnemyAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="20">
+        <Item class="ModuleScript" referent="26">
+          <Properties>
+            <string name="Name">GatherUI</string>
+            <string name="Source"><![CDATA[-- GatherUI: recolección y pesca en el cliente.
+--  * Cuanto más nivel tienes en un oficio, menos tiempo hay que mantener F
+--    para picar, talar o recoger plantas.
+--  * Pesca: el servidor avisa cuando lanzas, cuando pica y cuando acaba.
+--    Cuando sale "¡TIRA!" hay que pulsar rápido (clic, F o el botón).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local UI = require(script.Parent.UI)
+local PlayerState = require(script.Parent.PlayerState)
+
+local player = Players.LocalPlayer
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local GatherUI = {}
+
+----------------------------------------------------------------------
+-- Tiempo de recolección según el nivel del oficio
+----------------------------------------------------------------------
+local function adjust(prompt: Instance)
+	if not prompt:IsA("ProximityPrompt") then
+		return
+	end
+	local base = prompt:GetAttribute("BaseHold")
+	local skill = prompt:GetAttribute("Skill")
+	if type(base) ~= "number" or type(skill) ~= "string" then
+		return
+	end
+	local level = Config.SkillLevel(PlayerState.Skills()[skill] or 0)
+	prompt.HoldDuration = base * math.max(0.4, 1 - 0.04 * (level - 1))
+end
+
+local function adjustAll()
+	for _, prompt in CollectionService:GetTagged("Recoleccion") do
+		adjust(prompt)
+	end
+end
+
+----------------------------------------------------------------------
+-- Pesca
+----------------------------------------------------------------------
+local panel: Frame
+local status: TextLabel
+local reelButton: TextButton
+local token: string? = nil
+local biting = false
+
+local function hide()
+	token = nil
+	biting = false
+	panel.Visible = false
+end
+
+local function reel()
+	if token then
+		Remotes.FishReel:FireServer(token)
+		token = nil
+		status.Text = "..."
+	end
+end
+
+local function onFish(t: any, phase: any)
+	if type(t) ~= "string" then
+		return
+	end
+	if phase == "cast" then
+		token = t
+		biting = false
+		panel.Visible = true
+		status.Text = "🎣 Esperando a que pique..."
+		status.TextColor3 = UI.Colors.Text
+		reelButton.Text = "Espera..."
+		reelButton.BackgroundColor3 = UI.Colors.Bad
+	elseif phase == "bite" and t == token then
+		biting = true
+		status.Text = "¡¡HA PICADO!!"
+		status.TextColor3 = Color3.fromRGB(255, 220, 80)
+		reelButton.Text = "¡TIRA! (clic / F)"
+		reelButton.BackgroundColor3 = Color3.fromRGB(230, 90, 50)
+		local scale = panel:FindFirstChildOfClass("UIScale") :: UIScale
+		scale.Scale = 1.25
+		TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	elseif phase == "end" then
+		hide()
+	end
+end
+
+function GatherUI.Start(gui: ScreenGui)
+	-- recolección
+	CollectionService:GetInstanceAddedSignal("Recoleccion"):Connect(adjust)
+	PlayerState.OnChange({ "Skills" }, adjustAll)
+	adjustAll()
+
+	-- pesca
+	panel = UI.new("Frame", {
+		Name = "Pesca",
+		Size = UDim2.fromOffset(320, 110),
+		Position = UDim2.fromScale(0.5, 0.68),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = UI.Colors.Panel,
+		BackgroundTransparency = 0.1,
+		Visible = false,
+		Parent = gui,
+	}, { UI.corner(12), UI.stroke(Color3.fromRGB(110, 190, 255), 2), UI.panelGradient(), UI.new("UIScale") })
+	status = UI.label({
+		Size = UDim2.new(1, -20, 0, 30),
+		Position = UDim2.fromOffset(10, 8),
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Font = Enum.Font.FredokaOne,
+		Parent = panel,
+	})
+	reelButton = UI.button({
+		Size = UDim2.new(1, -40, 0, 50),
+		Position = UDim2.fromOffset(20, 48),
+		Text = "Espera...",
+		Parent = panel,
+	})
+	reelButton.Activated:Connect(reel)
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not token or not biting then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.F or (not processed and input.UserInputType == Enum.UserInputType.MouseButton1) then
+			reel()
+		end
+	end)
+
+	Remotes.FishBite.OnClientEvent:Connect(onFish)
+	player.CharacterRemoving:Connect(function()
+		if panel.Visible then
+			hide()
+		end
+	end)
+end
+
+return GatherUI
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="27">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[-- Hud: vida, experiencia, oro, misión actual, botones de habilidad,
@@ -4239,6 +7105,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
 local UI = require(script.Parent.UI)
 local Ambience = require(script.Parent.Ambience)
 
@@ -4331,7 +7198,7 @@ end
 ----------------------------------------------------------------------
 -- Construcción
 ----------------------------------------------------------------------
-function Hud.Start(onAbility: () -> (), onPotion: () -> ())
+function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), onBag: () -> ())
 	gui = UI.new("ScreenGui", {
 		Name = "HUD",
 		ResetOnSpawn = false,
@@ -4457,8 +7324,148 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		Text = "[R]\nPoción",
 		Parent = actions,
 	})
+	local dodgeButton = UI.button({
+		Size = UDim2.fromOffset(80, 70),
+		BackgroundColor3 = Color3.fromRGB(70, 170, 140),
+		Text = "[Q]\nEsquivar",
+		LayoutOrder = -1,
+		Parent = actions,
+	})
+	local dodgeCooldown = UI.new("Frame", {
+		Size = UDim2.fromScale(1, 0),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+		Parent = dodgeButton,
+	}, { UI.corner(8) })
+	local bagButton = UI.button({
+		Size = UDim2.fromOffset(80, 70),
+		BackgroundColor3 = Color3.fromRGB(150, 105, 60),
+		Text = "[B]\nMochila",
+		LayoutOrder = -2,
+		Parent = actions,
+	})
 	abilityButton.Activated:Connect(onAbility)
 	potionButton.Activated:Connect(onPotion)
+	dodgeButton.Activated:Connect(onDodge)
+	bagButton.Activated:Connect(onBag)
+
+	-- Mejoras activas (comida y elixires), encima de los botones
+	local buffBar = UI.new("Frame", {
+		Name = "Mejoras",
+		Size = UDim2.fromOffset(420, 34),
+		Position = UDim2.new(1, -12, 1, -92),
+		AnchorPoint = Vector2.new(1, 1),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	}, {
+		UI.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			Padding = UDim.new(0, 6),
+		}),
+	})
+	local buffLabels: { [string]: TextLabel } = {}
+	task.spawn(function()
+		while true do
+			local raw = player:GetAttribute("Buffs")
+			local ok, buffs = pcall(function()
+				return game:GetService("HttpService"):JSONDecode(raw or "{}")
+			end)
+			buffs = ok and buffs or {}
+			local now = workspace:GetServerTimeNow()
+			for stat, label in buffLabels do
+				if not buffs[stat] then
+					label:Destroy()
+					buffLabels[stat] = nil
+				end
+			end
+			for stat, b in buffs do
+				local left = math.max(0, math.floor((b.t or 0) - now))
+				local label = buffLabels[stat]
+				if not label then
+					label = UI.label({
+						Size = UDim2.fromOffset(150, 30),
+						BackgroundTransparency = 0.25,
+						BackgroundColor3 = Color3.fromRGB(30, 60, 45),
+						TextXAlignment = Enum.TextXAlignment.Center,
+						TextScaled = false,
+						TextSize = 13,
+						Parent = buffBar,
+					})
+					UI.corner(6).Parent = label
+					UI.stroke(Color3.fromRGB(120, 230, 160), 1).Parent = label
+					buffLabels[stat] = label
+				end
+				label.Text = string.format("✨ %s · %d:%02d", Items.FormatStat(stat, b.a or 0), left // 60, left % 60)
+			end
+			task.wait(0.5)
+		end
+	end)
+
+	-- Objetos conseguidos (a la derecha, en mitad de la pantalla)
+	local lootList = UI.new("Frame", {
+		Size = UDim2.fromOffset(260, 300),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		AnchorPoint = Vector2.new(1, 0.5),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	}, {
+		UI.new("UIListLayout", {
+			VerticalAlignment = Enum.VerticalAlignment.Bottom,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			Padding = UDim.new(0, 4),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	local lootOrder = 0
+	Remotes.ItemGained.OnClientEvent:Connect(function(itemId, amount)
+		local item = Items.Get(itemId)
+		if not item then
+			return
+		end
+		lootOrder += 1
+		local color = Items.RarityColor(item)
+		local toast = UI.new("Frame", {
+			Size = UDim2.fromOffset(250, 34),
+			BackgroundColor3 = UI.Colors.Panel,
+			BackgroundTransparency = 0.15,
+			LayoutOrder = lootOrder,
+			Parent = lootList,
+		}, { UI.corner(8), UI.stroke(color, 1.5) })
+		UI.label({
+			Size = UDim2.new(1, -12, 1, -8),
+			Position = UDim2.fromOffset(6, 4),
+			Text = string.format("%s %s ×%d", item.Icon or "❔", item.Name, amount or 1),
+			TextColor3 = color,
+			Font = Enum.Font.FredokaOne,
+			Parent = toast,
+		})
+		local scale = UI.new("UIScale", { Scale = 0.6, Parent = toast })
+		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		local kids = {}
+		for _, c in lootList:GetChildren() do
+			if c:IsA("Frame") then
+				table.insert(kids, c)
+			end
+		end
+		if #kids > 6 then
+			table.sort(kids, function(a, b)
+				return a.LayoutOrder < b.LayoutOrder
+			end)
+			kids[1]:Destroy()
+		end
+		task.delay(3.5, function()
+			if toast.Parent then
+				TweenService:Create(toast, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+				task.wait(0.5)
+				toast:Destroy()
+			end
+		end)
+	end)
 
 	-- Avisos (arriba en el centro)
 	notifyList = UI.new("Frame", {
@@ -4605,6 +7612,11 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 			local left = readyAt - workspace:GetServerTimeNow()
 			abilityCooldown.Size = UDim2.fromScale(1, math.clamp(left / Config.Ability.Cooldown, 0, 1))
 		end
+		local dodgeAt = player:GetAttribute("DodgeReadyAt")
+		if dodgeAt then
+			local left = dodgeAt - workspace:GetServerTimeNow()
+			dodgeCooldown.Size = UDim2.fromScale(1, math.clamp(left / Config.Dodge.Cooldown, 0, 1))
+		end
 	end)
 
 	-- Nombre de la zona al entrar en ella
@@ -4641,17 +7653,513 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="21">
+        <Item class="ModuleScript" referent="28">
           <Properties>
-            <string name="Name">ShopUI</string>
-            <string name="Source"><![CDATA[-- ShopUI: ventana de la tienda de Bruno el Herrero.
+            <string name="Name">InventoryUI</string>
+            <string name="Source"><![CDATA[-- InventoryUI: la mochila (tecla B). Equipo, materiales, consumibles y
+-- una pestaña de personaje con estadísticas, mejoras activas y oficios.
 
-local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
 local UI = require(script.Parent.UI)
+local PlayerState = require(script.Parent.PlayerState)
+
+local player = Players.LocalPlayer
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local InventoryUI = {}
+
+local window: Frame
+local currentTab = "Equipo"
+local selectedId: string? = nil
+local grid: ScrollingFrame
+local equippedRow: Frame
+local details: Frame
+local character: ScrollingFrame
+local selectTab: (string) -> ()
+
+local CATEGORY_ORDER = { Weapon = 1, Head = 2, Body = 3, Ring = 4, Amulet = 5, Potion = 6, Food = 7, Material = 8 }
+
+local function clear(container: Instance)
+	for _, child in container:GetChildren() do
+		if not child:IsA("UIGridLayout") and not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
+			child:Destroy()
+		end
+	end
+end
+
+local function slotOf(item: any): string?
+	local c = item.Category
+	if c == "Weapon" or c == "Head" or c == "Body" or c == "Ring" or c == "Amulet" then
+		return c
+	end
+	return nil
+end
+
+----------------------------------------------------------------------
+-- Panel de detalles del objeto seleccionado
+----------------------------------------------------------------------
+local function showDetails()
+	clear(details)
+	local item = Items.Get(selectedId)
+	if not item then
+		UI.label({
+			Size = UDim2.new(1, 0, 0, 60),
+			Text = "Elige un objeto para ver qué hace.",
+			TextScaled = false,
+			TextSize = 16,
+			TextWrapped = true,
+			TextColor3 = UI.Colors.Muted,
+			Font = Enum.Font.GothamMedium,
+			Parent = details,
+		})
+		return
+	end
+	local upgrades = PlayerState.Upgrades()
+	local up = upgrades[item.Id] or 0
+	local rarity = Items.Rarities[item.Rarity]
+	local level = player:GetAttribute("Level") or 1
+
+	UI.itemSlot(item, nil, rarity.Color, { Size = UDim2.fromOffset(72, 72), LayoutOrder = 1, Parent = details })
+	UI.label({
+		Size = UDim2.new(1, 0, 0, 26),
+		Text = item.Name .. (up > 0 and (" +" .. up) or ""),
+		TextColor3 = rarity.Color,
+		Font = Enum.Font.FredokaOne,
+		LayoutOrder = 2,
+		Parent = details,
+	})
+	UI.label({
+		Size = UDim2.new(1, 0, 0, 16),
+		Text = rarity.Name .. " · " .. Items.Categories[item.Category].Name,
+		TextColor3 = UI.Colors.Muted,
+		Font = Enum.Font.Gotham,
+		LayoutOrder = 3,
+		Parent = details,
+	})
+	local order = 4
+	for _, line in Items.Describe(item, up) do
+		UI.label({
+			Size = UDim2.new(1, 0, 0, 18),
+			Text = line,
+			TextColor3 = Color3.fromRGB(150, 255, 170),
+			Font = Enum.Font.GothamMedium,
+			LayoutOrder = order,
+			Parent = details,
+		})
+		order += 1
+	end
+	if item.Desc then
+		UI.label({
+			Size = UDim2.new(1, 0, 0, 40),
+			Text = item.Desc,
+			TextScaled = false,
+			TextSize = 14,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Font = Enum.Font.Gotham,
+			TextColor3 = UI.Colors.Text,
+			LayoutOrder = order,
+			Parent = details,
+		})
+		order += 1
+	end
+	if item.Level > 1 then
+		UI.label({
+			Size = UDim2.new(1, 0, 0, 16),
+			Text = "Nivel necesario: " .. item.Level,
+			TextColor3 = level >= item.Level and UI.Colors.Muted or Color3.fromRGB(255, 110, 110),
+			Font = Enum.Font.Gotham,
+			LayoutOrder = order,
+			Parent = details,
+		})
+		order += 1
+	end
+	UI.label({
+		Size = UDim2.new(1, 0, 0, 16),
+		Text = "Bruno te lo compra por " .. item.Sell .. " de oro",
+		TextColor3 = UI.Colors.Gold,
+		Font = Enum.Font.Gotham,
+		LayoutOrder = order,
+		Parent = details,
+	})
+	order += 1
+
+	-- Botón de acción
+	local slot = slotOf(item)
+	local equipped = PlayerState.Equipped()
+	local text, color, action = nil, UI.Colors.Good, nil
+	if slot then
+		if equipped[slot] == item.Id then
+			if slot ~= "Weapon" then
+				text, color = "Quitar", Color3.fromRGB(170, 90, 60)
+				action = function()
+					Remotes.EquipItem:FireServer(nil, slot)
+				end
+			else
+				text, color = "Equipado", UI.Colors.Bad
+			end
+		elseif level < item.Level then
+			text, color = "Nivel " .. item.Level, UI.Colors.Bad
+		else
+			text = "Equipar"
+			action = function()
+				Remotes.EquipItem:FireServer(item.Id)
+			end
+		end
+	elseif item.Category == "Food" or item.Category == "Potion" then
+		text = item.Category == "Food" and "Comer" or "Beber"
+		action = function()
+			Remotes.UseItem:FireServer(item.Id)
+		end
+	end
+	if text then
+		local button = UI.button({
+			Size = UDim2.new(1, 0, 0, 40),
+			Text = text,
+			BackgroundColor3 = color,
+			LayoutOrder = order,
+			Parent = details,
+		})
+		if action then
+			button.Activated:Connect(action)
+		end
+	end
+end
+
+----------------------------------------------------------------------
+-- Rejilla de objetos
+----------------------------------------------------------------------
+local function refreshGrid()
+	clear(grid)
+	clear(equippedRow)
+	local inventory = PlayerState.Inventory()
+	local equipped = PlayerState.Equipped()
+
+	equippedRow.Visible = currentTab == "Equipo"
+	grid.Size = currentTab == "Equipo" and UDim2.new(1, -250, 1, -130) or UDim2.new(1, -250, 1, -40)
+	grid.Position = currentTab == "Equipo" and UDim2.fromOffset(0, 130) or UDim2.fromOffset(0, 40)
+
+	if currentTab == "Equipo" then
+		for i, slot in Items.Slots do
+			local holder = UI.new("Frame", { Size = UDim2.fromOffset(64, 84), BackgroundTransparency = 1, LayoutOrder = i, Parent = equippedRow })
+			local item = Items.Get(equipped[slot])
+			local slotButton
+			if item then
+				slotButton = UI.itemSlot(item, nil, Items.RarityColor(item), { Parent = holder })
+				slotButton.Activated:Connect(function()
+					selectedId = item.Id
+					showDetails()
+				end)
+			else
+				slotButton = UI.new("Frame", { Size = UDim2.fromOffset(64, 64), BackgroundColor3 = Color3.fromRGB(30, 30, 40), Parent = holder }, { UI.corner(8), UI.stroke(Color3.fromRGB(70, 70, 85), 1.5) })
+			end
+			UI.label({
+				Size = UDim2.new(1, 0, 0, 16),
+				Position = UDim2.fromOffset(0, 67),
+				Text = Items.SlotNames[slot],
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextColor3 = UI.Colors.Muted,
+				Font = Enum.Font.GothamMedium,
+				Parent = holder,
+			})
+		end
+	end
+
+	local list = {}
+	for id, count in inventory do
+		local item = Items.Get(id)
+		if item and Items.Categories[item.Category].Tab == currentTab then
+			table.insert(list, { Item = item, Count = count })
+		end
+	end
+	table.sort(list, function(a, b)
+		local ca, cb = CATEGORY_ORDER[a.Item.Category], CATEGORY_ORDER[b.Item.Category]
+		if ca ~= cb then
+			return ca < cb
+		end
+		local ra, rb = Items.Rarities[a.Item.Rarity].Order, Items.Rarities[b.Item.Rarity].Order
+		if ra ~= rb then
+			return ra > rb
+		end
+		return a.Item.Name < b.Item.Name
+	end)
+	if #list == 0 then
+		UI.label({
+			Size = UDim2.new(1, -10, 0, 40),
+			Text = "Aquí no tienes nada todavía.",
+			TextColor3 = UI.Colors.Muted,
+			Font = Enum.Font.GothamMedium,
+			TextScaled = false,
+			TextSize = 16,
+			Parent = grid,
+		})
+	end
+	for i, entry in list do
+		local item = entry.Item
+		local slot = UI.itemSlot(item, entry.Count, Items.RarityColor(item), { LayoutOrder = i, Parent = grid })
+		local isEquipped = false
+		for _, id in equipped do
+			if id == item.Id then
+				isEquipped = true
+			end
+		end
+		if isEquipped then
+			UI.label({ Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(3, 2), Text = "✅", ZIndex = 3, Parent = slot })
+		end
+		if selectedId == item.Id then
+			(slot:FindFirstChildOfClass("UIStroke") :: UIStroke).Thickness = 4
+		end
+		slot.Activated:Connect(function()
+			selectedId = item.Id
+			refreshGrid()
+		end)
+	end
+	showDetails()
+end
+
+----------------------------------------------------------------------
+-- Pestaña de personaje
+----------------------------------------------------------------------
+local function refreshCharacter()
+	clear(character)
+	local stats = PlayerState.Stats()
+	local order = 0
+	local function line(text: string, color: Color3?, size: number?, font: Enum.Font?)
+		order += 1
+		UI.label({
+			Size = UDim2.new(1, -10, 0, size or 20),
+			Text = text,
+			TextColor3 = color or UI.Colors.Text,
+			Font = font or Enum.Font.GothamMedium,
+			LayoutOrder = order,
+			Parent = character,
+		})
+	end
+	line("Estadísticas", UI.Colors.Gold, 24, Enum.Font.FredokaOne)
+	line(string.format("⚔️ Daño: %d      🛡️ Defensa: %d      ❤️ Vida máxima: %d", stats.Damage or 0, stats.Defense or 0, stats.MaxHealth or 0))
+	line(string.format("🎯 Crítico: %d %%      👟 Velocidad: +%d      💚 Regeneración: %d/s", math.floor((stats.Crit or 0) * 100 + 0.5), stats.Speed or 0, stats.Regen or 0))
+	if (stats.XP or 0) > 0 or (stats.Gold or 0) > 0 then
+		line(string.format("📜 Experiencia: +%d %%      💰 Oro: +%d %%", math.floor((stats.XP or 0) * 100 + 0.5), math.floor((stats.Gold or 0) * 100 + 0.5)))
+	end
+
+	line("Mejoras activas", UI.Colors.Gold, 24, Enum.Font.FredokaOne)
+	local any = false
+	local now = workspace:GetServerTimeNow()
+	for stat, b in PlayerState.Buffs() do
+		local left = math.max(0, math.floor(b.t - now))
+		if left > 0 then
+			any = true
+			line(string.format("%s — %s (%d:%02d)", b.n, Items.FormatStat(stat, b.a), math.floor(left / 60), left % 60), Color3.fromRGB(150, 255, 170))
+		end
+	end
+	if not any then
+		line("Ninguna. Come algo o bebe un elixir.", UI.Colors.Muted)
+	end
+
+	line("Oficios", UI.Colors.Gold, 24, Enum.Font.FredokaOne)
+	local skills = PlayerState.Skills()
+	for _, s in Config.Skills do
+		local level, xp, need = Config.SkillLevel(skills[s.Id] or 0)
+		order += 1
+		local row = UI.new("Frame", { Size = UDim2.new(1, -10, 0, 26), BackgroundTransparency = 1, LayoutOrder = order, Parent = character })
+		UI.label({ Size = UDim2.new(0.42, 0, 1, 0), Text = string.format("%s %s  Nv %d", s.Icon, s.Name, level), Font = Enum.Font.GothamBold, Parent = row })
+		local _, fill, text = UI.bar(Color3.fromRGB(90, 200, 150), { Size = UDim2.new(0.56, 0, 0, 18), Position = UDim2.new(0.44, 0, 0, 4), Parent = row })
+		fill.Size = UDim2.fromScale(level >= Config.SkillMaxLevel and 1 or math.clamp(xp / need, 0, 1), 1)
+		text.Text = level >= Config.SkillMaxLevel and "MÁXIMO" or string.format("%d / %d", xp, need)
+	end
+	line("Sube los oficios recolectando, pescando, forjando, cocinando y con la alquimia.", UI.Colors.Muted, 32)
+end
+
+local function refresh()
+	if not window or not window.Visible then
+		return
+	end
+	if currentTab == "Personaje" then
+		grid.Visible = false
+		details.Visible = false
+		equippedRow.Visible = false
+		character.Visible = true
+		refreshCharacter()
+	else
+		grid.Visible = true
+		details.Visible = true
+		character.Visible = false
+		refreshGrid()
+	end
+end
+
+function InventoryUI.Toggle()
+	window.Visible = not window.Visible
+	refresh()
+end
+
+function InventoryUI.Close()
+	window.Visible = false
+end
+
+function InventoryUI.Start(gui: ScreenGui)
+	local content
+	window, content = UI.window(gui, "🎒 Mochila", Vector2.new(660, 500))
+
+	selectTab = UI.tabs(content, { "Equipo", "Materiales", "Consumibles", "Personaje" }, function(name)
+		currentTab = name
+		selectedId = nil
+		refresh()
+	end)
+
+	equippedRow = UI.new("Frame", {
+		Size = UDim2.new(1, -250, 0, 86),
+		Position = UDim2.fromOffset(0, 40),
+		BackgroundTransparency = 1,
+		Parent = content,
+	}, {
+		UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+
+	grid = UI.new("ScrollingFrame", {
+		Size = UDim2.new(1, -250, 1, -130),
+		Position = UDim2.fromOffset(0, 130),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		Parent = content,
+	}, {
+		UI.new("UIGridLayout", { CellSize = UDim2.fromOffset(64, 64), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		UI.new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4) }),
+	})
+
+	details = UI.new("Frame", {
+		Size = UDim2.new(0, 236, 1, -40),
+		Position = UDim2.new(1, -236, 0, 40),
+		BackgroundColor3 = Color3.fromRGB(20, 20, 28),
+		BackgroundTransparency = 0.2,
+		Parent = content,
+	}, {
+		UI.corner(10),
+		UI.padding(10),
+		UI.new("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+
+	character = UI.new("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, -40),
+		Position = UDim2.fromOffset(0, 40),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		Visible = false,
+		Parent = content,
+	}, {
+		UI.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+
+	PlayerState.OnChange({ "Inventory", "Equipped", "Upgrades", "Level", "Skills", "Buffs", "Stats" }, refresh)
+	selectTab("Equipo")
+	-- el tiempo de las mejoras activas baja cada segundo
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			if window.Visible and currentTab == "Personaje" then
+				refresh()
+			end
+		end
+	end)
+end
+
+return InventoryUI
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="29">
+          <Properties>
+            <string name="Name">PlayerState</string>
+            <string name="Source"><![CDATA[-- PlayerState: lee los datos que el servidor guarda en los Attributes
+-- del jugador (mochila, equipo, oficios...) ya convertidos en tablas.
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+
+local PlayerState = {}
+
+local cache: { [string]: any } = {}
+
+local function decode(name: string): any
+	local raw = player:GetAttribute(name)
+	if type(raw) ~= "string" then
+		return {}
+	end
+	if cache[name] and cache[name].Raw == raw then
+		return cache[name].Value
+	end
+	local ok, value = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	value = ok and value or {}
+	cache[name] = { Raw = raw, Value = value }
+	return value
+end
+
+function PlayerState.Inventory(): { [string]: number }
+	return decode("Inventory")
+end
+
+function PlayerState.Equipped(): { [string]: string }
+	return decode("Equipped")
+end
+
+function PlayerState.Upgrades(): { [string]: number }
+	return decode("Upgrades")
+end
+
+function PlayerState.Skills(): { [string]: number }
+	return decode("Skills")
+end
+
+function PlayerState.Buffs(): { [string]: any }
+	return decode("Buffs")
+end
+
+function PlayerState.Stats(): { [string]: number }
+	return decode("Stats")
+end
+
+function PlayerState.Count(id: string): number
+	return PlayerState.Inventory()[id] or 0
+end
+
+-- Llama a fn cuando cambie cualquiera de estos atributos
+function PlayerState.OnChange(names: { string }, fn: () -> ())
+	for _, name in names do
+		player:GetAttributeChangedSignal(name):Connect(fn)
+	end
+end
+
+return PlayerState
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="30">
+          <Properties>
+            <string name="Name">ShopUI</string>
+            <string name="Source"><![CDATA[-- ShopUI: tienda de Bruno el Herrero. Pestaña "Comprar" con lo que vende
+-- y pestaña "Vender" con todo lo que llevas en la mochila.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
+local UI = require(script.Parent.UI)
+local PlayerState = require(script.Parent.PlayerState)
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -4660,97 +8168,164 @@ local ShopUI = {}
 
 local window: Frame
 local list: ScrollingFrame
+local goldLabel: TextLabel
+local currentTab = "Comprar"
 local openedAt: Vector3? = nil
 
-local function owned(): { [string]: boolean }
-	local raw = player:GetAttribute("Owned")
-	if type(raw) ~= "string" then
-		return {}
+local function clear()
+	for _, child in list:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
 	end
-	local ok, result = pcall(function()
-		return HttpService:JSONDecode(raw)
-	end)
-	return ok and result or {}
 end
 
-local function describe(item: any): string
-	if item.Kind == "Weapon" then
-		return string.format("Espada · Daño %d · Nivel %d", item.Damage, item.Level)
-	elseif item.Kind == "Armor" then
-		return string.format("Armadura · Defensa %d · Nivel %d", item.Defense, item.Level)
+-- Fila con icono, nombre, descripción y botones a la derecha
+local function row(order: number, item: any, subtitle: string, buttons: { { Text: string, Color: Color3, Enabled: boolean, OnClick: () -> () } })
+	local rarity = Items.Rarities[item.Rarity]
+	local frame = UI.new("Frame", {
+		Name = item.Id,
+		LayoutOrder = order,
+		Size = UDim2.new(1, -10, 0, 64),
+		BackgroundColor3 = UI.Colors.PanelLight,
+		Parent = list,
+	}, { UI.corner(8) })
+	UI.itemSlot(item, nil, rarity.Color, {
+		Size = UDim2.fromOffset(52, 52),
+		Position = UDim2.fromOffset(6, 6),
+		AutoButtonColor = false,
+		Parent = frame,
+	})
+	local width = #buttons * 92
+	UI.label({
+		Size = UDim2.new(1, -(70 + width), 0, 24),
+		Position = UDim2.fromOffset(66, 6),
+		Text = item.Name,
+		TextColor3 = rarity.Color,
+		Font = Enum.Font.FredokaOne,
+		Parent = frame,
+	})
+	UI.label({
+		Size = UDim2.new(1, -(70 + width), 0, 28),
+		Position = UDim2.fromOffset(66, 30),
+		Text = subtitle,
+		TextScaled = false,
+		TextSize = 13,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Font = Enum.Font.GothamMedium,
+		TextColor3 = UI.Colors.Muted,
+		Parent = frame,
+	})
+	for i, b in buttons do
+		local button = UI.button({
+			Size = UDim2.fromOffset(86, 40),
+			Position = UDim2.new(1, -(92 * (#buttons - i + 1)), 0, 12),
+			Text = b.Text,
+			BackgroundColor3 = b.Enabled and b.Color or UI.Colors.Bad,
+			AutoButtonColor = b.Enabled,
+			Parent = frame,
+		})
+		button.Activated:Connect(function()
+			if b.Enabled then
+				b.OnClick()
+			end
+		end)
 	end
-	return string.format("Cura %d de vida · Tecla R", Config.Potion.Heal)
 end
 
 local function refresh()
 	if not window or not window.Visible then
 		return
 	end
-	for _, child in list:GetChildren() do
-		if child:IsA("Frame") then
-			child:Destroy()
-		end
-	end
-	local have = owned()
-	local level = player:GetAttribute("Level") or 1
+	clear()
 	local gold = player:GetAttribute("Gold") or 0
-	local weapon = player:GetAttribute("Weapon")
-	local armor = player:GetAttribute("Armor")
+	local level = player:GetAttribute("Level") or 1
+	goldLabel.Text = "💰 " .. gold
 
-	for i, item in Config.Items do
-		local row = UI.new("Frame", {
-			Name = item.Id,
-			LayoutOrder = i,
-			Size = UDim2.new(1, -8, 0, 62),
-			BackgroundColor3 = UI.Colors.PanelLight,
-			Parent = list,
-		}, { UI.corner(8), UI.padding(8) })
-		UI.new("Frame", {
-			Size = UDim2.fromOffset(12, 46),
-			BackgroundColor3 = item.Color,
-			Parent = row,
-		}, { UI.corner(4) })
-		UI.label({
-			Size = UDim2.new(0.6, -20, 0, 24),
-			Position = UDim2.fromOffset(20, 0),
-			Text = item.Name,
-			Font = Enum.Font.FredokaOne,
-			Parent = row,
-		})
-		UI.label({
-			Size = UDim2.new(0.6, -20, 0, 18),
-			Position = UDim2.fromOffset(20, 26),
-			Text = describe(item),
-			Font = Enum.Font.Gotham,
-			TextColor3 = UI.Colors.Muted,
-			Parent = row,
-		})
-
-		local text, color, enabled
-		local isEquipped = item.Id == weapon or item.Id == armor
-		if item.Kind ~= "Potion" and isEquipped then
-			text, color, enabled = "Equipado", UI.Colors.Bad, false
-		elseif item.Kind ~= "Potion" and have[item.Id] then
-			text, color, enabled = "Equipar", Color3.fromRGB(60, 130, 210), true
-		elseif level < item.Level then
-			text, color, enabled = "Nivel " .. item.Level, UI.Colors.Bad, false
-		elseif gold < item.Price then
-			text, color, enabled = item.Price .. " oro", Color3.fromRGB(150, 70, 70), false
-		else
-			text, color, enabled = "Comprar · " .. item.Price, UI.Colors.Good, true
+	if currentTab == "Comprar" then
+		for i, id in Config.ShopStock do
+			local item = Items.Get(id)
+			if item and item.Price then
+				local lines = Items.Describe(item)
+				local sub = table.concat(lines, " · ")
+				if (item.Level or 1) > level then
+					sub = "🔒 Nivel " .. item.Level .. " · " .. sub
+				end
+				local okLevel = (item.Level or 1) <= level
+				row(i, item, sub, {
+					{
+						Text = "💰" .. item.Price,
+						Color = UI.Colors.Good,
+						Enabled = okLevel and gold >= item.Price,
+						OnClick = function()
+							Remotes.BuyItem:FireServer(id, 1)
+						end,
+					},
+					{
+						Text = "x5",
+						Color = Color3.fromRGB(70, 150, 200),
+						Enabled = okLevel and gold >= item.Price * 5,
+						OnClick = function()
+							Remotes.BuyItem:FireServer(id, 5)
+						end,
+					},
+				})
+			end
 		end
-		local button = UI.button({
-			Size = UDim2.new(0.38, 0, 1, 0),
-			Position = UDim2.fromScale(0.62, 0),
-			Text = text,
-			BackgroundColor3 = color,
-			AutoButtonColor = enabled,
-			Parent = row,
-		})
-		if enabled then
-			button.Activated:Connect(function()
-				Remotes.BuyItem:FireServer(item.Id)
-			end)
+	else
+		local inventory = PlayerState.Inventory()
+		local equipped = PlayerState.Equipped()
+		local ids = {}
+		for id, n in inventory do
+			if n > 0 and Items.Get(id) then
+				table.insert(ids, id)
+			end
+		end
+		table.sort(ids, function(a, b)
+			local ia, ib = Items.Get(a), Items.Get(b)
+			if ia.Category ~= ib.Category then
+				return ia.Category < ib.Category
+			end
+			return ia.Name < ib.Name
+		end)
+		if #ids == 0 then
+			UI.new("Frame", { Size = UDim2.new(1, -10, 0, 40), BackgroundTransparency = 1, Parent = list }, {
+				UI.label({ Size = UDim2.fromScale(1, 1), Text = "Tu mochila está vacía.", TextColor3 = UI.Colors.Muted }),
+			})
+		end
+		for i, id in ids do
+			local item = Items.Get(id)
+			local n = inventory[id]
+			local worn = 0
+			for _, e in equipped do
+				if e == id then
+					worn += 1
+				end
+			end
+			local free = n - worn
+			local sub = string.format("Tienes %d · %d de oro cada uno", n, item.Sell or 1)
+			if worn > 0 then
+				sub ..= " · (equipado)"
+			end
+			row(i, item, sub, {
+				{
+					Text = "Vender 1",
+					Color = Color3.fromRGB(210, 150, 50),
+					Enabled = free >= 1,
+					OnClick = function()
+						Remotes.SellItem:FireServer(id, 1)
+					end,
+				},
+				{
+					Text = "Todo",
+					Color = Color3.fromRGB(200, 90, 60),
+					Enabled = free >= 1,
+					OnClick = function()
+						Remotes.SellItem:FireServer(id, "all")
+					end,
+				},
+			})
 		end
 	end
 end
@@ -4763,92 +8338,62 @@ function ShopUI.Open()
 end
 
 function ShopUI.Close()
-	window.Visible = false
-	openedAt = nil
+	if window then
+		window.Visible = false
+	end
 end
 
 function ShopUI.Start(gui: ScreenGui)
-	window = UI.new("Frame", {
-		Name = "Tienda",
-		Size = UDim2.fromOffset(520, 440),
-		Position = UDim2.fromScale(0.5, 0.5),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = UI.Colors.Panel,
-		Visible = false,
-		Parent = gui,
-	}, {
-		UI.corner(12),
-		UI.stroke(Color3.fromRGB(200, 150, 80), 2),
-		UI.padding(14),
-		UI.new("UISizeConstraint", { MaxSize = Vector2.new(520, 440) }),
-	})
-	-- en pantallas pequeñas (móvil) se encoge
-	local uiScale = UI.new("UIScale", { Parent = window })
-	local function fit()
-		local camera = workspace.CurrentCamera
-		if camera then
-			uiScale.Scale = math.min(1, camera.ViewportSize.X / 560, camera.ViewportSize.Y / 480)
-		end
-	end
-	fit()
-	if workspace.CurrentCamera then
-		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-	end
-
-	UI.label({
-		Size = UDim2.new(1, -50, 0, 32),
-		Text = "Tienda de Bruno el Herrero",
-		Font = Enum.Font.FredokaOne,
+	local content
+	window, content = UI.window(gui, "⚒️ Tienda de Bruno", Vector2.new(620, 480), Color3.fromRGB(220, 160, 70))
+	goldLabel = UI.label({
+		Size = UDim2.fromOffset(140, 30),
+		Position = UDim2.new(1, -196, 0, 10),
+		Text = "💰 0",
 		TextColor3 = UI.Colors.Gold,
+		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = window,
 	})
-	local close = UI.button({
-		Size = UDim2.fromOffset(36, 36),
-		Position = UDim2.new(1, -36, 0, -2),
-		Text = "X",
-		BackgroundColor3 = Color3.fromRGB(170, 60, 60),
-		Parent = window,
-	})
-	close.Activated:Connect(ShopUI.Close)
-
+	local selectTab = UI.tabs(content, { "Comprar", "Vender" }, function(name)
+		currentTab = name
+		refresh()
+	end)
+	selectTab("Comprar")
 	list = UI.new("ScrollingFrame", {
-		Size = UDim2.new(1, 0, 1, -44),
-		Position = UDim2.fromOffset(0, 44),
+		Size = UDim2.new(1, 0, 1, -42),
+		Position = UDim2.fromOffset(0, 42),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
-		Parent = window,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Parent = content,
 	}, {
 		UI.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 
-	for _, attr in { "Gold", "Level", "Weapon", "Armor", "Owned" } do
-		player:GetAttributeChangedSignal(attr):Connect(refresh)
-	end
+	Remotes.OpenShop.OnClientEvent:Connect(ShopUI.Open)
+	PlayerState.OnChange({ "Gold", "Level", "Inventory", "Equipped" }, refresh)
 
-	-- se cierra sola si te alejas
+	-- Se cierra sola si te alejas de Bruno
 	task.spawn(function()
 		while true do
 			task.wait(0.5)
 			if window.Visible and openedAt then
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if not root or (root.Position - openedAt).Magnitude > 18 then
+				if not root or (root.Position - openedAt).Magnitude > 20 then
 					ShopUI.Close()
 				end
 			end
 		end
 	end)
-
-	Remotes.OpenShop.OnClientEvent:Connect(ShopUI.Open)
 end
 
 return ShopUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="22">
+        <Item class="ModuleScript" referent="31">
           <Properties>
             <string name="Name">UI</string>
             <string name="Source"><![CDATA[-- UI: pequeña ayuda para crear interfaces con menos código.
@@ -4998,6 +8543,138 @@ function UI.button(props: { [string]: any }): TextButton
 	})
 end
 
+-- Ventana centrada con título, botón X y escala automática para móviles.
+-- Devuelve (ventana, contenido, función para cerrar)
+function UI.window(parent: Instance, title: string, size: Vector2, accent: Color3?): (Frame, Frame, () -> ())
+	local window = UI.new("Frame", {
+		Name = title,
+		Size = UDim2.fromOffset(size.X, size.Y),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = UI.Colors.Panel,
+		Visible = false,
+		Parent = parent,
+	}, {
+		UI.corner(12),
+		UI.stroke(accent or Color3.fromRGB(200, 150, 80), 2),
+		UI.panelGradient(),
+	})
+	local scale = UI.new("UIScale", { Parent = window })
+	local function fit()
+		local camera = workspace.CurrentCamera
+		if camera then
+			scale.Scale = math.min(1, (camera.ViewportSize.X - 20) / size.X, (camera.ViewportSize.Y - 60) / size.Y)
+		end
+	end
+	fit()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
+	UI.label({
+		Size = UDim2.new(1, -70, 0, 34),
+		Position = UDim2.fromOffset(14, 8),
+		Text = title,
+		Font = Enum.Font.FredokaOne,
+		TextColor3 = UI.Colors.Gold,
+		Parent = window,
+	})
+	local close = UI.button({
+		Size = UDim2.fromOffset(36, 36),
+		Position = UDim2.new(1, -46, 0, 8),
+		Text = "X",
+		BackgroundColor3 = Color3.fromRGB(170, 60, 60),
+		Parent = window,
+	})
+	local content = UI.new("Frame", {
+		Name = "Contenido",
+		Size = UDim2.new(1, -28, 1, -58),
+		Position = UDim2.fromOffset(14, 50),
+		BackgroundTransparency = 1,
+		Parent = window,
+	})
+	local function closeWindow()
+		window.Visible = false
+	end
+	close.Activated:Connect(closeWindow)
+	return window, content, closeWindow
+end
+
+-- Fila de pestañas. Devuelve una función para cambiar de pestaña por código.
+function UI.tabs(parent: Instance, names: { string }, onChange: (string) -> ()): (string) -> ()
+	local bar = UI.new("Frame", {
+		Name = "Pestanas",
+		Size = UDim2.new(1, 0, 0, 34),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	}, {
+		UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local buttons = {}
+	local function select(name: string)
+		for n, b in buttons do
+			b.BackgroundColor3 = n == name and Color3.fromRGB(200, 150, 60) or UI.Colors.PanelLight
+		end
+		onChange(name)
+	end
+	for i, name in names do
+		local b = UI.button({
+			Size = UDim2.fromOffset(math.floor(560 / #names) - 6, 32),
+			Text = name,
+			LayoutOrder = i,
+			BackgroundColor3 = UI.Colors.PanelLight,
+			Parent = bar,
+		})
+		buttons[name] = b
+		b.Activated:Connect(function()
+			select(name)
+		end)
+	end
+	return select
+end
+
+-- Casilla de objeto: icono, borde del color de la rareza y cantidad
+function UI.itemSlot(item: any, count: number?, rarityColor: Color3, props: { [string]: any }?): TextButton
+	local base = {
+		Size = UDim2.fromOffset(64, 64),
+		BackgroundColor3 = Color3.fromRGB(35, 35, 48),
+		Text = "",
+		AutoButtonColor = true,
+		BorderSizePixel = 0,
+	}
+	for k, v in props or {} do
+		base[k] = v
+	end
+	local slot = UI.new("TextButton", base, {
+		UI.corner(8),
+		UI.stroke(rarityColor, 2),
+		UI.new("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Color3.new(1, 1, 1), rarityColor:Lerp(Color3.new(0, 0, 0), 0.5)),
+			Transparency = NumberSequence.new(0, 0.3),
+		}),
+	})
+	UI.label({
+		Size = UDim2.new(1, -8, 1, -8),
+		Position = UDim2.fromOffset(4, 4),
+		Text = item.Icon or "❔",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Font = Enum.Font.GothamBold,
+		Parent = slot,
+	})
+	if count and count > 1 then
+		UI.label({
+			Size = UDim2.new(1, -6, 0, 16),
+			Position = UDim2.new(0, 3, 1, -18),
+			Text = "x" .. count,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextStrokeTransparency = 0.2,
+			ZIndex = 3,
+			Parent = slot,
+		})
+	end
+	return slot
+end
+
 return UI
 ]]></string>
           </Properties>
@@ -5005,13 +8682,13 @@ return UI
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="23">
+  <Item class="Workspace" referent="32">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="FilteringEnabled">true</bool>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
-    <Item class="Terrain" referent="24">
+    <Item class="Terrain" referent="33">
       <Properties>
         <string name="Name">Terrain</string>
         <bool name="Decoration">true</bool>

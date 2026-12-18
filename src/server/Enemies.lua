@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local Quests = require(script.Parent.Quests)
+local Stats = require(script.Parent.Stats)
 
 local Enemies = {}
 
@@ -229,6 +230,27 @@ function Builders.Esqueleto(root: BasePart): (number, number)
 	return 3.85, 1.6
 end
 
+function Builders.Jabali(root: BasePart): (number, number)
+	local fur = Color3.fromRGB(110, 75, 50)
+	local dark = Color3.fromRGB(70, 45, 30)
+	local tusk = Color3.fromRGB(240, 235, 215)
+	root.Size = Vector3.new(2.4, 2.2, 4)
+	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(2.4, 2.2, 3.8), Color = fur, Material = Enum.Material.Fabric }, CFrame.new())
+	weldPart(root, { Name = "Lomo", Size = Vector3.new(0.6, 0.6, 3.2), Color = dark, Material = Enum.Material.Fabric }, CFrame.new(0, 1.2, 0), body)
+	local head = weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.8, 1.7, 1.6), Color = fur, Material = Enum.Material.Fabric, Pivot = Vector3.new(0, 0, 0.8) }, CFrame.new(0, 0.2, -2.5), body, "Head")
+	weldPart(root, { Name = "Hocico", Size = Vector3.new(1, 0.8, 0.6), Color = Color3.fromRGB(200, 140, 130) }, CFrame.new(0, -0.1, -3.5), head)
+	for _, x in { -0.55, 0.55 } do
+		weldPart(root, { ClassName = "WedgePart", Name = "Colmillo", Size = Vector3.new(0.18, 0.7, 0.3), Color = tusk }, CFrame.new(x, 0.1, -3.4) * CFrame.Angles(math.rad(-20), 0, 0), head)
+		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.22, 0.22, 0.1), Color = Color3.fromRGB(20, 10, 10) }, CFrame.new(x * 0.8, 0.55, -3.31), head)
+		weldPart(root, { ClassName = "WedgePart", Name = "Oreja", Size = Vector3.new(0.3, 0.6, 0.4), Color = dark }, CFrame.new(x, 1.25, -2.2), head)
+	end
+	for _, leg in { { -0.75, -1.3, "LegA" }, { 0.75, -1.3, "LegB" }, { -0.75, 1.3, "LegB" }, { 0.75, 1.3, "LegA" } } do
+		weldPart(root, { Name = "Pata", Size = Vector3.new(0.6, 1.3, 0.6), Color = dark }, CFrame.new(leg[1], -1.4, leg[2]), body, leg[3])
+	end
+	weldPart(root, { Name = "Cola", Size = Vector3.new(0.2, 0.2, 0.8), Color = dark, Pivot = Vector3.new(0, 0, -0.4) }, CFrame.new(0, 0.6, 2.2) * CFrame.Angles(math.rad(-30), 0, 0), body, "Tail")
+	return 2.15, 2.2
+end
+
 function Builders.Golem(root: BasePart): (number, number)
 	local stone = Color3.fromRGB(105, 100, 96)
 	local stoneDark = Color3.fromRGB(70, 66, 64)
@@ -363,15 +385,19 @@ local function randomSpawnPoint(group: any): Vector3
 end
 
 local function damagePlayer(enemy: Enemy, humanoid: Humanoid, player: Player, amount: number)
-	local data = PlayerData.Get(player)
-	local defense = 0
-	if data and data.Armor ~= "" then
-		local armor = Config.GetItem(data.Armor)
-		defense = armor and armor.Defense or 0
+	-- el enemigo se gira hacia quien ataca
+	if enemy.Target == nil then
+		enemy.Target = player
 	end
-	local final = math.max(1, math.floor(amount - defense))
-	humanoid:TakeDamage(final)
 	local root = getRoot(player)
+	if Stats.IsInvulnerable(player) then
+		if root then
+			Remotes.Events.DamagePopup:FireAllClients(root.Position + Vector3.new(0, 3, 0), 0, false, true)
+		end
+		return
+	end
+	local final = Stats.ReduceDamage(player, amount)
+	humanoid:TakeDamage(final)
 	if root then
 		Remotes.Events.DamagePopup:FireAllClients(root.Position + Vector3.new(0, 3, 0), final, false, true)
 	end
@@ -469,17 +495,16 @@ local function giveRewards(enemy: Enemy)
 	local def = enemy.Def
 	for player, t in enemy.Damagers do
 		if player.Parent and now - t <= CREDIT_TIME then
-			local gold = rng:NextInteger(def.Gold[1], def.Gold[2])
+			local s = Stats.Get(player)
+			local gold = math.floor(rng:NextInteger(def.Gold[1], def.Gold[2]) * (1 + s.Gold))
+			local xp = math.floor(def.XP * (1 + s.XP))
 			PlayerData.AddGold(player, gold)
-			PlayerData.AddXP(player, def.XP)
-			Remotes.Send(player, string.format("+%d XP   +%d oro", def.XP, gold), Color3.fromRGB(255, 220, 120))
-			if rng:NextNumber() < (def.Boss and 1 or 0.12) then
-				local data = PlayerData.Get(player)
-				if data then
-					local amount = def.Boss and 3 or 1
-					data.Potions += amount
-					PlayerData.Sync(player)
-					Remotes.Send(player, string.format("¡Has encontrado %d poción(es)!", amount), Color3.fromRGB(255, 120, 150))
+			PlayerData.AddXP(player, xp)
+			Remotes.Send(player, string.format("+%d XP   +%d oro", xp, gold), Color3.fromRGB(255, 220, 120))
+			-- botín: cada jugador que ayudó tira sus propios dados
+			for _, drop in def.Drops or {} do
+				if rng:NextNumber() < drop[2] then
+					PlayerData.AddItem(player, drop[1], rng:NextInteger(drop[3], drop[4]))
 				end
 			end
 			Quests.OnKill(player, enemy.Kind)

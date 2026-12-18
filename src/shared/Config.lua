@@ -39,33 +39,129 @@ Config.Ability = {
 }
 
 Config.Potion = {
-	Heal = 60,
-	Cooldown = 2,
+	Cooldown = 2, -- segundos entre pociones / comidas
+}
+
+-- Esquiva (tecla Q): un salto rápido en el que no recibes daño
+Config.Dodge = {
+	Cooldown = 1.6,
+	Invulnerable = 0.45,
+	Power = 70,
 }
 
 ----------------------------------------------------------------------
--- Objetos de la tienda
+-- Tienda de Bruno (lo que vende). Los precios están en Items.lua (Price).
+-- Bruno compra cualquier objeto por su precio de venta (Sell).
 ----------------------------------------------------------------------
--- Kind: "Weapon" (daño), "Armor" (defensa, reduce el daño recibido), "Potion"
-Config.Items = {
-	{ Id = "EspadaMadera", Name = "Espada de madera", Kind = "Weapon", Damage = 10, Price = 0, Level = 1, Color = Color3.fromRGB(150, 100, 60) },
-	{ Id = "EspadaHierro", Name = "Espada de hierro", Kind = "Weapon", Damage = 20, Price = 100, Level = 3, Color = Color3.fromRGB(200, 200, 210) },
-	{ Id = "EspadaCristal", Name = "Espada de cristal", Kind = "Weapon", Damage = 35, Price = 350, Level = 6, Color = Color3.fromRGB(120, 220, 255) },
-	{ Id = "EspadaDragon", Name = "Espada del Dragón", Kind = "Weapon", Damage = 60, Price = 1000, Level = 10, Color = Color3.fromRGB(255, 80, 40) },
-	{ Id = "ArmaduraCuero", Name = "Armadura de cuero", Kind = "Armor", Defense = 3, Price = 80, Level = 2, Color = Color3.fromRGB(120, 80, 50) },
-	{ Id = "ArmaduraHierro", Name = "Armadura de hierro", Kind = "Armor", Defense = 8, Price = 300, Level = 5, Color = Color3.fromRGB(160, 160, 170) },
-	{ Id = "ArmaduraMithril", Name = "Armadura de mithril", Kind = "Armor", Defense = 15, Price = 900, Level = 9, Color = Color3.fromRGB(180, 240, 255) },
-	{ Id = "Pocion", Name = "Poción de vida", Kind = "Potion", Price = 15, Level = 1, Color = Color3.fromRGB(230, 50, 80) },
+Config.ShopStock = {
+	"PocionMenor",
+	"PocionMayor",
+	"ArcoMadera",
+	"VaraAprendiz",
+	"EspadaCobre",
+	"HachaCobre",
+	"LanzaCobre",
+	"MartilloCobre",
+	"DagaCobre",
+	"ArcoCobre",
+	"BaculoCobre",
+	"CascoCobre",
+	"CorazaCobre",
+	"CapuchaCobre",
+	"TunicaCobre",
 }
 
-function Config.GetItem(id: string)
-	for _, item in Config.Items do
-		if item.Id == id then
-			return item
-		end
-	end
-	return nil
+----------------------------------------------------------------------
+-- Oficios: suben de nivel al usarlos
+----------------------------------------------------------------------
+Config.Skills = {
+	{ Id = "Mineria", Name = "Minería", Icon = "⛏️" },
+	{ Id = "Tala", Name = "Tala", Icon = "🪓" },
+	{ Id = "Herboristeria", Name = "Herboristería", Icon = "🌿" },
+	{ Id = "Pesca", Name = "Pesca", Icon = "🎣" },
+	{ Id = "Herreria", Name = "Herrería", Icon = "🔨" },
+	{ Id = "Cocina", Name = "Cocina", Icon = "🍳" },
+	{ Id = "Alquimia", Name = "Alquimia", Icon = "⚗️" },
+}
+Config.SkillMaxLevel = 20
+
+function Config.SkillXPToNext(level: number): number
+	return math.floor(30 * level ^ 1.4)
 end
+
+-- Devuelve nivel, xp dentro del nivel y xp necesaria a partir de la xp total
+function Config.SkillLevel(totalXP: number): (number, number, number)
+	local level = 1
+	local xp = totalXP
+	while level < Config.SkillMaxLevel and xp >= Config.SkillXPToNext(level) do
+		xp -= Config.SkillXPToNext(level)
+		level += 1
+	end
+	return level, xp, Config.SkillXPToNext(level)
+end
+
+----------------------------------------------------------------------
+-- Puntos de recolección del mapa (Gathering.lua los coloca)
+-- Area = { centro, radio }. Hold = segundos manteniendo la tecla.
+----------------------------------------------------------------------
+Config.Nodes = {
+	{ Id = "Roca", Name = "Roca", Action = "Picar", Skill = "Mineria", Level = 1, Drops = { { "Piedra", 1, 3 } }, Hold = 1.2, Respawn = 25, XP = 4, Count = 14, Area = { Vector3.new(200, 0, 0), 120 }, Look = "Roca" },
+	{ Id = "VetaCobre", Name = "Veta de cobre", Action = "Picar", Skill = "Mineria", Level = 1, Drops = { { "MenaCobre", 1, 2 }, { "Piedra", 0, 1 } }, Hold = 1.6, Respawn = 35, XP = 8, Count = 10, Area = { Vector3.new(200, 0, 0), 120 }, Look = "Veta", Color = Color3.fromRGB(215, 120, 60) },
+	{ Id = "VetaHierro", Name = "Veta de hierro", Action = "Picar", Skill = "Mineria", Level = 3, Drops = { { "MenaHierro", 1, 2 }, { "Piedra", 0, 1 } }, Hold = 2, Respawn = 45, XP = 15, Count = 10, Area = { Vector3.new(0, 0, -230), 110 }, Look = "Veta", Color = Color3.fromRGB(170, 175, 190) },
+	{ Id = "VetaCristal", Name = "Cristal arcano", Action = "Picar", Skill = "Mineria", Level = 6, Drops = { { "Cristal", 1, 2 }, { "PolvoArcano", 0, 1 } }, Hold = 2.4, Respawn = 60, XP = 28, Count = 8, Area = { Vector3.new(-225, 0, 0), 100 }, Look = "Cristal", Color = Color3.fromRGB(110, 200, 255) },
+	{ Id = "VetaObsidiana", Name = "Obsidiana", Action = "Picar", Skill = "Mineria", Level = 9, Drops = { { "Obsidiana", 1, 2 } }, Hold = 2.8, Respawn = 80, XP = 45, Count = 6, Area = { Vector3.new(-230, 0, -235), 48 }, Look = "Cristal", Color = Color3.fromRGB(90, 40, 140) },
+	{ Id = "Roble", Name = "Roble", Action = "Talar", Skill = "Tala", Level = 1, Drops = { { "Madera", 2, 3 } }, Hold = 1.6, Respawn = 40, XP = 6, Count = 12, Area = { Vector3.new(200, 0, 0), 125 }, Look = "Arbol" },
+	{ Id = "PinoViejo", Name = "Pino viejo", Action = "Talar", Skill = "Tala", Level = 3, Drops = { { "MaderaOscura", 1, 3 } }, Hold = 2, Respawn = 50, XP = 14, Count = 10, Area = { Vector3.new(0, 0, -230), 110 }, Look = "Pino" },
+	{ Id = "Hierbas", Name = "Hierbas curativas", Action = "Recoger", Skill = "Herboristeria", Level = 1, Drops = { { "HierbaCurativa", 1, 3 } }, Hold = 0.8, Respawn = 30, XP = 5, Count = 16, Area = { Vector3.new(200, 0, 0), 125 }, Look = "Hierba", Color = Color3.fromRGB(90, 200, 90) },
+	{ Id = "Arbusto", Name = "Arbusto de bayas", Action = "Recoger", Skill = "Herboristeria", Level = 1, Drops = { { "Bayas", 2, 4 } }, Hold = 0.8, Respawn = 30, XP = 5, Count = 14, Area = { Vector3.new(120, 0, -60), 160 }, Look = "Arbusto", Color = Color3.fromRGB(110, 60, 200) },
+	{ Id = "Setas", Name = "Setas luminosas", Action = "Recoger", Skill = "Herboristeria", Level = 3, Drops = { { "SetaLuminosa", 1, 2 } }, Hold = 1, Respawn = 40, XP = 12, Count = 12, Area = { Vector3.new(0, 0, -230), 110 }, Look = "Seta", Color = Color3.fromRGB(110, 200, 255) },
+	{ Id = "FlorArcana", Name = "Flor arcana", Action = "Recoger", Skill = "Herboristeria", Level = 6, Drops = { { "FlorArcana", 1, 2 } }, Hold = 1.2, Respawn = 60, XP = 25, Count = 8, Area = { Vector3.new(-225, 0, 0), 100 }, Look = "Flor", Color = Color3.fromRGB(255, 120, 220) },
+}
+
+----------------------------------------------------------------------
+-- Pesca (en el muelle y la orilla del Lago Espejo)
+-- Weight = probabilidad relativa; Level = nivel de pesca necesario
+----------------------------------------------------------------------
+Config.Fishing = {
+	Spots = {
+		Vector3.new(150, 0.6, -135),
+		Vector3.new(120, 0, -150),
+		Vector3.new(180, 0, -150),
+		Vector3.new(150, 0, -205),
+	},
+	WaitMin = 2,
+	WaitMax = 6,
+	ReactTime = 1.3, -- segundos para pulsar cuando pica
+	Catches = {
+		{ Item = "PezComun", Weight = 60, Level = 1, XP = 6 },
+		{ Item = "Trucha", Weight = 25, Level = 3, XP = 14 },
+		{ Item = "PezDorado", Weight = 10, Level = 6, XP = 30 },
+		{ Item = "PezLuna", Weight = 3, Level = 10, XP = 70 },
+		{ Item = "FragmentoAurora", Weight = 0.5, Level = 12, XP = 120 },
+	},
+}
+
+----------------------------------------------------------------------
+-- Cofres del mapa: se abren con F, una vez cada X minutos por jugador
+----------------------------------------------------------------------
+Config.Chests = {
+	{ Position = Vector3.new(330, 0, -20), Tier = 1, Gold = { 20, 40 } },
+	{ Position = Vector3.new(240, 0, 120), Tier = 1, Gold = { 20, 40 } },
+	{ Position = Vector3.new(-90, 0, -300), Tier = 2, Gold = { 50, 90 } },
+	{ Position = Vector3.new(100, 0, -280), Tier = 2, Gold = { 50, 90 } },
+	{ Position = Vector3.new(-300, 0, -60), Tier = 3, Gold = { 100, 180 } },
+	{ Position = Vector3.new(-260, 0, 90), Tier = 3, Gold = { 100, 180 } },
+	{ Position = Vector3.new(-230, 0, -270), Tier = 4, Gold = { 250, 400 } },
+}
+Config.ChestCooldown = 300 -- segundos
+
+-- Botín posible de los cofres según su nivel: { objeto, probabilidad, mín, máx }
+Config.ChestLoot = {
+	[1] = { { "PocionMenor", 0.8, 1, 2 }, { "MenaCobre", 0.6, 2, 4 }, { "Bayas", 0.5, 2, 5 }, { "AnilloCobre", 0.08, 1, 1 }, { "HierbaCurativa", 0.5, 2, 4 } },
+	[2] = { { "PocionMayor", 0.6, 1, 2 }, { "MenaHierro", 0.6, 2, 4 }, { "SetaLuminosa", 0.5, 1, 3 }, { "AnilloRapidez", 0.06, 1, 1 }, { "AmuletoRegeneracion", 0.06, 1, 1 } },
+	[3] = { { "PocionMayor", 0.7, 1, 3 }, { "Cristal", 0.6, 1, 3 }, { "PolvoArcano", 0.5, 1, 3 }, { "AnilloCritico", 0.05, 1, 1 }, { "ElixirFuerza", 0.25, 1, 1 } },
+	[4] = { { "PocionSuprema", 0.6, 1, 2 }, { "Obsidiana", 0.6, 2, 4 }, { "FragmentoAurora", 0.15, 1, 1 }, { "AmuletoGuardian", 0.05, 1, 1 }, { "ElixirSabio", 0.3, 1, 1 } },
+}
 
 ----------------------------------------------------------------------
 -- Zonas del mapa (centro y radio). El cliente las usa para mostrar
@@ -99,6 +195,23 @@ Config.Enemies = {
 		Gold = { 3, 6 },
 		Respawn = 8,
 		Height = 3,
+		Drops = { { "Gel", 0.7, 1, 2 }, { "HierbaCurativa", 0.15, 1, 1 } },
+	},
+	Jabali = {
+		Name = "Jabalí",
+		Where = "Pradera Esmeralda (al este)",
+		Level = 2,
+		Health = 70,
+		Damage = 9,
+		Speed = 13,
+		AggroRange = 10,
+		AttackRange = 4,
+		AttackCooldown = 1.3,
+		XP = 18,
+		Gold = { 3, 7 },
+		Respawn = 10,
+		Height = 3,
+		Drops = { { "CarneCruda", 0.75, 1, 2 }, { "Cuero", 0.6, 1, 2 } },
 	},
 	SlimeRey = {
 		Name = "Slime Rey",
@@ -114,6 +227,7 @@ Config.Enemies = {
 		Gold = { 15, 25 },
 		Respawn = 30,
 		Height = 6,
+		Drops = { { "GelReal", 1, 1, 2 }, { "Gel", 1, 3, 5 }, { "CetroGelatinoso", 0.12, 1, 1 } },
 	},
 	Lobo = {
 		Name = "Lobo sombrío",
@@ -129,6 +243,7 @@ Config.Enemies = {
 		Gold = { 8, 14 },
 		Respawn = 10,
 		Height = 3,
+		Drops = { { "PielLobo", 0.55, 1, 2 }, { "Colmillo", 0.35, 1, 1 }, { "CarneCruda", 0.5, 1, 2 }, { "ColmilloLunar", 0.012, 1, 1 }, { "AmuletoLunar", 0.01, 1, 1 } },
 	},
 	Esqueleto = {
 		Name = "Esqueleto",
@@ -144,6 +259,7 @@ Config.Enemies = {
 		Gold = { 18, 30 },
 		Respawn = 12,
 		Height = 5,
+		Drops = { { "Hueso", 0.6, 1, 3 }, { "PolvoArcano", 0.3, 1, 2 }, { "ArcoEspectral", 0.015, 1, 1 } },
 	},
 	Golem = {
 		Name = "Golem Antiguo",
@@ -160,12 +276,14 @@ Config.Enemies = {
 		Respawn = 90,
 		Height = 14,
 		Boss = true,
+		Drops = { { "NucleoGolem", 1, 1, 1 }, { "Obsidiana", 1, 3, 6 }, { "FragmentoAurora", 0.5, 1, 2 }, { "Rompemontanas", 0.2, 1, 1 }, { "AnilloAurora", 0.15, 1, 1 }, { "PocionMayor", 1, 2, 3 } },
 	},
 }
 
 -- Dónde aparecen los enemigos: tipo, centro del grupo, cantidad y radio
 Config.Spawns = {
 	{ Enemy = "Slime", Center = Vector3.new(190, 0, 10), Count = 10, Radius = 60 },
+	{ Enemy = "Jabali", Center = Vector3.new(230, 0, 60), Count = 6, Radius = 55 },
 	{ Enemy = "SlimeRey", Center = Vector3.new(250, 0, -20), Count = 1, Radius = 8 },
 	{ Enemy = "Lobo", Center = Vector3.new(0, 0, -230), Count = 8, Radius = 65 },
 	{ Enemy = "Esqueleto", Center = Vector3.new(-220, 0, 15), Count = 8, Radius = 60 },
@@ -237,7 +355,7 @@ end
 ----------------------------------------------------------------------
 -- Guardado
 ----------------------------------------------------------------------
-Config.DataStoreName = "AventuraMMO_v1"
+Config.DataStoreName = "AventuraMMO_v1" -- no cambiar: se migran los datos antiguos
 Config.AutosaveInterval = 90
 
 return Config
