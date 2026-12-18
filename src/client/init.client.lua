@@ -1,6 +1,6 @@
 -- Cliente de "Aventura en Aurora": interfaz y controles.
 -- Controles: clic = atacar con el arma, E = habilidad, R = poción rápida,
--- Q = esquivar, B = mochila, F = hablar, recoger, pescar y usar estaciones.
+-- Q = esquivar, B = mochila, G = grupo, F = hablar, recoger, pescar y usar estaciones.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,8 @@ local DialogUI = require(script.DialogUI)
 local InventoryUI = require(script.InventoryUI)
 local CraftUI = require(script.CraftUI)
 local GatherUI = require(script.GatherUI)
+local PartyUI = require(script.PartyUI)
+local Pets = require(script.Pets)
 local Effects = require(script.Effects)
 local Ambience = require(script.Ambience)
 local EnemyAnimator = require(script.EnemyAnimator)
@@ -97,9 +99,12 @@ local function closeAll()
 	DialogUI.Close()
 	InventoryUI.Close()
 	CraftUI.Close()
+	PartyUI.Close()
 end
 
-Hud.Start(useAbility, usePotion, dodge, InventoryUI.Toggle)
+Hud.Start(useAbility, usePotion, dodge, InventoryUI.Toggle, function()
+	PartyUI.Toggle()
+end)
 
 local menus = Instance.new("ScreenGui")
 menus.Name = "Menus"
@@ -112,6 +117,8 @@ DialogUI.Start(menus)
 InventoryUI.Start(menus)
 CraftUI.Start(menus)
 GatherUI.Start(menus)
+PartyUI.Start(menus, Hud.Gui :: ScreenGui)
+Pets.Start(menus)
 Effects.Start()
 Ambience.Start()
 task.spawn(EnemyAnimator.Start)
@@ -128,6 +135,8 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		dodge()
 	elseif input.KeyCode == Enum.KeyCode.B then
 		InventoryUI.Toggle()
+	elseif input.KeyCode == Enum.KeyCode.G then
+		PartyUI.Toggle()
 	elseif input.KeyCode == Enum.KeyCode.Escape then
 		closeAll()
 	end

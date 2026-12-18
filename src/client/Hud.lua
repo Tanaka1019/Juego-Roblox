@@ -21,6 +21,7 @@ local Hud = {}
 local gui: ScreenGui
 local notifyList: Frame
 local notifyOrder = 0
+Hud.Gui = nil :: ScreenGui?
 
 ----------------------------------------------------------------------
 -- Avisos (arriba en el centro, sobre una franja oscura que se difumina)
@@ -124,6 +125,11 @@ local function bigBanner(title: string, subtitle: string, color: Color3)
 		last.Completed:Wait()
 		frame:Destroy()
 	end)
+end
+
+-- Cartel grande público (eventos, logros, recompensa diaria)
+function Hud.Banner(title: string, subtitle: string, color: Color3?)
+	bigBanner(title, subtitle, color or UI.Colors.Gold)
 end
 
 function Hud.BossWarning(text: string)
@@ -230,7 +236,7 @@ end
 ----------------------------------------------------------------------
 -- Construcción
 ----------------------------------------------------------------------
-function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), onBag: () -> ())
+function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), onBag: () -> (), onParty: () -> ())
 	gui = UI.new("ScreenGui", {
 		Name = "HUD",
 		ResetOnSpawn = false,
@@ -407,7 +413,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 	------------------------------------------------------------------
 	local plaque = UI.panel({
 		Name = "Acciones",
-		Size = UDim2.fromOffset(338, 108),
+		Size = UDim2.fromOffset(412, 108),
 		Position = UDim2.new(0.5, 0, 1, -8),
 		AnchorPoint = Vector2.new(0.5, 1),
 		Parent = gui,
@@ -429,6 +435,9 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 	local dodge = actionSlot(row, 2, "💨", "Q", "Esquivar", Color3.fromRGB(80, 200, 170))
 	local ability = actionSlot(row, 3, "🌀", "E", "Habilidad", Color3.fromRGB(70, 130, 230))
 	local potion = actionSlot(row, 4, "🧪", "R", "Poción", Color3.fromRGB(210, 60, 90))
+	local party = actionSlot(row, 5, "👥", "G", "Grupo", Color3.fromRGB(120, 180, 90))
+	party.Button.Activated:Connect(onParty)
+	Hud.Gui = gui
 	bag.Button.Activated:Connect(onBag)
 	dodge.Button.Activated:Connect(onDodge)
 	ability.Button.Activated:Connect(onAbility)
@@ -643,12 +652,14 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 		local potions = player:GetAttribute("Potions") or 0
 		potionLabel.Text = "🧪 " .. potions
 		potion.Badge.Text = "x" .. potions
+		local weapon = Items.Get(player:GetAttribute("Weapon"))
+		local info = Items.Abilities[weapon and weapon.WeaponType or "Espada"] or Items.Abilities.Espada
 		if level < Config.Ability.UnlockLevel then
 			ability.Icon.Text = "🔒"
 			ability.Name.Text = "Nivel " .. Config.Ability.UnlockLevel
 		else
-			ability.Icon.Text = "🌀"
-			ability.Name.Text = "Habilidad"
+			ability.Icon.Text = info.Icon
+			ability.Name.Text = info.Name
 		end
 
 		local questIndex = player:GetAttribute("QuestIndex") or 1
@@ -672,7 +683,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 		end
 	end
 
-	for _, attr in { "Level", "XP", "XPNext", "Gold", "Potions", "QuestIndex", "QuestProgress", "QuestAccepted" } do
+	for _, attr in { "Level", "XP", "XPNext", "Gold", "Potions", "QuestIndex", "QuestProgress", "QuestAccepted", "Weapon" } do
 		player:GetAttributeChangedSignal(attr):Connect(refreshStats)
 	end
 	refreshStats()
@@ -712,7 +723,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 		slot.Timer.Text = left > 0 and string.format("%.1f", left) or ""
 	end
 	RunService.RenderStepped:Connect(function()
-		cooldown(ability, player:GetAttribute("AbilityReadyAt"), Config.Ability.Cooldown)
+		cooldown(ability, player:GetAttribute("AbilityReadyAt"), player:GetAttribute("AbilityCooldown") or Config.Ability.Cooldown)
 		cooldown(dodge, player:GetAttribute("DodgeReadyAt"), Config.Dodge.Cooldown)
 		vignette.Visible = lowHealth
 		if lowHealth then
@@ -760,6 +771,19 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 
 	Remotes.Notify.OnClientEvent:Connect(Hud.Notify)
 	Remotes.BossWarning.OnClientEvent:Connect(Hud.BossWarning)
+	Remotes.WorldEvent.OnClientEvent:Connect(function(title, subtitle)
+		bigBanner(tostring(title), tostring(subtitle), Color3.fromRGB(170, 230, 255))
+	end)
+	Remotes.Achievement.OnClientEvent:Connect(function(id)
+		for _, ach in Config.Achievements do
+			if ach.Id == id then
+				bigBanner("🏆 " .. ach.Name, "Nuevo título: «" .. ach.Title .. "»" .. (ach.Gold and ("  ·  +" .. ach.Gold .. " oro") or ""), UI.Colors.Gold)
+			end
+		end
+	end)
+	Remotes.DailyReward.OnClientEvent:Connect(function(streak, text)
+		bigBanner("Recompensa diaria · Día " .. tostring(streak), tostring(text), Color3.fromRGB(255, 225, 140))
+	end)
 end
 
 return Hud

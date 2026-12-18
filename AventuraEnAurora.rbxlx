@@ -79,6 +79,7 @@ Config.Dodge = {
 Config.ShopStock = {
 	"PocionMenor",
 	"PocionMayor",
+	"HuevoComun",
 	"ArcoMadera",
 	"VaraAprendiz",
 	"EspadaCobre",
@@ -183,7 +184,7 @@ Config.ChestLoot = {
 	[1] = { { "PocionMenor", 0.8, 1, 2 }, { "MenaCobre", 0.6, 2, 4 }, { "Bayas", 0.5, 2, 5 }, { "AnilloCobre", 0.08, 1, 1 }, { "HierbaCurativa", 0.5, 2, 4 } },
 	[2] = { { "PocionMayor", 0.6, 1, 2 }, { "MenaHierro", 0.6, 2, 4 }, { "SetaLuminosa", 0.5, 1, 3 }, { "AnilloRapidez", 0.06, 1, 1 }, { "AmuletoRegeneracion", 0.06, 1, 1 } },
 	[3] = { { "PocionMayor", 0.7, 1, 3 }, { "Cristal", 0.6, 1, 3 }, { "PolvoArcano", 0.5, 1, 3 }, { "AnilloCritico", 0.05, 1, 1 }, { "ElixirFuerza", 0.25, 1, 1 } },
-	[4] = { { "PocionSuprema", 0.6, 1, 2 }, { "Obsidiana", 0.6, 2, 4 }, { "FragmentoAurora", 0.15, 1, 1 }, { "AmuletoGuardian", 0.05, 1, 1 }, { "ElixirSabio", 0.3, 1, 1 } },
+	[4] = { { "PocionSuprema", 0.6, 1, 2 }, { "Obsidiana", 0.6, 2, 4 }, { "FragmentoAurora", 0.15, 1, 1 }, { "AmuletoGuardian", 0.05, 1, 1 }, { "ElixirSabio", 0.3, 1, 1 }, { "HuevoRaro", 0.1, 1, 1 } },
 }
 
 ----------------------------------------------------------------------
@@ -299,7 +300,7 @@ Config.Enemies = {
 		Respawn = 90,
 		Height = 14,
 		Boss = true,
-		Drops = { { "NucleoGolem", 1, 1, 1 }, { "Obsidiana", 1, 3, 6 }, { "FragmentoAurora", 0.5, 1, 2 }, { "Rompemontanas", 0.2, 1, 1 }, { "AnilloAurora", 0.15, 1, 1 }, { "PocionMayor", 1, 2, 3 } },
+		Drops = { { "NucleoGolem", 1, 1, 1 }, { "Obsidiana", 1, 3, 6 }, { "FragmentoAurora", 0.5, 1, 2 }, { "Rompemontanas", 0.2, 1, 1 }, { "AnilloAurora", 0.15, 1, 1 }, { "PocionMayor", 1, 2, 3 }, { "MascotaGolem", 0.05, 1, 1 }, { "HuevoDragon", 0.12, 1, 1 } },
 	},
 }
 
@@ -381,6 +382,52 @@ end
 Config.DataStoreName = "AventuraMMO_v1" -- no cambiar: se migran los datos antiguos
 Config.AutosaveInterval = 90
 
+----------------------------------------------------------------------
+-- Logros: Counter = contador que se mira, Goal = cuánto hace falta.
+-- Al conseguirlo das oro (y a veces un objeto) y desbloqueas un título.
+----------------------------------------------------------------------
+Config.Achievements = {
+	{ Id = "Caza1", Name = "Primera sangre", Icon = "⚔️", Counter = "Kills", Goal = 25, Title = "Cazador", Gold = 100 },
+	{ Id = "Caza2", Name = "Azote de monstruos", Icon = "💀", Counter = "Kills", Goal = 250, Title = "Azote de monstruos", Gold = 500 },
+	{ Id = "Caza3", Name = "Leyenda viva", Icon = "👑", Counter = "Kills", Goal = 1000, Title = "Leyenda de Aurora", Gold = 2000, Item = "HuevoDragon" },
+	{ Id = "Elite1", Name = "Brillo dorado", Icon = "⭐", Counter = "Elites", Goal = 5, Title = "Cazaélites", Gold = 300, Item = "HuevoRaro" },
+	{ Id = "Jefe1", Name = "Matagolems", Icon = "🗿", Counter = "Jefes", Goal = 1, Title = "Matagolems", Gold = 500 },
+	{ Id = "Jefe2", Name = "Rompepiedras", Icon = "🪨", Counter = "Jefes", Goal = 10, Title = "Rompepiedras", Gold = 1500, Item = "HuevoDragon" },
+	{ Id = "Nivel5", Name = "Aventurero", Icon = "🎒", Counter = "Nivel", Goal = 5, Title = "Aventurero", Gold = 150 },
+	{ Id = "Nivel10", Name = "Veterano", Icon = "🛡️", Counter = "Nivel", Goal = 10, Title = "Veterano", Gold = 600 },
+	{ Id = "Nivel15", Name = "Héroe", Icon = "🌟", Counter = "Nivel", Goal = 15, Title = "Héroe de Aurora", Gold = 1500, Item = "HuevoRaro" },
+	{ Id = "Craft1", Name = "Manos hábiles", Icon = "🔨", Counter = "Fabricados", Goal = 10, Title = "Artesano", Gold = 150 },
+	{ Id = "Craft2", Name = "Maestro artesano", Icon = "⚒️", Counter = "Fabricados", Goal = 60, Title = "Maestro artesano", Gold = 800 },
+	{ Id = "Mejora1", Name = "Al rojo vivo", Icon = "🔥", Counter = "Mejoras", Goal = 5, Title = "Herrero", Gold = 300 },
+	{ Id = "Pesca1", Name = "Buen pulso", Icon = "🎣", Counter = "Peces", Goal = 20, Title = "Pescador", Gold = 200 },
+	{ Id = "Recoger1", Name = "Manos a la obra", Icon = "⛏️", Counter = "Recogidos", Goal = 100, Title = "Recolector", Gold = 200 },
+	{ Id = "Cofre1", Name = "Buscatesoros", Icon = "💰", Counter = "Cofres", Goal = 10, Title = "Buscatesoros", Gold = 300 },
+	{ Id = "Estrella1", Name = "Polvo de estrellas", Icon = "🌠", Counter = "Estrellas", Goal = 3, Title = "Cazaestrellas", Gold = 300, Item = "HuevoRaro" },
+	{ Id = "Mascota1", Name = "Domador", Icon = "🐾", Counter = "Mascotas", Goal = 5, Title = "Domador", Gold = 300 },
+	{ Id = "Grupo1", Name = "Buen compañero", Icon = "🤝", Counter = "Grupos", Goal = 1, Title = "Compañero fiel", Gold = 100 },
+	{ Id = "Diario1", Name = "Siempre vuelvo", Icon = "📅", Counter = "Dias", Goal = 7, Title = "Incansable", Gold = 500, Item = "HuevoRaro" },
+}
+
+-- Recompensa diaria según los días seguidos que entras (se repite cada 7)
+Config.DailyRewards = {
+	{ Gold = 100 },
+	{ Gold = 150, Item = "PocionMayor", Amount = 2 },
+	{ Gold = 200, Item = "HuevoComun", Amount = 1 },
+	{ Gold = 250, Item = "ElixirFuerza", Amount = 1 },
+	{ Gold = 300, Item = "PocionMayor", Amount = 3 },
+	{ Gold = 400, Item = "BanqueteDorado", Amount = 1 },
+	{ Gold = 600, Item = "HuevoRaro", Amount = 1 },
+}
+
+-- Enemigos élite: más grandes, dorados, más fuertes y con mejor botín
+Config.Elite = { Chance = 0.06, Health = 3, Damage = 1.5, Rewards = 3, EggChance = 0.25 }
+
+-- Evento: lluvia de estrellas
+Config.StarEvent = { First = 180, Every = 420, Duration = 180, Zones = { "Pradera", "Bosque", "Ruinas" } }
+
+-- Grupos
+Config.Party = { MaxSize = 5, ShareRange = 120, BonusPerMember = 0.1 }
+
 return Config
 ]]></string>
         </Properties>
@@ -416,11 +463,13 @@ Items.Categories = {
 	Material = { Name = "Material", Tab = "Materiales" },
 	Food = { Name = "Comida", Tab = "Consumibles" },
 	Potion = { Name = "Poción", Tab = "Consumibles" },
+	Pet = { Name = "Mascota", Tab = "Equipo" },
+	Egg = { Name = "Huevo", Tab = "Consumibles" },
 }
 
 -- Ranuras de equipo
-Items.Slots = { "Weapon", "Head", "Body", "Ring", "Amulet" }
-Items.SlotNames = { Weapon = "Arma", Head = "Cabeza", Body = "Cuerpo", Ring = "Anillo", Amulet = "Amuleto" }
+Items.Slots = { "Weapon", "Head", "Body", "Ring", "Amulet", "Pet" }
+Items.SlotNames = { Weapon = "Arma", Head = "Cabeza", Body = "Cuerpo", Ring = "Anillo", Amulet = "Amuleto", Pet = "Mascota" }
 
 -- Nombres de las mejoras temporales (comida, elixires) y de los bonus del equipo
 Items.StatNames = {
@@ -460,6 +509,17 @@ Items.WeaponTypes = {
 }
 
 Items.WeaponTypeOrder = { "Espada", "Hacha", "Lanza", "Martillo", "Daga", "Arco", "Baculo" }
+
+-- Habilidad especial (tecla E) de cada tipo de arma
+Items.Abilities = {
+	Espada = { Name = "Golpe giratorio", Icon = "🌀", Cooldown = 6, Desc = "Giras con la espada y dañas a todos a tu alrededor." },
+	Hacha = { Name = "Tajo devastador", Icon = "💥", Cooldown = 7, Desc = "Un tajo enorme que arrasa todo lo que tienes delante." },
+	Lanza = { Name = "Embestida", Icon = "⚡", Cooldown = 6, Desc = "Te lanzas hacia delante atravesando a los enemigos." },
+	Martillo = { Name = "Terremoto", Icon = "🌋", Cooldown = 9, Desc = "Golpeas el suelo: daño en área y los enemigos quedan aturdidos." },
+	Daga = { Name = "Danza de sombras", Icon = "🌑", Cooldown = 7, Desc = "Apareces tras el enemigo y le das cinco puñaladas críticas." },
+	Arco = { Name = "Lluvia de flechas", Icon = "🏹", Cooldown = 8, Desc = "Cae una lluvia de flechas sobre los enemigos." },
+	Baculo = { Name = "Meteoro", Icon = "☄️", Cooldown = 10, Desc = "Invocas un meteoro que explota en una zona enorme." },
+}
 
 ----------------------------------------------------------------------
 -- Niveles de material para las armas y armaduras generadas
@@ -693,6 +753,32 @@ accessory("AmuletoGuardian", "Amuleto guardián", "📿", "Amulet", "Epico", 9, 
 accessory("AmuletoLunar", "Amuleto lunar", "📿", "Amulet", "Epico", 5, { Crit = 0.1, Speed = 2 }, nil, nil, "Muy raro de los lobos. Crítico y velocidad.")
 
 ----------------------------------------------------------------------
+-- MASCOTAS: te siguen a todas partes y dan una ventaja.
+-- Look describe cómo se dibuja (lo construye el cliente en Pets.lua).
+----------------------------------------------------------------------
+local function pet(id, name, icon, rarity, bonus, look, desc)
+	add({ Id = id, Name = name, Icon = icon, Rarity = rarity, Category = "Pet", Bonus = bonus, Look = look, Desc = desc })
+end
+pet("MascotaSlime", "Slimito", "🟢", "Comun", { Regen = 1 }, { Shape = "Ball", Color = Color3.fromRGB(90, 220, 110), Size = 1.6, Bounce = true, Glass = true }, "Un slime pequeñito y simpático.")
+pet("MascotaPollito", "Pollito", "🐤", "Comun", { Speed = 1 }, { Shape = "Ball", Color = Color3.fromRGB(255, 220, 70), Size = 1.3, Beak = true, Wings = true, Bounce = true }, "Corre detrás de ti sin parar.")
+pet("MascotaConejo", "Conejo saltarín", "🐰", "Comun", { Speed = 2 }, { Shape = "Ball", Color = Color3.fromRGB(240, 235, 230), Size = 1.5, Ears = "Long", Bounce = true }, "Salta y salta.")
+pet("MascotaGato", "Gato atigrado", "🐱", "PocoComun", { Crit = 0.04 }, { Shape = "Block", Color = Color3.fromRGB(235, 150, 60), Size = 1.5, Ears = "Cat", Tail = true }, "Afila tus golpes: más críticos.")
+pet("MascotaLobo", "Cachorro de lobo", "🐺", "PocoComun", { Damage = 0.06 }, { Shape = "Block", Color = Color3.fromRGB(95, 95, 115), Size = 1.8, Ears = "Cat", Tail = true }, "Pequeño, pero muy valiente.")
+pet("MascotaBuho", "Búho sabio", "🦉", "Raro", { XP = 0.15 }, { Shape = "Ball", Color = Color3.fromRGB(150, 110, 70), Size = 1.5, Beak = true, Wings = true, Float = true, BigEyes = true }, "Aprendes más rápido a su lado.")
+pet("MascotaHada", "Hada del bosque", "🧚", "Raro", { Regen = 3, MaxHealth = 30 }, { Shape = "Ball", Color = Color3.fromRGB(160, 255, 220), Size = 0.9, Wings = true, Float = true, Glow = true }, "Te cura poco a poco.")
+pet("MascotaDragon", "Dragoncito", "🐲", "Epico", { Damage = 0.12, Crit = 0.05 }, { Shape = "Block", Color = Color3.fromRGB(200, 50, 60), Size = 2, Wings = true, Tail = true, Horns = true, Float = true }, "Escupe chispas. Más daño y críticos.")
+pet("MascotaFenix", "Fénix", "🐦‍🔥", "Legendario", { Damage = 0.15, Regen = 4, XP = 0.1 }, { Shape = "Ball", Color = Color3.fromRGB(255, 140, 30), Size = 1.7, Beak = true, Wings = true, Float = true, Glow = true, Fire = true }, "Renace de sus cenizas.")
+pet("MascotaGolem", "Mini Golem", "🗿", "Legendario", { Defense = 12, MaxHealth = 80 }, { Shape = "Block", Color = Color3.fromRGB(120, 110, 100), Size = 2.2, Rock = true, Glow = true }, "Lo suelta el Golem Antiguo. Muy resistente.")
+
+-- Huevos: se abren desde la mochila. Weights = probabilidad de cada mascota.
+local function egg(id, name, icon, rarity, weights, price, desc)
+	add({ Id = id, Name = name, Icon = icon, Rarity = rarity, Category = "Egg", Weights = weights, Price = price, Desc = desc })
+end
+egg("HuevoComun", "Huevo moteado", "🥚", "PocoComun", { MascotaSlime = 30, MascotaPollito = 30, MascotaConejo = 25, MascotaGato = 9, MascotaLobo = 5, MascotaBuho = 1 }, 300, "¿Qué saldrá? Ábrelo desde la mochila.")
+egg("HuevoRaro", "Huevo brillante", "🪺", "Raro", { MascotaGato = 30, MascotaLobo = 30, MascotaBuho = 20, MascotaHada = 15, MascotaDragon = 4, MascotaFenix = 1 }, nil, "Lo sueltan enemigos élite y estrellas caídas.")
+egg("HuevoDragon", "Huevo de dragón", "🔥", "Epico", { MascotaHada = 30, MascotaDragon = 55, MascotaFenix = 15 }, nil, "Late como un corazón. Muy raro.")
+
+----------------------------------------------------------------------
 -- Funciones de ayuda
 ----------------------------------------------------------------------
 function Items.Get(id: string?)
@@ -746,6 +832,10 @@ function Items.Describe(item: any, upgrade: number?): { string }
 		table.insert(lines, string.format("Velocidad %.1f golpes/s · Alcance %d", 1 / wt.Cooldown, wt.Range))
 		if item.BonusCrit or wt.Crit then
 			table.insert(lines, Items.FormatStat("Crit", (item.BonusCrit or 0) + (wt.Crit or 0)))
+		end
+		local ab = Items.Abilities[item.WeaponType]
+		if ab then
+			table.insert(lines, string.format("Habilidad (E): %s %s", ab.Icon, ab.Name))
 		end
 	elseif item.Category == "Head" or item.Category == "Body" then
 		table.insert(lines, string.format("Defensa %d", math.floor(item.Defense * (1 + up * Items.UpgradeBonus))))
@@ -817,6 +907,9 @@ local Crafting = require(script.Crafting)
 local Gathering = require(script.Gathering)
 local Quests = require(script.Quests)
 local Shop = require(script.Shop)
+local Achievements = require(script.Achievements)
+local Party = require(script.Party)
+local Events = require(script.Events)
 
 local _ = Remotes -- crea los RemoteEvents al cargarse
 
@@ -830,6 +923,9 @@ Crafting.Start(world.Stations)
 Gathering.Start()
 Quests.Start(world.QuestPrompt)
 Shop.Start(world.ShopPrompt)
+Achievements.Start()
+Party.Start()
+Events.Start()
 
 -- Cada vez que aparece el personaje: vida y velocidad, arma y armadura visible
 local function setupCharacter(player: Player)
@@ -843,6 +939,7 @@ local function setupCharacter(player: Player)
 	Stats.Apply(player, true)
 	Combat.GiveWeapon(player)
 	Inventory.UpdateGear(player)
+	Achievements.UpdateNameplate(player)
 end
 
 local function onPlayer(player: Player)
@@ -872,6 +969,206 @@ print("[Aventura en Aurora] Servidor listo")
       </Properties>
       <Item class="ModuleScript" referent="7">
         <Properties>
+          <string name="Name">Achievements</string>
+          <string name="Source"><![CDATA[-- Achievements: logros, títulos, cartel sobre la cabeza y recompensa diaria.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Remotes = require(script.Parent.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+
+local Achievements = {}
+
+local function counterValue(data: any, counter: string): number
+	if counter == "Nivel" then
+		return data.Level
+	end
+	return data.Counters[counter] or 0
+end
+
+----------------------------------------------------------------------
+-- Cartel sobre la cabeza: nombre, nivel y título
+----------------------------------------------------------------------
+function Achievements.UpdateNameplate(player: Player)
+	local data = PlayerData.Get(player)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if not data or not head then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	end
+	local gui = head:FindFirstChild("Cartel") :: BillboardGui?
+	if not gui then
+		local g = Instance.new("BillboardGui")
+		g.Name = "Cartel"
+		g.Size = UDim2.fromOffset(220, 54)
+		g.StudsOffset = Vector3.new(0, 2.6, 0)
+		g.MaxDistance = 90
+		g.LightInfluence = 0
+		local title = Instance.new("TextLabel")
+		title.Name = "Titulo"
+		title.Size = UDim2.new(1, 0, 0, 18)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.Fondamento
+		title.TextScaled = true
+		title.TextColor3 = Color3.fromRGB(244, 204, 112)
+		title.TextStrokeTransparency = 0.3
+		title.Parent = g
+		local name = Instance.new("TextLabel")
+		name.Name = "Nombre"
+		name.Size = UDim2.new(1, 0, 0, 26)
+		name.Position = UDim2.fromOffset(0, 18)
+		name.BackgroundTransparency = 1
+		name.Font = Enum.Font.Merriweather
+		name.TextScaled = true
+		name.TextColor3 = Color3.fromRGB(255, 250, 235)
+		name.TextStrokeTransparency = 0.2
+		name.Parent = g
+		g.Parent = head
+		gui = g
+	end
+	local g = gui :: BillboardGui
+	local titleLabel = g:FindFirstChild("Titulo") :: TextLabel
+	local nameLabel = g:FindFirstChild("Nombre") :: TextLabel
+	titleLabel.Text = data.Title ~= "" and ("« " .. data.Title .. " »") or ""
+	nameLabel.Text = string.format("%s  ·  Nv %d", player.DisplayName, data.Level)
+end
+
+----------------------------------------------------------------------
+-- Logros
+----------------------------------------------------------------------
+local function unlock(player: Player, data: any, ach: any)
+	data.Achievements[ach.Id] = true
+	if ach.Gold then
+		data.Gold += ach.Gold
+	end
+	if ach.Item then
+		PlayerData.AddItem(player, ach.Item, 1)
+	end
+	Remotes.Events.Achievement:FireClient(player, ach.Id)
+	Remotes.Send(player, string.format("🏆 Logro: %s — nuevo título «%s» (elígelo en la mochila)", ach.Name, ach.Title), Color3.fromRGB(255, 215, 90))
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			Remotes.Send(other, string.format("🏆 %s ha conseguido el logro «%s»", player.DisplayName, ach.Name), Color3.fromRGB(230, 200, 120))
+		end
+	end
+end
+
+function Achievements.Check(player: Player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local any = false
+	for _, ach in Config.Achievements do
+		if not data.Achievements[ach.Id] and counterValue(data, ach.Counter) >= ach.Goal then
+			unlock(player, data, ach)
+			any = true
+		end
+	end
+	if any then
+		PlayerData.Sync(player)
+	end
+end
+
+-- Suma a un contador (Kills, Jefes, Fabricados, Peces...) y mira si hay logro nuevo
+function Achievements.Add(player: Player, counter: string, amount: number?)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	data.Counters[counter] = (data.Counters[counter] or 0) + (amount or 1)
+	player:SetAttribute("Counters", game:GetService("HttpService"):JSONEncode(data.Counters))
+	Achievements.Check(player)
+end
+
+local function setTitle(player: Player, achId: any)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	if achId == "" then
+		data.Title = ""
+	else
+		for _, ach in Config.Achievements do
+			if ach.Id == achId and data.Achievements[ach.Id] then
+				data.Title = ach.Title
+			end
+		end
+	end
+	PlayerData.Sync(player)
+	Achievements.UpdateNameplate(player)
+end
+
+----------------------------------------------------------------------
+-- Recompensa diaria
+----------------------------------------------------------------------
+local function daily(player: Player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local today = math.floor(os.time() / 86400)
+	if data.Daily.Last == today then
+		return
+	end
+	if data.Daily.Last == today - 1 then
+		data.Daily.Streak += 1
+	else
+		data.Daily.Streak = 1
+	end
+	data.Daily.Last = today
+	local index = (data.Daily.Streak - 1) % #Config.DailyRewards + 1
+	local reward = Config.DailyRewards[index]
+	data.Gold += reward.Gold
+	local text = string.format("+%d de oro", reward.Gold)
+	if reward.Item then
+		PlayerData.AddItem(player, reward.Item, reward.Amount or 1, false)
+		local item = Items.Get(reward.Item)
+		if item then
+			text ..= string.format("  ·  %s %s ×%d", item.Icon, item.Name, reward.Amount or 1)
+		end
+	end
+	PlayerData.Sync(player)
+	task.delay(4, function()
+		if player.Parent then
+			Remotes.Events.DailyReward:FireClient(player, data.Daily.Streak, text)
+		end
+	end)
+	Achievements.Add(player, "Dias")
+end
+
+function Achievements.Start()
+	Remotes.Events.SetTitle.OnServerEvent:Connect(setTitle)
+	PlayerData.Changed:Connect(function(player, what)
+		if what == "LevelUp" then
+			Achievements.Check(player)
+			Achievements.UpdateNameplate(player)
+		end
+	end)
+	PlayerData.Loaded:Connect(function(player)
+		daily(player)
+		Achievements.Check(player)
+	end)
+	for _, player in Players:GetPlayers() do
+		if PlayerData.Get(player) then
+			task.spawn(daily, player)
+		end
+	end
+end
+
+return Achievements
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="8">
+        <Properties>
           <string name="Name">Combat</string>
           <string name="Source"><![CDATA[-- Combat: las armas del jugador (7 tipos), la habilidad especial,
 -- la esquiva y comer/beber. Todo se comprueba en el servidor (alcance,
@@ -885,6 +1182,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local Stats = require(script.Parent.Stats)
+local Pets = require(script.Parent.Pets)
 local Enemies = require(script.Parent.Enemies)
 
 local Combat = {}
@@ -1273,53 +1571,270 @@ function Combat.GiveWeapon(player: Player)
 end
 
 ----------------------------------------------------------------------
--- Habilidad: golpe giratorio
+-- Habilidades especiales (tecla E): una distinta para cada tipo de arma
 ----------------------------------------------------------------------
+local function fxPart(props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	p.Parent = workspace
+	return p
+end
+
+-- Anillo de energía que se expande por el suelo
+local function shockwave(center: Vector3, radius: number, color: Color3, frames: number?)
+	local n = frames or 12
+	local ring = fxPart({
+		Shape = Enum.PartType.Cylinder,
+		Color = color,
+		Transparency = 0.3,
+		Size = Vector3.new(0.4, 2, 2),
+		CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.rad(90)),
+	})
+	task.spawn(function()
+		for i = 1, n do
+			local d = radius * 2 * i / n
+			ring.Size = Vector3.new(0.4, d, d)
+			ring.Transparency = 0.3 + i * (0.7 / n)
+			task.wait(1 / 30)
+		end
+		ring:Destroy()
+	end)
+end
+
+local function fadeOut(part: BasePart, time: number)
+	task.spawn(function()
+		local steps = math.max(1, math.floor(time * 30))
+		local start = part.Transparency
+		for i = 1, steps do
+			part.Transparency = start + (1 - start) * i / steps
+			task.wait(1 / 30)
+		end
+		part:Destroy()
+	end)
+end
+
+local function hitAll(player: Player, list: { any }, mult: number, max: number?)
+	local hits = 0
+	for _, enemy in list do
+		local dmg, crit = rollDamage(player, mult)
+		Enemies.Damage(enemy, dmg, player, crit)
+		hits += 1
+		if max and hits >= max then
+			break
+		end
+	end
+	return hits
+end
+
+-- Punto donde caen la lluvia de flechas y el meteoro: el enemigo de delante o 25 studs más allá
+local function aimPoint(root: BasePart): Vector3
+	local target = findTarget(root, 70, 0.3)
+	if target then
+		return target.Position
+	end
+	return root.Position + flat(root.CFrame.LookVector).Unit * 25
+end
+
+local Abilities = {}
+
+function Abilities.Espada(player: Player, root: BasePart, item: any)
+	shockwave(root.Position - Vector3.new(0, 2.5, 0), 14, Color3.fromRGB(120, 220, 255))
+	playSound(root, "rbxasset://sounds/swordlunge.wav", 0.8)
+	Remotes.Events.CameraShake:FireAllClients(root.Position, 0.3)
+	hitAll(player, Enemies.GetInRadius(root.Position, 14), 1.8)
+end
+
+function Abilities.Hacha(player: Player, root: BasePart, item: any)
+	local look = flat(root.CFrame.LookVector).Unit
+	local list = {}
+	for _, enemy in Enemies.GetInRadius(root.Position, 15) do
+		local offset = flat(enemy.Position - root.Position)
+		if offset.Magnitude < 3 or offset.Unit:Dot(look) > 0.15 then
+			table.insert(list, enemy)
+		end
+	end
+	-- media luna de energía
+	local arc = fxPart({
+		Size = Vector3.new(26, 0.4, 10),
+		Color = item.Color or Color3.fromRGB(255, 150, 80),
+		Transparency = 0.25,
+		CFrame = CFrame.lookAt(root.Position + look * 8 - Vector3.new(0, 1, 0), root.Position + look * 20 - Vector3.new(0, 1, 0)),
+	})
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = arc
+	fadeOut(arc, 0.35)
+	playSound(root, "rbxasset://sounds/swordslash.wav", 1, 0.55)
+	Remotes.Events.CameraShake:FireAllClients(root.Position, 0.45)
+	hitAll(player, list, 3)
+end
+
+function Abilities.Lanza(player: Player, root: BasePart, item: any)
+	local look = flat(root.CFrame.LookVector).Unit
+	local from = root.Position
+	-- no atravesar paredes: mira si hay algo delante
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { root.Parent :: Instance, workspace:FindFirstChild("Enemigos") :: Instance }
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local hit = workspace:Raycast(from, look * 18, params)
+	local dist = hit and math.max(0, (hit.Position - from).Magnitude - 3) or 18
+	local to = from + look * dist
+	root.CFrame = CFrame.lookAt(to, to + look)
+	local beam = fxPart({
+		Size = Vector3.new(1.2, 1.2, dist + 2),
+		Color = Color3.fromRGB(255, 240, 140),
+		Transparency = 0.2,
+		CFrame = CFrame.lookAt((from + to) / 2, to),
+	})
+	fadeOut(beam, 0.3)
+	Stats.SetInvulnerable(player, 0.4)
+	playSound(root, "rbxasset://sounds/swordlunge.wav", 0.9, 1.3)
+	local list = {}
+	for _, enemy in Enemies.GetInRadius((from + to) / 2, dist / 2 + 4) do
+		-- distancia del enemigo a la línea recorrida
+		local p = flat(enemy.Position - from)
+		local along = math.clamp(p:Dot(look), 0, dist)
+		if (p - look * along).Magnitude <= enemy.HitRadius + 4 then
+			table.insert(list, enemy)
+		end
+	end
+	hitAll(player, list, 2.4)
+end
+
+function Abilities.Martillo(player: Player, root: BasePart, item: any)
+	local center = root.Position - Vector3.new(0, 2.8, 0)
+	shockwave(center, 20, Color3.fromRGB(255, 120, 40), 14)
+	task.delay(0.1, function()
+		shockwave(center, 14, Color3.fromRGB(255, 200, 80), 10)
+	end)
+	-- rocas que saltan del suelo
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2
+		local rock = fxPart({
+			Material = Enum.Material.Slate,
+			Color = Color3.fromRGB(110, 95, 80),
+			Size = Vector3.new(2, 3, 2) * (0.7 + (i % 3) * 0.3),
+			CFrame = CFrame.new(center + Vector3.new(math.cos(a) * 9, 0.5, math.sin(a) * 9)) * CFrame.Angles(0.4, a, 0.3),
+		})
+		task.delay(1.2, function()
+			fadeOut(rock, 0.4)
+		end)
+	end
+	playSound(root, "rbxasset://sounds/swordslash.wav", 1, 0.4)
+	Remotes.Events.CameraShake:FireAllClients(root.Position, 0.8)
+	local list = Enemies.GetInRadius(root.Position, 20)
+	hitAll(player, list, 2.2)
+	for _, enemy in list do
+		Enemies.Stun(enemy, 2.5)
+	end
+end
+
+function Abilities.Daga(player: Player, root: BasePart, item: any)
+	local target = findTarget(root, 16, -1)
+	if not target then
+		Remotes.Send(player, "No hay ningún enemigo cerca.", Color3.fromRGB(200, 200, 200))
+		return false
+	end
+	-- aparece detrás del enemigo
+	local behind = target.Position + target.Facing * -(target.HitRadius + 3)
+	behind = Vector3.new(behind.X, root.Position.Y, behind.Z)
+	root.CFrame = CFrame.lookAt(behind, Vector3.new(target.Position.X, behind.Y, target.Position.Z))
+	Stats.SetInvulnerable(player, 0.9)
+	local smoke = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 5, Color = Color3.fromRGB(60, 30, 90), Transparency = 0.3, Position = behind })
+	fadeOut(smoke, 0.4)
+	task.spawn(function()
+		for _ = 1, 5 do
+			if target.Dead or not player.Parent then
+				return
+			end
+			local s = Stats.Get(player)
+			local dmg = math.floor(s.Damage * s.DamageMult * 0.9 * Config.CritMultiplier * rng:NextNumber(0.9, 1.1))
+			Enemies.Damage(target, math.max(1, dmg), player, true)
+			playSound(root, "rbxasset://sounds/swordslash.wav", 0.5, 1.6)
+			task.wait(0.12)
+		end
+	end)
+	return true
+end
+
+function Abilities.Arco(player: Player, root: BasePart, item: any)
+	local point = aimPoint(root)
+	local marker = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 28, 28), Color = Color3.fromRGB(255, 230, 120), Transparency = 0.6, CFrame = CFrame.new(point - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90)) })
+	task.delay(1.4, function()
+		fadeOut(marker, 0.3)
+	end)
+	for wave = 0, 2 do
+		task.delay(0.35 + wave * 0.4, function()
+			for _ = 1, 8 do
+				local offset = Vector3.new(rng:NextNumber(-12, 12), 0, rng:NextNumber(-12, 12))
+				local to = point + offset
+				Remotes.Events.Projectile:FireAllClients("Flecha", to + Vector3.new(rng:NextNumber(-6, 6), 45, rng:NextNumber(-6, 6)), to, 0.3, item.Color)
+			end
+			task.wait(0.3)
+			if player.Parent then
+				hitAll(player, Enemies.GetInRadius(point, 14), 0.9)
+			end
+		end)
+	end
+	playSound(root, "rbxasset://sounds/swordlunge.wav", 0.6, 1.7)
+end
+
+function Abilities.Baculo(player: Player, root: BasePart, item: any)
+	local point = aimPoint(root)
+	local marker = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 32, 32), Color = Color3.fromRGB(255, 90, 40), Transparency = 0.55, CFrame = CFrame.new(point - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90)) })
+	Remotes.Events.Projectile:FireAllClients("Meteoro", point + Vector3.new(-20, 70, -10), point, 1, Color3.fromRGB(255, 120, 40))
+	task.delay(1, function()
+		marker:Destroy()
+		local ball = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 6, Color = Color3.fromRGB(255, 150, 60), Transparency = 0.1, Position = point })
+		task.spawn(function()
+			for i = 1, 12 do
+				ball.Size = Vector3.one * (6 + i * 2.5)
+				ball.Transparency = 0.1 + i * 0.075
+				task.wait(1 / 30)
+			end
+			ball:Destroy()
+		end)
+		shockwave(point - Vector3.new(0, 2.5, 0), 16, Color3.fromRGB(255, 90, 30))
+		Remotes.Events.CameraShake:FireAllClients(point, 1)
+		Remotes.Events.GatherFX:FireAllClients(point, Color3.fromRGB(255, 140, 50))
+		if player.Parent then
+			hitAll(player, Enemies.GetInRadius(point, 16), 3.5)
+		end
+	end)
+end
+
 local function useAbility(player: Player)
 	local data = PlayerData.Get(player)
 	local character, root = getCharacter(player)
 	if not data or not character or not root then
 		return
 	end
-	local ability = Config.Ability
-	if data.Level < ability.UnlockLevel then
-		Remotes.Send(player, string.format("Desbloqueas %s en el nivel %d.", ability.Name, ability.UnlockLevel), Color3.fromRGB(200, 200, 200))
+	local unlock = Config.Ability.UnlockLevel
+	if data.Level < unlock then
+		Remotes.Send(player, string.format("Desbloqueas tu habilidad especial en el nivel %d.", unlock), Color3.fromRGB(200, 200, 200))
 		return
 	end
+	local weaponType = Stats.Get(player).WeaponType
+	local ability = Items.Abilities[weaponType] or Items.Abilities.Espada
 	local now = os.clock()
 	if now - (lastAbility[player] or 0) < ability.Cooldown then
 		return
 	end
-	lastAbility[player] = now
-	player:SetAttribute("AbilityReadyAt", workspace:GetServerTimeNow() + ability.Cooldown)
-
-	local ring = Instance.new("Part")
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanQuery = false
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Material = Enum.Material.Neon
-	ring.Color = Color3.fromRGB(120, 220, 255)
-	ring.Transparency = 0.3
-	ring.Size = Vector3.new(0.4, 2, 2)
-	ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Parent = workspace
-	task.spawn(function()
-		for i = 1, 12 do
-			local d = ability.Radius * 2 * i / 12
-			ring.Size = Vector3.new(0.4, d, d)
-			ring.Transparency = 0.3 + i * 0.055
-			task.wait(1 / 30)
-		end
-		ring:Destroy()
-	end)
-	playSound(root, "rbxasset://sounds/swordlunge.wav", 0.8)
-	Remotes.Events.CameraShake:FireAllClients(root.Position, 0.3)
-
-	for _, enemy in Enemies.GetInRadius(root.Position, ability.Radius) do
-		local dmg, crit = rollDamage(player, ability.DamageMultiplier)
-		Enemies.Damage(enemy, dmg, player, crit)
+	local fn = Abilities[weaponType] or Abilities.Espada
+	if fn(player, root, Items.Get(data.Equipped.Weapon) or {}) == false then
+		return -- no se pudo usar (por ejemplo, sin objetivo): no gasta el tiempo de espera
 	end
+	lastAbility[player] = now
+	player:SetAttribute("AbilityCooldown", ability.Cooldown)
+	player:SetAttribute("AbilityReadyAt", workspace:GetServerTimeNow() + ability.Cooldown)
 end
 
 ----------------------------------------------------------------------
@@ -1429,7 +1944,13 @@ function Combat.Start()
 	Remotes.Events.UseAbility.OnServerEvent:Connect(useAbility)
 	Remotes.Events.UsePotion.OnServerEvent:Connect(quickPotion)
 	Remotes.Events.UseItem.OnServerEvent:Connect(function(player, itemId)
-		if type(itemId) == "string" then
+		if type(itemId) ~= "string" then
+			return
+		end
+		local item = Items.Get(itemId)
+		if item and item.Category == "Egg" then
+			Pets.Hatch(player, itemId)
+		else
 			Combat.Consume(player, itemId)
 		end
 	end)
@@ -1446,7 +1967,7 @@ return Combat
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="8">
+      <Item class="ModuleScript" referent="9">
         <Properties>
           <string name="Name">Crafting</string>
           <string name="Source"><![CDATA[-- Crafting: forja (armas, armaduras, accesorios y mejoras +1..+5),
@@ -1460,6 +1981,7 @@ local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local Stats = require(script.Parent.Stats)
 local Combat = require(script.Parent.Combat)
+local Achievements = require(script.Parent.Achievements)
 
 local Crafting = {}
 
@@ -1530,6 +2052,7 @@ local function craft(player: Player, recipeId: any)
 	end
 	PlayerData.AddItem(player, recipe.Result, recipe.Amount)
 	PlayerData.AddSkillXP(player, skill, recipe.XP)
+	Achievements.Add(player, "Fabricados")
 	sparks(recipe.Station)
 	Remotes.Send(player, string.format("¡Has fabricado %s %s!", result.Icon, result.Name), Items.RarityColor(result))
 end
@@ -1564,6 +2087,7 @@ local function upgrade(player: Player, slot: any)
 	PlayerData.AddGold(player, -gold)
 	data.Upgrades[id] = level + 1
 	PlayerData.AddSkillXP(player, "Herreria", 20 + level * 15)
+	Achievements.Add(player, "Mejoras")
 	PlayerData.Sync(player)
 	Stats.Apply(player)
 	if slot == "Weapon" then
@@ -1591,7 +2115,7 @@ return Crafting
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="9">
+      <Item class="ModuleScript" referent="10">
         <Properties>
           <string name="Name">Enemies</string>
           <string name="Source"><![CDATA[-- Enemies: crea, mueve y hace atacar a los enemigos.
@@ -1607,6 +2131,8 @@ local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local Quests = require(script.Parent.Quests)
 local Stats = require(script.Parent.Stats)
+local Party = require(script.Parent.Party)
+local Achievements = require(script.Parent.Achievements)
 
 local Enemies = {}
 
@@ -1634,6 +2160,8 @@ export type Enemy = {
 	Dead: boolean,
 	Moving: boolean,
 	Busy: boolean,
+	StunUntil: number,
+	Elite: boolean,
 }
 
 local alive: { Enemy } = {}
@@ -1919,8 +2447,8 @@ local function makeHealthBar(root: BasePart, def: any, offset: number): Frame
 	label.BackgroundTransparency = 1
 	label.Text = string.format("%s  Nv %d", def.Name, def.Level)
 	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
-	label.TextColor3 = def.Boss and Color3.fromRGB(255, 120, 80) or Color3.fromRGB(255, 255, 255)
+	label.Font = Enum.Font.Fondamento
+	label.TextColor3 = def.Boss and Color3.fromRGB(255, 120, 80) or (def.Elite and Color3.fromRGB(255, 215, 80) or Color3.fromRGB(255, 255, 255))
 	label.TextStrokeTransparency = 0.2
 	label.Parent = gui
 
@@ -1930,6 +2458,10 @@ local function makeHealthBar(root: BasePart, def: any, offset: number): Frame
 	back.BackgroundColor3 = Color3.fromRGB(30, 20, 20)
 	back.BorderSizePixel = 0
 	back.Parent = gui
+	local edge = Instance.new("UIStroke")
+	edge.Color = def.Elite and Color3.fromRGB(255, 210, 90) or Color3.fromRGB(150, 108, 46)
+	edge.Thickness = 1.5
+	edge.Parent = back
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 4)
 	corner.Parent = back
@@ -2056,6 +2588,40 @@ local function spawnEnemy(kind: string, group: any)
 		groundOffset, hitRadius = Builders[kind](root)
 	end
 
+	-- ¿Sale élite? Dorado, más grande, más fuerte y con mejor botín
+	local elite = not def.Boss and rng:NextNumber() < Config.Elite.Chance
+	if elite then
+		local e = Config.Elite
+		local d = table.clone(def)
+		d.Name = "⭐ " .. def.Name .. " élite"
+		d.Elite = true
+		d.Health = def.Health * e.Health
+		d.Damage = math.floor(def.Damage * e.Damage)
+		d.XP = def.XP * e.Rewards
+		d.Gold = { def.Gold[1] * e.Rewards, def.Gold[2] * e.Rewards }
+		local drops = table.clone(def.Drops or {})
+		table.insert(drops, { "HuevoRaro", e.EggChance, 1, 1 })
+		d.Drops = drops
+		def = d
+		m:ScaleTo(1.35)
+		groundOffset *= 1.35
+		hitRadius *= 1.35
+		local glow = Instance.new("Highlight")
+		glow.FillColor = Color3.fromRGB(255, 200, 60)
+		glow.FillTransparency = 0.7
+		glow.OutlineColor = Color3.fromRGB(255, 230, 120)
+		glow.Parent = m
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 220, 90))
+		sparkle.LightEmission = 1
+		sparkle.Size = NumberSequence.new(0.35, 0)
+		sparkle.Lifetime = NumberRange.new(0.8, 1.5)
+		sparkle.Rate = 12
+		sparkle.Speed = NumberRange.new(1, 3)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Parent = root
+	end
+
 	local enemy: Enemy = {
 		Kind = kind,
 		Def = def,
@@ -2080,6 +2646,8 @@ local function spawnEnemy(kind: string, group: any)
 		Dead = false,
 		Moving = false,
 		Busy = false,
+		StunUntil = 0,
+		Elite = elite,
 	}
 	setPose(enemy, 0)
 	m.Parent = folder
@@ -2089,21 +2657,37 @@ end
 local function giveRewards(enemy: Enemy)
 	local now = os.clock()
 	local def = enemy.Def
+	-- quienes ayudaron + sus compañeros de grupo que estén cerca
+	local recipients: { [Player]: boolean } = {}
 	for player, t in enemy.Damagers do
 		if player.Parent and now - t <= CREDIT_TIME then
-			local s = Stats.Get(player)
-			local gold = math.floor(rng:NextInteger(def.Gold[1], def.Gold[2]) * (1 + s.Gold))
-			local xp = math.floor(def.XP * (1 + s.XP))
-			PlayerData.AddGold(player, gold)
-			PlayerData.AddXP(player, xp)
-			Remotes.Send(player, string.format("+%d XP   +%d oro", xp, gold), Color3.fromRGB(255, 220, 120))
-			-- botín: cada jugador que ayudó tira sus propios dados
-			for _, drop in def.Drops or {} do
-				if rng:NextNumber() < drop[2] then
-					PlayerData.AddItem(player, drop[1], rng:NextInteger(drop[3], drop[4]))
-				end
+			recipients[player] = true
+			for _, mate in Party.Nearby(player, enemy.Position) do
+				recipients[mate] = true
 			end
-			Quests.OnKill(player, enemy.Kind)
+		end
+	end
+	for player in recipients do
+		local s = Stats.Get(player)
+		local mates = #Party.Nearby(player, enemy.Position)
+		local gold = math.floor(rng:NextInteger(def.Gold[1], def.Gold[2]) * (1 + s.Gold))
+		local xp = math.floor(def.XP * (1 + s.XP) * (1 + mates * Config.Party.BonusPerMember))
+		PlayerData.AddGold(player, gold)
+		PlayerData.AddXP(player, xp)
+		Remotes.Send(player, string.format("+%d XP   +%d oro%s", xp, gold, mates > 0 and "   (bonus de grupo)" or ""), Color3.fromRGB(255, 220, 120))
+		-- botín: cada jugador tira sus propios dados
+		for _, drop in def.Drops or {} do
+			if rng:NextNumber() < drop[2] then
+				PlayerData.AddItem(player, drop[1], rng:NextInteger(drop[3], drop[4]))
+			end
+		end
+		Quests.OnKill(player, enemy.Kind)
+		Achievements.Add(player, "Kills")
+		if def.Boss then
+			Achievements.Add(player, "Jefes")
+		end
+		if enemy.Elite then
+			Achievements.Add(player, "Elites")
 		end
 	end
 end
@@ -2195,6 +2779,32 @@ function Enemies.Damage(enemy: Enemy, amount: number, attacker: Player?, crit: b
 	if enemy.Health <= 0 then
 		kill(enemy)
 	end
+end
+
+-- Deja al enemigo quieto unos segundos (los jefes, la mitad)
+function Enemies.Stun(enemy: Enemy, seconds: number)
+	if enemy.Dead then
+		return
+	end
+	local t = enemy.Def.Boss and seconds * 0.5 or seconds
+	enemy.StunUntil = math.max(enemy.StunUntil, os.clock() + t)
+	enemy.Model:SetAttribute("StunUntil", workspace:GetServerTimeNow() + t)
+	-- estrellitas sobre la cabeza
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Aturdido"
+	gui.Size = UDim2.fromOffset(60, 30)
+	gui.StudsOffset = Vector3.new(0, enemy.Root.Size.Y / 2 + 2.5, 0)
+	gui.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Text = "💫💫"
+	label.Parent = gui
+	gui.Parent = enemy.Root
+	task.delay(t, function()
+		gui:Destroy()
+	end)
 end
 
 ----------------------------------------------------------------------
@@ -2297,7 +2907,7 @@ local function moveToward(enemy: Enemy, goal: Vector3, speed: number, dt: number
 end
 
 local function update(enemy: Enemy, dt: number, now: number)
-	if enemy.Dead or enemy.Busy then
+	if enemy.Dead or enemy.Busy or now < enemy.StunUntil then
 		return
 	end
 	local def = enemy.Def
@@ -2421,7 +3031,164 @@ return Enemies
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="10">
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">Events</string>
+          <string name="Source"><![CDATA[-- Events: eventos del mundo. Cada pocos minutos cae una estrella en una
+-- zona al azar; todos los jugadores pueden ir a extraer sus tesoros.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(script.Parent.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+local Achievements = require(script.Parent.Achievements)
+local World = require(script.Parent.World)
+
+local Events = {}
+
+local rng = Random.new()
+
+local function zoneById(id: string): any
+	for _, zone in Config.Zones do
+		if zone.Id == id then
+			return zone
+		end
+	end
+	return nil
+end
+
+local function part(props: { [string]: any }, parent: Instance): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CastShadow = false
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	p.Parent = parent
+	return p
+end
+
+local function findSpot(zone: any): Vector3
+	for _ = 1, 15 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(10, zone.Radius * 0.6)
+		local p = zone.Center + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		if World.IsClear(p) then
+			return Vector3.new(p.X, World.GroundAt(p.X, p.Z), p.Z)
+		end
+	end
+	return Vector3.new(zone.Center.X, World.GroundAt(zone.Center.X, zone.Center.Z), zone.Center.Z)
+end
+
+local function starRain()
+	local zoneId = Config.StarEvent.Zones[rng:NextInteger(1, #Config.StarEvent.Zones)]
+	local zone = zoneById(zoneId)
+	if not zone then
+		return
+	end
+	local pos = findSpot(zone)
+	Remotes.Events.WorldEvent:FireAllClients("¡Lluvia de estrellas!", "Ha caído una estrella en " .. zone.Name .. ". ¡Corre a por sus tesoros!")
+	-- el meteoro cae del cielo
+	Remotes.Events.Projectile:FireAllClients("Meteoro", pos + Vector3.new(-60, 160, 40), pos, 2.2, Color3.fromRGB(150, 230, 255))
+	task.wait(2.2)
+	Remotes.Events.CameraShake:FireAllClients(pos, 1.2)
+	Remotes.Events.GatherFX:FireAllClients(pos + Vector3.new(0, 2, 0), Color3.fromRGB(150, 230, 255))
+
+	local model = Instance.new("Model")
+	model.Name = "EstrellaCaida"
+	model.Parent = workspace
+	-- cráter
+	part({ Name = "Crater", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 16, 16), CFrame = CFrame.new(pos + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(50, 40, 45), Material = Enum.Material.Basalt, CanCollide = true }, model)
+	-- cristal de la estrella
+	local core = part({ Name = "Estrella", Size = Vector3.new(4, 6, 4), CFrame = CFrame.new(pos + Vector3.new(0, 4.5, 0)) * CFrame.Angles(0, 0, math.rad(45)), Color = Color3.fromRGB(170, 235, 255), Material = Enum.Material.Neon }, model)
+	CollectionService:AddTag(core, "Girar")
+	for i = 1, 5 do
+		local a = i / 5 * math.pi * 2
+		part({ Name = "Fragmento", Size = Vector3.new(1.4, 3, 1.4), CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 4, 1.4, math.sin(a) * 4)) * CFrame.Angles(0.5, a, 0.4), Color = Color3.fromRGB(120, 200, 255), Material = Enum.Material.Glass, Transparency = 0.2 }, model)
+	end
+	-- haz de luz visible desde lejos
+	part({ Name = "Haz", Size = Vector3.new(3, 300, 3), Position = pos + Vector3.new(0, 150, 0), Color = Color3.fromRGB(160, 230, 255), Material = Enum.Material.Neon, Transparency = 0.6, CanQuery = false }, model)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(150, 220, 255)
+	light.Range = 40
+	light.Brightness = 4
+	light.Parent = core
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Color = ColorSequence.new(Color3.fromRGB(200, 240, 255))
+	sparkle.LightEmission = 1
+	sparkle.Size = NumberSequence.new(0.5, 0)
+	sparkle.Lifetime = NumberRange.new(1, 2.5)
+	sparkle.Rate = 25
+	sparkle.Speed = NumberRange.new(2, 6)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.Parent = core
+
+	local taken: { [Player]: boolean } = {}
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Extraer"
+	prompt.ObjectText = "Estrella caída"
+	prompt.HoldDuration = 2
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.Parent = core
+	prompt.Triggered:Connect(function(player)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if taken[player] or not root or (root.Position - core.Position).Magnitude > 16 then
+			if taken[player] then
+				Remotes.Send(player, "Ya has sacado tu parte de esta estrella.", Color3.fromRGB(200, 200, 200))
+			end
+			return
+		end
+		taken[player] = true
+		local gold = rng:NextInteger(80, 180)
+		PlayerData.AddGold(player, gold)
+		PlayerData.AddItem(player, "FragmentoAurora", rng:NextInteger(1, 2))
+		PlayerData.AddItem(player, "PolvoArcano", rng:NextInteger(2, 4))
+		PlayerData.AddItem(player, "Cristal", rng:NextInteger(1, 3))
+		if rng:NextNumber() < 0.15 then
+			PlayerData.AddItem(player, "HuevoRaro", 1)
+		end
+		PlayerData.AddXP(player, 150)
+		Remotes.Send(player, string.format("🌠 ¡Polvo de estrellas! +%d oro, +150 XP", gold), Color3.fromRGB(170, 230, 255))
+		Remotes.Events.GatherFX:FireAllClients(core.Position, Color3.fromRGB(170, 235, 255))
+		Achievements.Add(player, "Estrellas")
+	end)
+
+	task.wait(Config.StarEvent.Duration)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Transparency = 1
+		end
+	end
+	Remotes.Events.GatherFX:FireAllClients(pos + Vector3.new(0, 3, 0), Color3.fromRGB(150, 230, 255))
+	model:Destroy()
+end
+
+function Events.Start()
+	task.spawn(function()
+		task.wait(Config.StarEvent.First)
+		while true do
+			if #Players:GetPlayers() > 0 then
+				local ok, err = pcall(starRain)
+				if not ok then
+					warn("[Events] Error en la lluvia de estrellas:", err)
+				end
+			end
+			task.wait(Config.StarEvent.Every)
+		end
+	end)
+end
+
+return Events
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
         <Properties>
           <string name="Name">Gathering</string>
           <string name="Source"><![CDATA[-- Gathering: puntos de recolección (minar, talar, recoger hierbas),
@@ -2437,6 +3204,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local World = require(script.Parent.World)
+local Achievements = require(script.Parent.Achievements)
 
 local Gathering = {}
 
@@ -2674,6 +3442,7 @@ local function spawnNode(def: any)
 			Remotes.Send(player, "¡Cosecha doble!", Color3.fromRGB(255, 230, 120))
 		end
 		PlayerData.AddSkillXP(player, def.Skill, def.XP)
+		Achievements.Add(player, "Recogidos")
 		Remotes.Events.GatherFX:FireAllClients(main.Position, def.Color or main.Color)
 		setVisible(m, false)
 		task.delay(def.Respawn, function()
@@ -2766,6 +3535,7 @@ local function reel(player: Player, token: any)
 		local catch = rollCatch(PlayerData.SkillLevel(player, "Pesca"))
 		PlayerData.AddItem(player, catch.Item, 1)
 		PlayerData.AddSkillXP(player, "Pesca", catch.XP)
+		Achievements.Add(player, "Peces")
 		Remotes.Events.GatherFX:FireAllClients(state.Bobber.Position, Color3.fromRGB(120, 200, 255))
 	end
 	Remotes.Events.FishBite:FireClient(player, token, "end")
@@ -2855,6 +3625,7 @@ local function buildChest(index: number, def: any)
 			return
 		end
 		chestTimes[player][index] = os.clock()
+		Achievements.Add(player, "Cofres")
 		local gold = lootRng:NextInteger(def.Gold[1], def.Gold[2])
 		PlayerData.AddGold(player, gold)
 		Remotes.Send(player, string.format("¡Cofre! +%d oro", gold), Color3.fromRGB(255, 220, 100))
@@ -2903,7 +3674,7 @@ return Gathering
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="13">
         <Properties>
           <string name="Name">Inventory</string>
           <string name="Source"><![CDATA[-- Inventory: equipar objetos desde la mochila y mostrar la armadura y
@@ -3011,7 +3782,7 @@ end
 ----------------------------------------------------------------------
 local function slotFor(item: any): string?
 	local c = item.Category
-	if c == "Weapon" or c == "Head" or c == "Body" or c == "Ring" or c == "Amulet" then
+	if c == "Weapon" or c == "Head" or c == "Body" or c == "Ring" or c == "Amulet" or c == "Pet" then
 		return c
 	end
 	return nil
@@ -3064,7 +3835,268 @@ return Inventory
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">Party</string>
+          <string name="Source"><![CDATA[-- Party: grupos de amigos. Se invita desde la ventana de grupo (tecla G).
+-- Los del grupo que estén cerca comparten experiencia, oro, botín y
+-- el progreso de las misiones, y ganan un poco más de experiencia.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(script.Parent.Remotes)
+local Achievements = require(script.Parent.Achievements)
+
+local Party = {}
+
+type Group = { Leader: Player, Members: { Player } }
+
+local groups: { [Player]: Group } = {} -- jugador -> su grupo
+local invites: { [Player]: { [Player]: number } } = {} -- invitado -> { quien invita = hora }
+local lastInvite: { [Player]: number } = {}
+
+local function broadcast(group: Group?)
+	if not group then
+		return
+	end
+	local ids = {}
+	for _, m in group.Members do
+		table.insert(ids, m.UserId)
+	end
+	for _, m in group.Members do
+		Remotes.Events.PartyUpdate:FireClient(m, "members", ids, group.Leader.UserId)
+	end
+end
+
+local function leave(player: Player)
+	local group = groups[player]
+	if not group then
+		return
+	end
+	groups[player] = nil
+	local i = table.find(group.Members, player)
+	if i then
+		table.remove(group.Members, i)
+	end
+	Remotes.Events.PartyUpdate:FireClient(player, "members", {}, 0)
+	if #group.Members <= 1 then
+		-- un grupo de uno no es un grupo
+		for _, m in group.Members do
+			groups[m] = nil
+			Remotes.Events.PartyUpdate:FireClient(m, "members", {}, 0)
+			Remotes.Send(m, "El grupo se ha deshecho.", Color3.fromRGB(200, 200, 200))
+		end
+		return
+	end
+	if group.Leader == player then
+		group.Leader = group.Members[1]
+	end
+	for _, m in group.Members do
+		Remotes.Send(m, player.DisplayName .. " ha salido del grupo.", Color3.fromRGB(200, 200, 200))
+	end
+	broadcast(group)
+end
+
+local function invite(player: Player, target: Player)
+	if target == player or not target.Parent then
+		return
+	end
+	local now = os.clock()
+	if now - (lastInvite[player] or 0) < 1 then
+		return
+	end
+	lastInvite[player] = now
+	local group = groups[player]
+	if group and #group.Members >= Config.Party.MaxSize then
+		Remotes.Send(player, "Tu grupo está lleno.", Color3.fromRGB(255, 150, 150))
+		return
+	end
+	if groups[target] and groups[target] == group then
+		return
+	end
+	if groups[target] then
+		Remotes.Send(player, target.DisplayName .. " ya está en otro grupo.", Color3.fromRGB(255, 150, 150))
+		return
+	end
+	invites[target] = invites[target] or {}
+	invites[target][player] = now
+	Remotes.Events.PartyUpdate:FireClient(target, "invite", player.UserId, player.DisplayName)
+	Remotes.Send(player, "Invitación enviada a " .. target.DisplayName .. ".", Color3.fromRGB(170, 230, 255))
+end
+
+local function accept(player: Player, from: Player)
+	local pending = invites[player]
+	if not pending or not pending[from] or os.clock() - pending[from] > 60 or not from.Parent then
+		Remotes.Send(player, "Esa invitación ya no es válida.", Color3.fromRGB(255, 150, 150))
+		return
+	end
+	invites[player] = nil
+	if groups[player] then
+		leave(player)
+	end
+	local group = groups[from]
+	if not group then
+		group = { Leader = from, Members = { from } }
+		groups[from] = group
+		Achievements.Add(from, "Grupos")
+	end
+	if #group.Members >= Config.Party.MaxSize then
+		Remotes.Send(player, "Ese grupo está lleno.", Color3.fromRGB(255, 150, 150))
+		return
+	end
+	table.insert(group.Members, player)
+	groups[player] = group
+	Achievements.Add(player, "Grupos")
+	for _, m in group.Members do
+		Remotes.Send(m, "🤝 " .. player.DisplayName .. " se ha unido al grupo.", Color3.fromRGB(150, 255, 170))
+	end
+	broadcast(group)
+end
+
+local function onAction(player: Player, action: any, userId: any)
+	if action == "leave" then
+		leave(player)
+		return
+	end
+	if type(userId) ~= "number" then
+		return
+	end
+	local target = Players:GetPlayerByUserId(userId)
+	if not target then
+		return
+	end
+	if action == "invite" then
+		invite(player, target)
+	elseif action == "accept" then
+		accept(player, target)
+	elseif action == "decline" then
+		if invites[player] then
+			invites[player][target] = nil
+		end
+		Remotes.Send(target, player.DisplayName .. " ha rechazado la invitación.", Color3.fromRGB(200, 200, 200))
+	elseif action == "kick" then
+		local group = groups[player]
+		if group and group.Leader == player and groups[target] == group then
+			Remotes.Send(target, "Te han sacado del grupo.", Color3.fromRGB(255, 170, 150))
+			leave(target)
+		end
+	end
+end
+
+-- Compañeros de grupo de `player` (sin contarle) cerca de `position`
+function Party.Nearby(player: Player, position: Vector3): { Player }
+	local group = groups[player]
+	local result = {}
+	if not group then
+		return result
+	end
+	for _, m in group.Members do
+		if m ~= player then
+			local character = m.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if root and humanoid and humanoid.Health > 0 and (root.Position - position).Magnitude <= Config.Party.ShareRange then
+				table.insert(result, m)
+			end
+		end
+	end
+	return result
+end
+
+function Party.Start()
+	Remotes.Events.Party.OnServerEvent:Connect(onAction)
+	Players.PlayerRemoving:Connect(function(player)
+		leave(player)
+		invites[player] = nil
+		lastInvite[player] = nil
+		for _, list in invites do
+			list[player] = nil
+		end
+	end)
+end
+
+return Party
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">Pets</string>
+          <string name="Source"><![CDATA[-- Pets: abrir huevos de mascota. Las mascotas se equipan como cualquier
+-- objeto (hueco "Pet") y su ventaja la suma Stats.lua; el cliente las dibuja.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Items = require(ReplicatedStorage.Shared.Items)
+local Remotes = require(script.Parent.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+local Achievements = require(script.Parent.Achievements)
+
+local Pets = {}
+
+local rng = Random.new()
+local lastHatch: { [Player]: number } = {}
+
+local function roll(weights: { [string]: number }): string
+	local total = 0
+	for _, w in weights do
+		total += w
+	end
+	local r = rng:NextNumber() * total
+	local last = ""
+	for id, w in weights do
+		last = id
+		r -= w
+		if r <= 0 then
+			return id
+		end
+	end
+	return last
+end
+
+function Pets.Hatch(player: Player, eggId: string)
+	local egg = Items.Get(eggId)
+	if not egg or egg.Category ~= "Egg" then
+		return
+	end
+	local now = os.clock()
+	if now - (lastHatch[player] or 0) < 3 then
+		return -- deja ver la animación antes de abrir otro
+	end
+	if not PlayerData.RemoveItem(player, eggId, 1) then
+		return
+	end
+	lastHatch[player] = now
+	local petId = roll(egg.Weights)
+	local pet = Items.Get(petId)
+	-- el objeto llega cuando termina la animación del huevo
+	Remotes.Events.PetHatched:FireClient(player, eggId, petId)
+	task.delay(2.2, function()
+		if not player.Parent then
+			return
+		end
+		PlayerData.AddItem(player, petId, 1)
+		Achievements.Add(player, "Mascotas")
+		if pet and (pet.Rarity == "Epico" or pet.Rarity == "Legendario") then
+			for _, other in Players:GetPlayers() do
+				Remotes.Send(other, string.format("✨ ¡%s ha conseguido %s %s!", player.DisplayName, pet.Icon, pet.Name), Items.RarityColor(pet))
+			end
+		end
+	end)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	lastHatch[player] = nil
+end)
+
+return Pets
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">PlayerData</string>
           <string name="Source"><![CDATA[-- PlayerData: carga, guarda y modifica los datos de cada jugador
@@ -3112,13 +4144,17 @@ local function defaultData()
 		XP = 0,
 		Gold = Config.StartingGold,
 		Inventory = { EspadaMadera = 1, PocionMenor = Config.StartingPotions, Bayas = 3 },
-		Equipped = { Weapon = "EspadaMadera", Head = "", Body = "", Ring = "", Amulet = "" },
+		Equipped = { Weapon = "EspadaMadera", Head = "", Body = "", Ring = "", Amulet = "", Pet = "" },
 		Upgrades = {},
 		Skills = {},
 		QuestIndex = 1,
 		QuestProgress = 0,
 		QuestAccepted = false,
 		Kills = 0,
+		Counters = {}, -- para los logros: Kills, Jefes, Fabricados...
+		Achievements = {}, -- logros conseguidos { Id = true }
+		Title = "", -- título que se ve sobre la cabeza
+		Daily = { Last = 0, Streak = 0 },
 	}
 end
 
@@ -3213,6 +4249,9 @@ function PlayerData.Sync(player: Player)
 	player:SetAttribute("QuestIndex", data.QuestIndex)
 	player:SetAttribute("QuestProgress", data.QuestProgress)
 	player:SetAttribute("QuestAccepted", data.QuestAccepted)
+	player:SetAttribute("Counters", HttpService:JSONEncode(data.Counters))
+	player:SetAttribute("Achievements", HttpService:JSONEncode(data.Achievements))
+	player:SetAttribute("Title", data.Title)
 
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
@@ -3553,7 +4592,7 @@ return PlayerData
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="13">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">Quests</string>
           <string name="Source"><![CDATA[-- Quests: misiones de la Capitana Elara (aceptar, progreso, entregar).
@@ -3680,7 +4719,7 @@ return Quests
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[-- Remotes: crea los RemoteEvents que usan servidor y cliente.
@@ -3714,6 +4753,13 @@ local NAMES = {
 	"FishBite", -- servidor -> cliente: ¡pica un pez!
 	"FishReel", -- cliente -> servidor: tirar de la caña
 	"GatherFX", -- servidor -> todos: efecto al recolectar
+	"PetHatched", -- servidor -> cliente: ha salido una mascota del huevo
+	"Achievement", -- servidor -> cliente: logro conseguido
+	"SetTitle", -- cliente -> servidor: elegir título
+	"DailyReward", -- servidor -> cliente: recompensa diaria
+	"WorldEvent", -- servidor -> todos: cartel de evento (título, subtítulo)
+	"Party", -- cliente -> servidor: invitar, aceptar, salir, expulsar
+	"PartyUpdate", -- servidor -> cliente: miembros del grupo / invitación
 }
 
 local folder = Instance.new("Folder")
@@ -3737,7 +4783,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">Shop</string>
           <string name="Source"><![CDATA[-- Shop: la tienda de Bruno el Herrero. Vende lo básico y compra
@@ -3821,7 +4867,7 @@ return Shop
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">Stats</string>
           <string name="Source"><![CDATA[-- Stats: calcula las estadísticas finales del jugador sumando nivel,
@@ -4047,7 +5093,7 @@ return Stats
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[-- World: construye el mapa al arrancar el servidor (terreno, villa,
@@ -5428,20 +6474,20 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="18">
+  <Item class="StarterPlayer" referent="22">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="19">
+    <Item class="StarterPlayerScripts" referent="23">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="20">
+      <Item class="LocalScript" referent="24">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[-- Cliente de "Aventura en Aurora": interfaz y controles.
 -- Controles: clic = atacar con el arma, E = habilidad, R = poción rápida,
--- Q = esquivar, B = mochila, F = hablar, recoger, pescar y usar estaciones.
+-- Q = esquivar, B = mochila, G = grupo, F = hablar, recoger, pescar y usar estaciones.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -5454,6 +6500,8 @@ local DialogUI = require(script.DialogUI)
 local InventoryUI = require(script.InventoryUI)
 local CraftUI = require(script.CraftUI)
 local GatherUI = require(script.GatherUI)
+local PartyUI = require(script.PartyUI)
+local Pets = require(script.Pets)
 local Effects = require(script.Effects)
 local Ambience = require(script.Ambience)
 local EnemyAnimator = require(script.EnemyAnimator)
@@ -5538,9 +6586,12 @@ local function closeAll()
 	DialogUI.Close()
 	InventoryUI.Close()
 	CraftUI.Close()
+	PartyUI.Close()
 end
 
-Hud.Start(useAbility, usePotion, dodge, InventoryUI.Toggle)
+Hud.Start(useAbility, usePotion, dodge, InventoryUI.Toggle, function()
+	PartyUI.Toggle()
+end)
 
 local menus = Instance.new("ScreenGui")
 menus.Name = "Menus"
@@ -5553,6 +6604,8 @@ DialogUI.Start(menus)
 InventoryUI.Start(menus)
 CraftUI.Start(menus)
 GatherUI.Start(menus)
+PartyUI.Start(menus, Hud.Gui :: ScreenGui)
+Pets.Start(menus)
 Effects.Start()
 Ambience.Start()
 task.spawn(EnemyAnimator.Start)
@@ -5569,6 +6622,8 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		dodge()
 	elseif input.KeyCode == Enum.KeyCode.B then
 		InventoryUI.Toggle()
+	elseif input.KeyCode == Enum.KeyCode.G then
+		PartyUI.Toggle()
 	elseif input.KeyCode == Enum.KeyCode.Escape then
 		closeAll()
 	end
@@ -5578,7 +6633,7 @@ Hud.Notify("¡Bienvenido a Aurora! Habla con la Capitana Elara (tecla F) para em
 Hud.Notify("Pulsa B para abrir la mochila. Recoge materiales y fabrica en la forja.", Color3.fromRGB(255, 220, 140))
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="21">
+        <Item class="ModuleScript" referent="25">
           <Properties>
             <string name="Name">Ambience</string>
             <string name="Source"><![CDATA[-- Ambience: el "ambiente" de cada zona en el ordenador del jugador.
@@ -5915,7 +6970,7 @@ return Ambience
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="22">
+        <Item class="ModuleScript" referent="26">
           <Properties>
             <string name="Name">CraftUI</string>
             <string name="Source"><![CDATA[-- CraftUI: ventana de la Forja, la Cocina y la Mesa de alquimia.
@@ -6373,7 +7428,7 @@ return CraftUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="23">
+        <Item class="ModuleScript" referent="27">
           <Properties>
             <string name="Name">DialogUI</string>
             <string name="Source"><![CDATA[-- DialogUI: cuadro de diálogo de los NPCs (misiones).
@@ -6534,7 +7589,7 @@ return DialogUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="24">
+        <Item class="ModuleScript" referent="28">
           <Properties>
             <string name="Name">Effects</string>
             <string name="Source"><![CDATA[-- Effects: números de daño, flechas y orbes, y destellos al recoger cosas.
@@ -6673,6 +7728,20 @@ local function projectile(kind: any, from: any, to: any, travel: any, color: any
 		p.Size = Vector3.new(0.15, 0.15, 2.4)
 		p.Color = Color3.fromRGB(150, 110, 70)
 		p.Material = Enum.Material.Wood
+	elseif kind == "Meteoro" then
+		p.Shape = Enum.PartType.Ball
+		p.Size = Vector3.one * 6
+		p.Color = Color3.fromRGB(255, 110, 30)
+		p.Material = Enum.Material.Neon
+		local fire = Instance.new("Fire")
+		fire.Size = 14
+		fire.Heat = 20
+		fire.Parent = p
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 140, 60)
+		light.Range = 30
+		light.Brightness = 4
+		light.Parent = p
 	else
 		p.Shape = Enum.PartType.Ball
 		p.Size = Vector3.one * 1.2
@@ -6688,15 +7757,16 @@ local function projectile(kind: any, from: any, to: any, travel: any, color: any
 	p.Parent = folder
 
 	local a0 = Instance.new("Attachment")
-	a0.Position = kind == "Flecha" and Vector3.new(0, 0.1, 1) or Vector3.new(0, 0.4, 0)
+	local big = kind == "Meteoro" and 2.5 or 0.4
+	a0.Position = kind == "Flecha" and Vector3.new(0, 0.1, 1) or Vector3.new(0, big, 0)
 	a0.Parent = p
 	local a1 = Instance.new("Attachment")
-	a1.Position = kind == "Flecha" and Vector3.new(0, -0.1, 1) or Vector3.new(0, -0.4, 0)
+	a1.Position = kind == "Flecha" and Vector3.new(0, -0.1, 1) or Vector3.new(0, -big, 0)
 	a1.Parent = p
 	local trail = Instance.new("Trail")
 	trail.Attachment0 = a0
 	trail.Attachment1 = a1
-	trail.Lifetime = 0.25
+	trail.Lifetime = kind == "Meteoro" and 0.6 or 0.25
 	trail.LightEmission = 1
 	trail.Color = ColorSequence.new(kind == "Flecha" and Color3.new(1, 1, 1) or tint)
 	trail.Transparency = NumberSequence.new(0.2, 1)
@@ -6756,7 +7826,7 @@ return Effects
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="25">
+        <Item class="ModuleScript" referent="29">
           <Properties>
             <string name="Name">EnemyAnimator</string>
             <string name="Source"><![CDATA[-- EnemyAnimator: anima a los enemigos en el ordenador de cada jugador.
@@ -7008,7 +8078,7 @@ return EnemyAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="26">
+        <Item class="ModuleScript" referent="30">
           <Properties>
             <string name="Name">GatherUI</string>
             <string name="Source"><![CDATA[-- GatherUI: recolección y pesca en el cliente.
@@ -7156,7 +8226,7 @@ return GatherUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="27">
+        <Item class="ModuleScript" referent="31">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[-- Hud: pantalla de juego con estilo de fantasía. Medallón de nivel con vida
@@ -7182,6 +8252,7 @@ local Hud = {}
 local gui: ScreenGui
 local notifyList: Frame
 local notifyOrder = 0
+Hud.Gui = nil :: ScreenGui?
 
 ----------------------------------------------------------------------
 -- Avisos (arriba en el centro, sobre una franja oscura que se difumina)
@@ -7285,6 +8356,11 @@ local function bigBanner(title: string, subtitle: string, color: Color3)
 		last.Completed:Wait()
 		frame:Destroy()
 	end)
+end
+
+-- Cartel grande público (eventos, logros, recompensa diaria)
+function Hud.Banner(title: string, subtitle: string, color: Color3?)
+	bigBanner(title, subtitle, color or UI.Colors.Gold)
 end
 
 function Hud.BossWarning(text: string)
@@ -7391,7 +8467,7 @@ end
 ----------------------------------------------------------------------
 -- Construcción
 ----------------------------------------------------------------------
-function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), onBag: () -> ())
+function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), onBag: () -> (), onParty: () -> ())
 	gui = UI.new("ScreenGui", {
 		Name = "HUD",
 		ResetOnSpawn = false,
@@ -7568,7 +8644,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 	------------------------------------------------------------------
 	local plaque = UI.panel({
 		Name = "Acciones",
-		Size = UDim2.fromOffset(338, 108),
+		Size = UDim2.fromOffset(412, 108),
 		Position = UDim2.new(0.5, 0, 1, -8),
 		AnchorPoint = Vector2.new(0.5, 1),
 		Parent = gui,
@@ -7590,6 +8666,9 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 	local dodge = actionSlot(row, 2, "💨", "Q", "Esquivar", Color3.fromRGB(80, 200, 170))
 	local ability = actionSlot(row, 3, "🌀", "E", "Habilidad", Color3.fromRGB(70, 130, 230))
 	local potion = actionSlot(row, 4, "🧪", "R", "Poción", Color3.fromRGB(210, 60, 90))
+	local party = actionSlot(row, 5, "👥", "G", "Grupo", Color3.fromRGB(120, 180, 90))
+	party.Button.Activated:Connect(onParty)
+	Hud.Gui = gui
 	bag.Button.Activated:Connect(onBag)
 	dodge.Button.Activated:Connect(onDodge)
 	ability.Button.Activated:Connect(onAbility)
@@ -7804,12 +8883,14 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 		local potions = player:GetAttribute("Potions") or 0
 		potionLabel.Text = "🧪 " .. potions
 		potion.Badge.Text = "x" .. potions
+		local weapon = Items.Get(player:GetAttribute("Weapon"))
+		local info = Items.Abilities[weapon and weapon.WeaponType or "Espada"] or Items.Abilities.Espada
 		if level < Config.Ability.UnlockLevel then
 			ability.Icon.Text = "🔒"
 			ability.Name.Text = "Nivel " .. Config.Ability.UnlockLevel
 		else
-			ability.Icon.Text = "🌀"
-			ability.Name.Text = "Habilidad"
+			ability.Icon.Text = info.Icon
+			ability.Name.Text = info.Name
 		end
 
 		local questIndex = player:GetAttribute("QuestIndex") or 1
@@ -7833,7 +8914,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 		end
 	end
 
-	for _, attr in { "Level", "XP", "XPNext", "Gold", "Potions", "QuestIndex", "QuestProgress", "QuestAccepted" } do
+	for _, attr in { "Level", "XP", "XPNext", "Gold", "Potions", "QuestIndex", "QuestProgress", "QuestAccepted", "Weapon" } do
 		player:GetAttributeChangedSignal(attr):Connect(refreshStats)
 	end
 	refreshStats()
@@ -7873,7 +8954,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 		slot.Timer.Text = left > 0 and string.format("%.1f", left) or ""
 	end
 	RunService.RenderStepped:Connect(function()
-		cooldown(ability, player:GetAttribute("AbilityReadyAt"), Config.Ability.Cooldown)
+		cooldown(ability, player:GetAttribute("AbilityReadyAt"), player:GetAttribute("AbilityCooldown") or Config.Ability.Cooldown)
 		cooldown(dodge, player:GetAttribute("DodgeReadyAt"), Config.Dodge.Cooldown)
 		vignette.Visible = lowHealth
 		if lowHealth then
@@ -7921,13 +9002,26 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 
 	Remotes.Notify.OnClientEvent:Connect(Hud.Notify)
 	Remotes.BossWarning.OnClientEvent:Connect(Hud.BossWarning)
+	Remotes.WorldEvent.OnClientEvent:Connect(function(title, subtitle)
+		bigBanner(tostring(title), tostring(subtitle), Color3.fromRGB(170, 230, 255))
+	end)
+	Remotes.Achievement.OnClientEvent:Connect(function(id)
+		for _, ach in Config.Achievements do
+			if ach.Id == id then
+				bigBanner("🏆 " .. ach.Name, "Nuevo título: «" .. ach.Title .. "»" .. (ach.Gold and ("  ·  +" .. ach.Gold .. " oro") or ""), UI.Colors.Gold)
+			end
+		end
+	end)
+	Remotes.DailyReward.OnClientEvent:Connect(function(streak, text)
+		bigBanner("Recompensa diaria · Día " .. tostring(streak), tostring(text), Color3.fromRGB(255, 225, 140))
+	end)
 end
 
 return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="28">
+        <Item class="ModuleScript" referent="32">
           <Properties>
             <string name="Name">InventoryUI</string>
             <string name="Source"><![CDATA[-- InventoryUI: la mochila (tecla B). Equipo, materiales, consumibles y
@@ -7967,7 +9061,7 @@ end
 
 local function slotOf(item: any): string?
 	local c = item.Category
-	if c == "Weapon" or c == "Head" or c == "Body" or c == "Ring" or c == "Amulet" then
+	if c == "Weapon" or c == "Head" or c == "Body" or c == "Ring" or c == "Amulet" or c == "Pet" then
 		return c
 	end
 	return nil
@@ -8084,8 +9178,8 @@ local function showDetails()
 				Remotes.EquipItem:FireServer(item.Id)
 			end
 		end
-	elseif item.Category == "Food" or item.Category == "Potion" then
-		text = item.Category == "Food" and "Comer" or "Beber"
+	elseif item.Category == "Food" or item.Category == "Potion" or item.Category == "Egg" then
+		text = item.Category == "Food" and "Comer" or (item.Category == "Egg" and "🥚 Abrir" or "Beber")
 		action = function()
 			Remotes.UseItem:FireServer(item.Id)
 		end
@@ -8119,21 +9213,21 @@ local function refreshGrid()
 
 	if currentTab == "Equipo" then
 		for i, slot in Items.Slots do
-			local holder = UI.new("Frame", { Size = UDim2.fromOffset(64, 84), BackgroundTransparency = 1, LayoutOrder = i, Parent = equippedRow })
+			local holder = UI.new("Frame", { Size = UDim2.fromOffset(58, 84), BackgroundTransparency = 1, LayoutOrder = i, Parent = equippedRow })
 			local item = Items.Get(equipped[slot])
 			local slotButton
 			if item then
-				slotButton = UI.itemSlot(item, nil, Items.RarityColor(item), { Parent = holder })
+				slotButton = UI.itemSlot(item, nil, Items.RarityColor(item), { Size = UDim2.fromOffset(58, 58), Parent = holder })
 				slotButton.Activated:Connect(function()
 					selectedId = item.Id
 					showDetails()
 				end)
 			else
-				slotButton = UI.new("Frame", { Size = UDim2.fromOffset(64, 64), BackgroundColor3 = UI.Colors.Inset, BackgroundTransparency = 0.3, Parent = holder }, { UI.corner(8), UI.stroke(UI.Colors.GoldDark, 1.5) })
+				slotButton = UI.new("Frame", { Size = UDim2.fromOffset(58, 58), BackgroundColor3 = UI.Colors.Inset, BackgroundTransparency = 0.3, Parent = holder }, { UI.corner(8), UI.stroke(UI.Colors.GoldDark, 1.5) })
 			end
 			UI.label({
 				Size = UDim2.new(1, 0, 0, 16),
-				Position = UDim2.fromOffset(0, 67),
+				Position = UDim2.fromOffset(-4, 61),
 				Text = Items.SlotNames[slot],
 				TextXAlignment = Enum.TextXAlignment.Center,
 				TextColor3 = UI.Colors.Muted,
@@ -8248,11 +9342,99 @@ local function refreshCharacter()
 	line("Sube los oficios recolectando, pescando, forjando, cocinando y con la alquimia.", UI.Colors.Muted, 32)
 end
 
+----------------------------------------------------------------------
+-- Pestaña de logros y títulos
+----------------------------------------------------------------------
+local COUNTER_NAMES = { Kills = "Enemigos", Elites = "Élites", Jefes = "Jefes", Nivel = "Nivel", Fabricados = "Fabricados", Mejoras = "Mejoras", Peces = "Peces", Recogidos = "Recogidos", Cofres = "Cofres", Estrellas = "Estrellas", Mascotas = "Huevos", Grupos = "Grupos", Dias = "Días" }
+
+local function refreshAchievements()
+	clear(character)
+	local done = PlayerState.Decode("Achievements")
+	local counters = PlayerState.Decode("Counters")
+	local current = player:GetAttribute("Title") or ""
+	local total, got = #Config.Achievements, 0
+	for _, ach in Config.Achievements do
+		if done[ach.Id] then
+			got += 1
+		end
+	end
+	UI.label({
+		Size = UDim2.new(1, -10, 0, 24),
+		Text = string.format("🏆 Logros: %d / %d   ·   Título: %s", got, total, current ~= "" and ("«" .. current .. "»") or "ninguno"),
+		Font = UI.Fonts.Heading,
+		TextColor3 = UI.Colors.Gold,
+		LayoutOrder = 0,
+		Parent = character,
+	})
+	for i, ach in Config.Achievements do
+		local unlocked = done[ach.Id] == true
+		local value = ach.Counter == "Nivel" and (player:GetAttribute("Level") or 1) or (counters[ach.Counter] or 0)
+		local row = UI.new("Frame", {
+			Size = UDim2.new(1, -10, 0, 56),
+			BackgroundColor3 = unlocked and Color3.fromRGB(96, 72, 34) or UI.Colors.PanelLight,
+			LayoutOrder = i,
+			Parent = character,
+		}, { UI.corner(8), UI.stroke(unlocked and UI.Colors.Gold or UI.Colors.GoldDark, unlocked and 2 or 1) })
+		UI.label({
+			Size = UDim2.fromOffset(44, 44),
+			Position = UDim2.fromOffset(6, 6),
+			Text = unlocked and ach.Icon or "🔒",
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Parent = row,
+		})
+		UI.label({
+			Size = UDim2.new(1, -190, 0, 22),
+			Position = UDim2.fromOffset(56, 5),
+			Text = ach.Name .. "  —  título «" .. ach.Title .. "»",
+			Font = UI.Fonts.Heading,
+			TextColor3 = unlocked and UI.Colors.Gold or UI.Colors.Text,
+			Parent = row,
+		})
+		local _, fill, text = UI.bar(UI.Colors.Gold, { Size = UDim2.new(1, -190, 0, 16), Position = UDim2.fromOffset(56, 32), Parent = row })
+		fill.Size = UDim2.fromScale(math.clamp(value / ach.Goal, 0, 1), 1)
+		text.Text = string.format("%s: %d / %d", COUNTER_NAMES[ach.Counter] or ach.Counter, math.min(value, ach.Goal), ach.Goal)
+		if unlocked then
+			local using = current == ach.Title
+			local b = UI.button({
+				Size = UDim2.fromOffset(120, 36),
+				Position = UDim2.new(1, -128, 0, 10),
+				Text = using and "Quitar título" or "Usar título",
+				BackgroundColor3 = using and UI.Colors.Bad or UI.Colors.Good,
+				Parent = row,
+			})
+			b.Activated:Connect(function()
+				Remotes.SetTitle:FireServer(using and "" or ach.Id)
+			end)
+		else
+			local reward = ach.Gold and ("💰 " .. ach.Gold) or ""
+			if ach.Item then
+				local item = Items.Get(ach.Item)
+				reward ..= item and ("  " .. item.Icon) or ""
+			end
+			UI.label({
+				Size = UDim2.fromOffset(120, 22),
+				Position = UDim2.new(1, -128, 0, 17),
+				Text = reward,
+				TextXAlignment = Enum.TextXAlignment.Right,
+				TextColor3 = UI.Colors.Gold,
+				Font = UI.Fonts.Heading,
+				Parent = row,
+			})
+		end
+	end
+end
+
 local function refresh()
 	if not window or not window.Visible then
 		return
 	end
-	if currentTab == "Personaje" then
+	if currentTab == "Logros" then
+		grid.Visible = false
+		details.Visible = false
+		equippedRow.Visible = false
+		character.Visible = true
+		refreshAchievements()
+	elseif currentTab == "Personaje" then
 		grid.Visible = false
 		details.Visible = false
 		equippedRow.Visible = false
@@ -8277,9 +9459,9 @@ end
 
 function InventoryUI.Start(gui: ScreenGui)
 	local content
-	window, content = UI.window(gui, "🎒 Mochila", Vector2.new(660, 500))
+	window, content = UI.window(gui, "🎒 Mochila", Vector2.new(700, 520))
 
-	selectTab = UI.tabs(content, { "Equipo", "Materiales", "Consumibles", "Personaje" }, function(name)
+	selectTab = UI.tabs(content, { "Equipo", "Materiales", "Consumibles", "Personaje", "Logros" }, function(name)
 		currentTab = name
 		selectedId = nil
 		refresh()
@@ -8291,7 +9473,7 @@ function InventoryUI.Start(gui: ScreenGui)
 		BackgroundTransparency = 1,
 		Parent = content,
 	}, {
-		UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 
 	grid = UI.new("ScrollingFrame", {
@@ -8334,7 +9516,7 @@ function InventoryUI.Start(gui: ScreenGui)
 		UI.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 
-	PlayerState.OnChange({ "Inventory", "Equipped", "Upgrades", "Level", "Skills", "Buffs", "Stats" }, refresh)
+	PlayerState.OnChange({ "Inventory", "Equipped", "Upgrades", "Level", "Skills", "Buffs", "Stats", "Achievements", "Counters", "Title" }, refresh)
 	selectTab("Equipo")
 	-- el tiempo de las mejoras activas baja cada segundo
 	task.spawn(function()
@@ -8351,7 +9533,659 @@ return InventoryUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="29">
+        <Item class="ModuleScript" referent="33">
+          <Properties>
+            <string name="Name">PartyUI</string>
+            <string name="Source"><![CDATA[-- PartyUI: ventana de grupo (tecla G), invitaciones y la vida de tus
+-- compañeros a la izquierda de la pantalla.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local UI = require(script.Parent.UI)
+
+local player = Players.LocalPlayer
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local PartyUI = {}
+
+local window: Frame
+local membersList: ScrollingFrame
+local playersList: ScrollingFrame
+local frames: Frame
+local inviteHolder: Frame
+local members: { number } = {}
+local leaderId = 0
+
+local function clear(container: Instance)
+	for _, child in container:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+end
+
+local function row(parent: Instance, order: number, name: string, sub: string, button: { Text: string, Color: Color3, OnClick: () -> () }?)
+	local frame = UI.new("Frame", {
+		Size = UDim2.new(1, -8, 0, 48),
+		BackgroundColor3 = UI.Colors.PanelLight,
+		LayoutOrder = order,
+		Parent = parent,
+	}, { UI.corner(8) })
+	UI.label({
+		Size = UDim2.new(1, -120, 0, 22),
+		Position = UDim2.fromOffset(10, 4),
+		Text = name,
+		Font = UI.Fonts.Heading,
+		TextColor3 = UI.Colors.Gold,
+		Parent = frame,
+	})
+	UI.label({
+		Size = UDim2.new(1, -120, 0, 16),
+		Position = UDim2.fromOffset(10, 27),
+		Text = sub,
+		Font = UI.Fonts.Body,
+		TextColor3 = UI.Colors.Muted,
+		Parent = frame,
+	})
+	if button then
+		local b = UI.button({
+			Size = UDim2.fromOffset(100, 36),
+			Position = UDim2.new(1, -106, 0, 6),
+			Text = button.Text,
+			BackgroundColor3 = button.Color,
+			Parent = frame,
+		})
+		b.Activated:Connect(button.OnClick)
+	end
+end
+
+local function refreshWindow()
+	if not window or not window.Visible then
+		return
+	end
+	clear(membersList)
+	clear(playersList)
+	local iAmLeader = leaderId == player.UserId
+	if #members == 0 then
+		UI.label({
+			Size = UDim2.new(1, -8, 0, 60),
+			Text = "No estás en ningún grupo. Invita a alguien de la lista de la derecha.",
+			TextScaled = false,
+			TextSize = 14,
+			TextWrapped = true,
+			Font = UI.Fonts.Body,
+			TextColor3 = UI.Colors.Muted,
+			Parent = UI.new("Frame", { Size = UDim2.new(1, -8, 0, 60), BackgroundTransparency = 1, Parent = membersList }),
+		})
+	end
+	for i, id in members do
+		local p = Players:GetPlayerByUserId(id)
+		if p then
+			local sub = "Nivel " .. (p:GetAttribute("Level") or 1) .. (id == leaderId and "  ·  👑 Líder" or "")
+			local button = nil
+			if p == player then
+				button = { Text = "Salir", Color = UI.Colors.Danger, OnClick = function()
+					Remotes.Party:FireServer("leave")
+				end }
+			elseif iAmLeader then
+				button = { Text = "Expulsar", Color = UI.Colors.Bad, OnClick = function()
+					Remotes.Party:FireServer("kick", id)
+				end }
+			end
+			row(membersList, i, p.DisplayName, sub, button)
+		end
+	end
+	local order = 0
+	for _, p in Players:GetPlayers() do
+		if p ~= player and not table.find(members, p.UserId) then
+			order += 1
+			row(playersList, order, p.DisplayName, "Nivel " .. (p:GetAttribute("Level") or 1), {
+				Text = "Invitar",
+				Color = UI.Colors.Good,
+				OnClick = function()
+					Remotes.Party:FireServer("invite", p.UserId)
+				end,
+			})
+		end
+	end
+	if order == 0 then
+		UI.label({
+			Size = UDim2.new(1, -8, 0, 60),
+			Text = "No hay más jugadores en el servidor. ¡Publica el juego e invita a tus amigos!",
+			TextScaled = false,
+			TextSize = 14,
+			TextWrapped = true,
+			Font = UI.Fonts.Body,
+			TextColor3 = UI.Colors.Muted,
+			Parent = UI.new("Frame", { Size = UDim2.new(1, -8, 0, 60), BackgroundTransparency = 1, Parent = playersList }),
+		})
+	end
+end
+
+-- Marcos con la vida de los compañeros (debajo del panel del personaje)
+local function refreshFrames()
+	clear(frames)
+	for i, id in members do
+		local p = Players:GetPlayerByUserId(id)
+		if p and p ~= player then
+			local f = UI.panel({ Size = UDim2.fromOffset(220, 50), LayoutOrder = i, Parent = frames }, false)
+			f:SetAttribute("UserId", id)
+			UI.label({
+				Size = UDim2.new(1, -20, 0, 18),
+				Position = UDim2.fromOffset(10, 5),
+				Text = (id == leaderId and "👑 " or "") .. p.DisplayName .. "  ·  Nv " .. (p:GetAttribute("Level") or 1),
+				Font = UI.Fonts.Heading,
+				TextColor3 = UI.Colors.Gold,
+				Parent = f,
+			})
+			local bar, fill, text = UI.bar(UI.Colors.Health, { Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 26), Parent = f })
+			bar.Name = "Vida"
+			fill.Name = "Relleno"
+			text.Name = "Texto"
+		end
+	end
+end
+
+local function updateHealth()
+	for _, f in frames:GetChildren() do
+		local id = f:GetAttribute("UserId")
+		local p = id and Players:GetPlayerByUserId(id)
+		local humanoid = p and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+		local bar = f:FindFirstChild("Vida")
+		if bar and humanoid then
+			local fill = bar:FindFirstChild("Relleno") :: Frame
+			local text = bar:FindFirstChild("Texto") :: TextLabel
+			fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)
+			text.Text = humanoid.Health > 0 and string.format("%d / %d", math.ceil(humanoid.Health), humanoid.MaxHealth) or "☠ Caído"
+		end
+	end
+end
+
+-- Tarjeta de invitación arriba en el centro
+local function showInvite(fromId: number, fromName: string)
+	local card = UI.parchment({
+		Size = UDim2.fromOffset(380, 110),
+		Parent = inviteHolder,
+	})
+	UI.cornerGems(card, 4, 10)
+	UI.label({
+		Size = UDim2.new(1, -24, 0, 26),
+		Position = UDim2.fromOffset(12, 10),
+		Text = "🤝 Invitación de grupo",
+		Font = UI.Fonts.Title,
+		TextColor3 = Color3.fromRGB(130, 30, 30),
+		Parent = card,
+	})
+	UI.label({
+		Size = UDim2.new(1, -24, 0, 20),
+		Position = UDim2.fromOffset(12, 36),
+		Text = fromName .. " te invita a su grupo.",
+		Font = UI.Fonts.Body,
+		TextColor3 = UI.Colors.Ink,
+		Parent = card,
+	})
+	local yes = UI.button({ Size = UDim2.fromOffset(170, 36), Position = UDim2.fromOffset(12, 64), Text = "Aceptar", Parent = card })
+	local no = UI.button({ Size = UDim2.fromOffset(170, 36), Position = UDim2.new(1, -182, 0, 64), Text = "Rechazar", BackgroundColor3 = UI.Colors.Bad, Parent = card })
+	local scale = UI.new("UIScale", { Scale = 0.6, Parent = card })
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	local done = false
+	local function close()
+		if not done then
+			done = true
+			card:Destroy()
+		end
+	end
+	yes.Activated:Connect(function()
+		Remotes.Party:FireServer("accept", fromId)
+		close()
+	end)
+	no.Activated:Connect(function()
+		Remotes.Party:FireServer("decline", fromId)
+		close()
+	end)
+	task.delay(30, close)
+end
+
+function PartyUI.Toggle()
+	window.Visible = not window.Visible
+	refreshWindow()
+end
+
+function PartyUI.Close()
+	if window then
+		window.Visible = false
+	end
+end
+
+function PartyUI.Start(gui: ScreenGui, hud: ScreenGui)
+	local content
+	window, content = UI.window(gui, "👥 Grupo", Vector2.new(640, 440))
+	UI.label({
+		Size = UDim2.new(0.5, -8, 0, 24),
+		Text = "Tu grupo (máx. " .. Config.Party.MaxSize .. ")",
+		Font = UI.Fonts.Heading,
+		TextColor3 = UI.Colors.Gold,
+		Parent = content,
+	})
+	UI.label({
+		Size = UDim2.new(0.5, -8, 0, 24),
+		Position = UDim2.new(0.5, 8, 0, 0),
+		Text = "Jugadores en el servidor",
+		Font = UI.Fonts.Heading,
+		TextColor3 = UI.Colors.Gold,
+		Parent = content,
+	})
+	local function list(x: number): ScrollingFrame
+		return UI.new("ScrollingFrame", {
+			Size = UDim2.new(0.5, -8, 1, -70),
+			Position = UDim2.new(x, x > 0 and 8 or 0, 0, 30),
+			BackgroundColor3 = UI.Colors.Inset,
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 6,
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			Parent = content,
+		}, {
+			UI.corner(8),
+			UI.padding(6),
+			UI.new("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+	end
+	membersList = list(0)
+	playersList = list(0.5)
+	UI.label({
+		Size = UDim2.new(1, 0, 0, 34),
+		Position = UDim2.new(0, 0, 1, -34),
+		Text = string.format("En grupo compartís experiencia, oro, botín y misiones si estáis a menos de %d studs. ¡Y cada compañero cerca da +%d %% de experiencia!", Config.Party.ShareRange, Config.Party.BonusPerMember * 100),
+		TextScaled = false,
+		TextSize = 13,
+		TextWrapped = true,
+		Font = UI.Fonts.Body,
+		TextColor3 = UI.Colors.Muted,
+		Parent = content,
+	})
+
+	frames = UI.new("Frame", {
+		Name = "Grupo",
+		Size = UDim2.fromOffset(220, 300),
+		Position = UDim2.fromOffset(12, 132),
+		BackgroundTransparency = 1,
+		Parent = hud,
+	}, { UI.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+	inviteHolder = UI.new("Frame", {
+		Size = UDim2.fromOffset(380, 240),
+		Position = UDim2.new(0.5, 0, 0, 70),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	}, { UI.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+
+	Remotes.PartyUpdate.OnClientEvent:Connect(function(kind, a, b)
+		if kind == "members" and type(a) == "table" then
+			members = a
+			leaderId = type(b) == "number" and b or 0
+			refreshFrames()
+			refreshWindow()
+		elseif kind == "invite" and type(a) == "number" then
+			showInvite(a, tostring(b or "Alguien"))
+		end
+	end)
+	Players.PlayerAdded:Connect(refreshWindow)
+	Players.PlayerRemoving:Connect(function()
+		task.defer(refreshWindow)
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			updateHealth()
+		end
+	end)
+end
+
+return PartyUI
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="34">
+          <Properties>
+            <string name="Name">Pets</string>
+            <string name="Source"><![CDATA[-- Pets (cliente): dibuja la mascota de cada jugador y la hace seguirle
+-- (flotando o dando saltitos). También muestra la animación al abrir un huevo.
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Items = require(ReplicatedStorage.Shared.Items)
+local UI = require(script.Parent.UI)
+
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local Pets = {}
+
+type PetState = { Model: Model, Root: BasePart, PetId: string, Pos: Vector3, Look: any, Phase: number }
+
+local active: { [Player]: PetState } = {}
+local folder: Folder
+
+local function piece(model: Model, props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.SmoothPlastic
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	p.Parent = model
+	return p
+end
+
+-- Construye la mascota a partir de su "Look". Todas las piezas guardan su
+-- posición relativa al cuerpo en el atributo Offset para moverlas juntas.
+local function build(item: any): (Model, BasePart)
+	local look = item.Look
+	local s = look.Size or 1.5
+	local m = Instance.new("Model")
+	m.Name = "Mascota"
+	local function add(props: { [string]: any }, offset: CFrame)
+		local p = piece(m, props)
+		p:SetAttribute("Ox", offset.X)
+		p:SetAttribute("Oy", offset.Y)
+		p:SetAttribute("Oz", offset.Z)
+		local rx, ry, rz = offset:ToEulerAnglesXYZ()
+		p:SetAttribute("Rx", rx)
+		p:SetAttribute("Ry", ry)
+		p:SetAttribute("Rz", rz)
+		return p
+	end
+	local bodyMaterial = look.Glass and Enum.Material.Glass or (look.Rock and Enum.Material.Slate or Enum.Material.SmoothPlastic)
+	local body = piece(m, {
+		Name = "Cuerpo",
+		Shape = look.Shape == "Ball" and Enum.PartType.Ball or Enum.PartType.Block,
+		Size = look.Shape == "Ball" and Vector3.one * s or Vector3.new(s * 0.8, s * 0.7, s),
+		Color = look.Color,
+		Material = bodyMaterial,
+		Transparency = look.Glass and 0.25 or 0,
+	})
+	local headY = look.Shape == "Ball" and 0 or s * 0.45
+	local headZ = look.Shape == "Ball" and 0 or -s * 0.55
+	if look.Shape ~= "Ball" then
+		add({ Name = "Cabeza", Size = Vector3.one * s * 0.62, Color = look.Color, Material = bodyMaterial }, CFrame.new(0, headY, headZ))
+	end
+	-- ojos
+	local eye = look.BigEyes and 0.3 or 0.18
+	for _, x in { -1, 1 } do
+		add({ Name = "Ojo", Shape = Enum.PartType.Ball, Size = Vector3.one * s * eye, Color = Color3.new(1, 1, 1) }, CFrame.new(x * s * 0.16, headY + s * 0.1, headZ - s * 0.33))
+		add({ Name = "Pupila", Shape = Enum.PartType.Ball, Size = Vector3.one * s * eye * 0.55, Color = Color3.fromRGB(20, 20, 30) }, CFrame.new(x * s * 0.16, headY + s * 0.1, headZ - s * 0.33 - s * eye * 0.3))
+	end
+	if look.Beak then
+		add({ Name = "Pico", Size = Vector3.new(s * 0.18, s * 0.12, s * 0.25), Color = Color3.fromRGB(255, 160, 40) }, CFrame.new(0, headY - s * 0.05, headZ - s * 0.5))
+	end
+	if look.Ears == "Cat" then
+		for _, x in { -1, 1 } do
+			add({ Name = "Oreja", Size = Vector3.new(s * 0.16, s * 0.22, s * 0.08), Color = look.Color }, CFrame.new(x * s * 0.18, headY + s * 0.38, headZ) * CFrame.Angles(0, 0, x * -0.3))
+		end
+	elseif look.Ears == "Long" then
+		for _, x in { -1, 1 } do
+			add({ Name = "Oreja", Size = Vector3.new(s * 0.14, s * 0.6, s * 0.08), Color = look.Color }, CFrame.new(x * s * 0.15, s * 0.6, 0) * CFrame.Angles(0, 0, x * -0.15))
+		end
+	end
+	if look.Horns then
+		for _, x in { -1, 1 } do
+			add({ Name = "Cuerno", Size = Vector3.new(s * 0.1, s * 0.3, s * 0.1), Color = Color3.fromRGB(250, 230, 180) }, CFrame.new(x * s * 0.15, headY + s * 0.38, headZ + s * 0.1) * CFrame.Angles(-0.4, 0, x * -0.2))
+		end
+	end
+	if look.Tail then
+		add({ Name = "Cola", Size = Vector3.new(s * 0.14, s * 0.14, s * 0.6), Color = look.Color }, CFrame.new(0, s * 0.15, s * 0.65) * CFrame.Angles(0.5, 0, 0))
+	end
+	if look.Wings then
+		for _, x in { -1, 1 } do
+			local w = add({ Name = "Ala", Size = Vector3.new(s * 0.7, s * 0.08, s * 0.45), Color = look.Glow and look.Color:Lerp(Color3.new(1, 1, 1), 0.4) or look.Color:Lerp(Color3.new(0, 0, 0), 0.15), Transparency = look.Glow and 0.3 or 0, Material = look.Glow and Enum.Material.Neon or Enum.Material.SmoothPlastic }, CFrame.new(x * s * 0.55, s * 0.15, 0))
+			w:SetAttribute("Wing", x)
+		end
+	end
+	if look.Glow then
+		local light = Instance.new("PointLight")
+		light.Color = look.Color
+		light.Range = 8
+		light.Brightness = 1.5
+		light.Parent = body
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Color = ColorSequence.new(look.Color:Lerp(Color3.new(1, 1, 1), 0.5))
+		sparkle.LightEmission = 1
+		sparkle.Size = NumberSequence.new(0.2, 0)
+		sparkle.Lifetime = NumberRange.new(0.5, 1)
+		sparkle.Rate = 8
+		sparkle.Speed = NumberRange.new(0.5, 1.5)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Parent = body
+	end
+	if look.Fire then
+		local fire = Instance.new("Fire")
+		fire.Size = 3
+		fire.Heat = 4
+		fire.Color = Color3.fromRGB(255, 150, 40)
+		fire.SecondaryColor = Color3.fromRGB(255, 60, 20)
+		fire.Parent = body
+	end
+	m.PrimaryPart = body
+	m.Parent = folder
+	return m, body
+end
+
+local function petIdOf(player: Player): string
+	local raw = player:GetAttribute("Equipped")
+	if type(raw) ~= "string" then
+		return ""
+	end
+	local ok, eq = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	return ok and eq.Pet or ""
+end
+
+local function refresh(player: Player)
+	local id = petIdOf(player)
+	local current = active[player]
+	if current and current.PetId == id then
+		return
+	end
+	if current then
+		current.Model:Destroy()
+		active[player] = nil
+	end
+	local item = Items.Get(id)
+	if not item or not item.Look then
+		return
+	end
+	local model, root = build(item)
+	local start = Vector3.zero
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if hrp then
+		start = hrp.Position
+	end
+	active[player] = { Model = model, Root = root, PetId = id, Pos = start, Look = item.Look, Phase = math.random() * 10 }
+end
+
+local function watch(player: Player)
+	player:GetAttributeChangedSignal("Equipped"):Connect(function()
+		refresh(player)
+	end)
+	refresh(player)
+end
+
+local function step(dt: number)
+	local now = os.clock()
+	for player, pet in active do
+		if not player.Parent then
+			pet.Model:Destroy()
+			active[player] = nil
+			continue
+		end
+		local character = player.Character
+		local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not hrp then
+			continue
+		end
+		-- sitio detrás y a la derecha del jugador
+		local goal = (hrp.CFrame * CFrame.new(3, 0, 3.5)).Position
+		local alpha = 1 - math.exp(-dt * 6)
+		local flatGoal = Vector3.new(goal.X, 0, goal.Z)
+		local flatPos = Vector3.new(pet.Pos.X, 0, pet.Pos.Z)
+		if (flatGoal - flatPos).Magnitude > 60 then
+			flatPos = flatGoal -- si se queda muy atrás, aparece a tu lado
+		end
+		flatPos = flatPos:Lerp(flatGoal, alpha)
+		local moving = (flatGoal - flatPos).Magnitude > 0.6
+		local baseY = hrp.Position.Y - 1.6
+		local y = baseY
+		local t = now + pet.Phase
+		if pet.Look.Float then
+			y = baseY + 2.2 + math.sin(t * 2.2) * 0.35
+		elseif pet.Look.Bounce then
+			y = baseY + (moving and math.abs(math.sin(t * 9)) * 0.9 or math.abs(math.sin(t * 2)) * 0.15)
+		else
+			y = baseY + (moving and math.abs(math.sin(t * 7)) * 0.3 or 0)
+		end
+		pet.Pos = Vector3.new(flatPos.X, y + (pet.Look.Size or 1.5) * 0.5, flatPos.Z)
+		local faceTo = moving and flatGoal or Vector3.new(hrp.Position.X, 0, hrp.Position.Z) + hrp.CFrame.LookVector * 50
+		local dir = Vector3.new(faceTo.X - flatPos.X, 0, faceTo.Z - flatPos.Z)
+		if dir.Magnitude < 0.05 then
+			dir = hrp.CFrame.LookVector
+		end
+		local cf = CFrame.lookAt(pet.Pos, pet.Pos + dir)
+		pet.Root.CFrame = cf
+		for _, p in pet.Model:GetChildren() do
+			if p:IsA("BasePart") and p ~= pet.Root then
+				local offset = CFrame.new(p:GetAttribute("Ox") or 0, p:GetAttribute("Oy") or 0, p:GetAttribute("Oz") or 0)
+					* CFrame.fromEulerAnglesXYZ(p:GetAttribute("Rx") or 0, p:GetAttribute("Ry") or 0, p:GetAttribute("Rz") or 0)
+				local wing = p:GetAttribute("Wing")
+				if wing then
+					offset *= CFrame.Angles(0, 0, wing * math.sin(t * (pet.Look.Float and 14 or 6)) * 0.5)
+				end
+				p.CFrame = cf * offset
+			end
+		end
+	end
+end
+
+----------------------------------------------------------------------
+-- Animación al abrir un huevo
+----------------------------------------------------------------------
+local hatchGui: ScreenGui
+
+local function hatch(eggId: any, petId: any)
+	local egg = Items.Get(eggId)
+	local pet = Items.Get(petId)
+	if not egg or not pet then
+		return
+	end
+	local color = Items.RarityColor(pet)
+	local back = UI.new("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 1,
+		Parent = hatchGui,
+	})
+	TweenService:Create(back, TweenInfo.new(0.3), { BackgroundTransparency = 0.45 }):Play()
+	-- rayos de luz detrás
+	local rays = UI.label({
+		Size = UDim2.fromOffset(420, 420),
+		Position = UDim2.fromScale(0.5, 0.45),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Text = "✺",
+		TextColor3 = color,
+		TextTransparency = 1,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = back,
+	})
+	local eggLabel = UI.label({
+		Size = UDim2.fromOffset(150, 150),
+		Position = UDim2.fromScale(0.5, 0.45),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Text = egg.Icon,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = back,
+	})
+	-- el huevo tiembla cada vez más
+	task.spawn(function()
+		for i = 1, 16 do
+			eggLabel.Rotation = (i % 2 == 0 and 1 or -1) * (4 + i * 1.2)
+			task.wait(0.11 - i * 0.004)
+		end
+		eggLabel.Rotation = 0
+		eggLabel.Text = pet.Icon
+		local scale = UI.new("UIScale", { Scale = 0.3, Parent = eggLabel })
+		TweenService:Create(scale, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Scale = 1.2 }):Play()
+		TweenService:Create(rays, TweenInfo.new(0.4), { TextTransparency = 0.2 }):Play()
+		local name = UI.label({
+			Size = UDim2.fromOffset(600, 50),
+			Position = UDim2.fromScale(0.5, 0.66),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Text = pet.Name,
+			Font = UI.Fonts.Title,
+			TextColor3 = color,
+			TextStrokeTransparency = 0.2,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Parent = back,
+		})
+		local lines = Items.Describe(pet)
+		UI.label({
+			Size = UDim2.fromOffset(600, 28),
+			Position = UDim2.fromScale(0.5, 0.73),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Text = Items.Rarities[pet.Rarity].Name .. "  ·  " .. table.concat(lines, "  ·  "),
+			Font = UI.Fonts.Heading,
+			TextStrokeTransparency = 0.4,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Parent = back,
+		})
+		local _ = name
+		local start = os.clock()
+		while os.clock() - start < 2.4 do
+			rays.Rotation += 1.5
+			task.wait()
+		end
+		TweenService:Create(back, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+		for _, d in back:GetDescendants() do
+			if d:IsA("TextLabel") then
+				TweenService:Create(d, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			end
+		end
+		task.wait(0.45)
+		back:Destroy()
+	end)
+end
+
+function Pets.Start(gui: ScreenGui)
+	hatchGui = gui
+	folder = Instance.new("Folder")
+	folder.Name = "Mascotas"
+	folder.Parent = workspace
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	Players.PlayerAdded:Connect(watch)
+	RunService.RenderStepped:Connect(step)
+	Remotes.PetHatched.OnClientEvent:Connect(hatch)
+end
+
+return Pets
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="35">
           <Properties>
             <string name="Name">PlayerState</string>
             <string name="Source"><![CDATA[-- PlayerState: lee los datos que el servidor guarda en los Attributes
@@ -8406,6 +10240,11 @@ function PlayerState.Stats(): { [string]: number }
 	return decode("Stats")
 end
 
+-- Cualquier atributo guardado como JSON (Achievements, Counters...)
+function PlayerState.Decode(name: string): { [string]: any }
+	return decode(name)
+end
+
 function PlayerState.Count(id: string): number
 	return PlayerState.Inventory()[id] or 0
 end
@@ -8421,7 +10260,7 @@ return PlayerState
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="30">
+        <Item class="ModuleScript" referent="36">
           <Properties>
             <string name="Name">ShopUI</string>
             <string name="Source"><![CDATA[-- ShopUI: tienda de Bruno el Herrero. Pestaña "Comprar" con lo que vende
@@ -8667,7 +10506,7 @@ return ShopUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="31">
+        <Item class="ModuleScript" referent="37">
           <Properties>
             <string name="Name">UI</string>
             <string name="Source"><![CDATA[-- UI: estilo común de toda la interfaz (madera oscura, pergamino y oro,
@@ -9217,13 +11056,13 @@ return UI
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="32">
+  <Item class="Workspace" referent="38">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="FilteringEnabled">true</bool>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
-    <Item class="Terrain" referent="33">
+    <Item class="Terrain" referent="39">
       <Properties>
         <string name="Name">Terrain</string>
         <bool name="Decoration">true</bool>

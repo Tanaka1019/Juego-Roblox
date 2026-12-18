@@ -50,6 +50,11 @@ function PlayerState.Stats(): { [string]: number }
 	return decode("Stats")
 end
 
+-- Cualquier atributo guardado como JSON (Achievements, Counters...)
+function PlayerState.Decode(name: string): { [string]: any }
+	return decode(name)
+end
+
 function PlayerState.Count(id: string): number
 	return PlayerState.Inventory()[id] or 0
 end

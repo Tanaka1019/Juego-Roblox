@@ -29,6 +29,13 @@ local NAMES = {
 	"FishBite", -- servidor -> cliente: ¡pica un pez!
 	"FishReel", -- cliente -> servidor: tirar de la caña
 	"GatherFX", -- servidor -> todos: efecto al recolectar
+	"PetHatched", -- servidor -> cliente: ha salido una mascota del huevo
+	"Achievement", -- servidor -> cliente: logro conseguido
+	"SetTitle", -- cliente -> servidor: elegir título
+	"DailyReward", -- servidor -> cliente: recompensa diaria
+	"WorldEvent", -- servidor -> todos: cartel de evento (título, subtítulo)
+	"Party", -- cliente -> servidor: invitar, aceptar, salir, expulsar
+	"PartyUpdate", -- servidor -> cliente: miembros del grupo / invitación
 }
 
 local folder = Instance.new("Folder")

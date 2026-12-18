@@ -103,7 +103,7 @@ end
 ----------------------------------------------------------------------
 local function slotFor(item: any): string?
 	local c = item.Category
-	if c == "Weapon" or c == "Head" or c == "Body" or c == "Ring" or c == "Amulet" then
+	if c == "Weapon" or c == "Head" or c == "Body" or c == "Ring" or c == "Amulet" or c == "Pet" then
 		return c
 	end
 	return nil

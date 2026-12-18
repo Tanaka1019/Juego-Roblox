@@ -56,6 +56,7 @@ Config.Dodge = {
 Config.ShopStock = {
 	"PocionMenor",
 	"PocionMayor",
+	"HuevoComun",
 	"ArcoMadera",
 	"VaraAprendiz",
 	"EspadaCobre",
@@ -160,7 +161,7 @@ Config.ChestLoot = {
 	[1] = { { "PocionMenor", 0.8, 1, 2 }, { "MenaCobre", 0.6, 2, 4 }, { "Bayas", 0.5, 2, 5 }, { "AnilloCobre", 0.08, 1, 1 }, { "HierbaCurativa", 0.5, 2, 4 } },
 	[2] = { { "PocionMayor", 0.6, 1, 2 }, { "MenaHierro", 0.6, 2, 4 }, { "SetaLuminosa", 0.5, 1, 3 }, { "AnilloRapidez", 0.06, 1, 1 }, { "AmuletoRegeneracion", 0.06, 1, 1 } },
 	[3] = { { "PocionMayor", 0.7, 1, 3 }, { "Cristal", 0.6, 1, 3 }, { "PolvoArcano", 0.5, 1, 3 }, { "AnilloCritico", 0.05, 1, 1 }, { "ElixirFuerza", 0.25, 1, 1 } },
-	[4] = { { "PocionSuprema", 0.6, 1, 2 }, { "Obsidiana", 0.6, 2, 4 }, { "FragmentoAurora", 0.15, 1, 1 }, { "AmuletoGuardian", 0.05, 1, 1 }, { "ElixirSabio", 0.3, 1, 1 } },
+	[4] = { { "PocionSuprema", 0.6, 1, 2 }, { "Obsidiana", 0.6, 2, 4 }, { "FragmentoAurora", 0.15, 1, 1 }, { "AmuletoGuardian", 0.05, 1, 1 }, { "ElixirSabio", 0.3, 1, 1 }, { "HuevoRaro", 0.1, 1, 1 } },
 }
 
 ----------------------------------------------------------------------
@@ -276,7 +277,7 @@ Config.Enemies = {
 		Respawn = 90,
 		Height = 14,
 		Boss = true,
-		Drops = { { "NucleoGolem", 1, 1, 1 }, { "Obsidiana", 1, 3, 6 }, { "FragmentoAurora", 0.5, 1, 2 }, { "Rompemontanas", 0.2, 1, 1 }, { "AnilloAurora", 0.15, 1, 1 }, { "PocionMayor", 1, 2, 3 } },
+		Drops = { { "NucleoGolem", 1, 1, 1 }, { "Obsidiana", 1, 3, 6 }, { "FragmentoAurora", 0.5, 1, 2 }, { "Rompemontanas", 0.2, 1, 1 }, { "AnilloAurora", 0.15, 1, 1 }, { "PocionMayor", 1, 2, 3 }, { "MascotaGolem", 0.05, 1, 1 }, { "HuevoDragon", 0.12, 1, 1 } },
 	},
 }
 
@@ -357,5 +358,51 @@ end
 ----------------------------------------------------------------------
 Config.DataStoreName = "AventuraMMO_v1" -- no cambiar: se migran los datos antiguos
 Config.AutosaveInterval = 90
+
+----------------------------------------------------------------------
+-- Logros: Counter = contador que se mira, Goal = cuánto hace falta.
+-- Al conseguirlo das oro (y a veces un objeto) y desbloqueas un título.
+----------------------------------------------------------------------
+Config.Achievements = {
+	{ Id = "Caza1", Name = "Primera sangre", Icon = "⚔️", Counter = "Kills", Goal = 25, Title = "Cazador", Gold = 100 },
+	{ Id = "Caza2", Name = "Azote de monstruos", Icon = "💀", Counter = "Kills", Goal = 250, Title = "Azote de monstruos", Gold = 500 },
+	{ Id = "Caza3", Name = "Leyenda viva", Icon = "👑", Counter = "Kills", Goal = 1000, Title = "Leyenda de Aurora", Gold = 2000, Item = "HuevoDragon" },
+	{ Id = "Elite1", Name = "Brillo dorado", Icon = "⭐", Counter = "Elites", Goal = 5, Title = "Cazaélites", Gold = 300, Item = "HuevoRaro" },
+	{ Id = "Jefe1", Name = "Matagolems", Icon = "🗿", Counter = "Jefes", Goal = 1, Title = "Matagolems", Gold = 500 },
+	{ Id = "Jefe2", Name = "Rompepiedras", Icon = "🪨", Counter = "Jefes", Goal = 10, Title = "Rompepiedras", Gold = 1500, Item = "HuevoDragon" },
+	{ Id = "Nivel5", Name = "Aventurero", Icon = "🎒", Counter = "Nivel", Goal = 5, Title = "Aventurero", Gold = 150 },
+	{ Id = "Nivel10", Name = "Veterano", Icon = "🛡️", Counter = "Nivel", Goal = 10, Title = "Veterano", Gold = 600 },
+	{ Id = "Nivel15", Name = "Héroe", Icon = "🌟", Counter = "Nivel", Goal = 15, Title = "Héroe de Aurora", Gold = 1500, Item = "HuevoRaro" },
+	{ Id = "Craft1", Name = "Manos hábiles", Icon = "🔨", Counter = "Fabricados", Goal = 10, Title = "Artesano", Gold = 150 },
+	{ Id = "Craft2", Name = "Maestro artesano", Icon = "⚒️", Counter = "Fabricados", Goal = 60, Title = "Maestro artesano", Gold = 800 },
+	{ Id = "Mejora1", Name = "Al rojo vivo", Icon = "🔥", Counter = "Mejoras", Goal = 5, Title = "Herrero", Gold = 300 },
+	{ Id = "Pesca1", Name = "Buen pulso", Icon = "🎣", Counter = "Peces", Goal = 20, Title = "Pescador", Gold = 200 },
+	{ Id = "Recoger1", Name = "Manos a la obra", Icon = "⛏️", Counter = "Recogidos", Goal = 100, Title = "Recolector", Gold = 200 },
+	{ Id = "Cofre1", Name = "Buscatesoros", Icon = "💰", Counter = "Cofres", Goal = 10, Title = "Buscatesoros", Gold = 300 },
+	{ Id = "Estrella1", Name = "Polvo de estrellas", Icon = "🌠", Counter = "Estrellas", Goal = 3, Title = "Cazaestrellas", Gold = 300, Item = "HuevoRaro" },
+	{ Id = "Mascota1", Name = "Domador", Icon = "🐾", Counter = "Mascotas", Goal = 5, Title = "Domador", Gold = 300 },
+	{ Id = "Grupo1", Name = "Buen compañero", Icon = "🤝", Counter = "Grupos", Goal = 1, Title = "Compañero fiel", Gold = 100 },
+	{ Id = "Diario1", Name = "Siempre vuelvo", Icon = "📅", Counter = "Dias", Goal = 7, Title = "Incansable", Gold = 500, Item = "HuevoRaro" },
+}
+
+-- Recompensa diaria según los días seguidos que entras (se repite cada 7)
+Config.DailyRewards = {
+	{ Gold = 100 },
+	{ Gold = 150, Item = "PocionMayor", Amount = 2 },
+	{ Gold = 200, Item = "HuevoComun", Amount = 1 },
+	{ Gold = 250, Item = "ElixirFuerza", Amount = 1 },
+	{ Gold = 300, Item = "PocionMayor", Amount = 3 },
+	{ Gold = 400, Item = "BanqueteDorado", Amount = 1 },
+	{ Gold = 600, Item = "HuevoRaro", Amount = 1 },
+}
+
+-- Enemigos élite: más grandes, dorados, más fuertes y con mejor botín
+Config.Elite = { Chance = 0.06, Health = 3, Damage = 1.5, Rewards = 3, EggChance = 0.25 }
+
+-- Evento: lluvia de estrellas
+Config.StarEvent = { First = 180, Every = 420, Duration = 180, Zones = { "Pradera", "Bosque", "Ruinas" } }
+
+-- Grupos
+Config.Party = { MaxSize = 5, ShareRange = 120, BonusPerMember = 0.1 }
 
 return Config

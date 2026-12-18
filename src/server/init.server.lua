@@ -13,6 +13,9 @@ local Crafting = require(script.Crafting)
 local Gathering = require(script.Gathering)
 local Quests = require(script.Quests)
 local Shop = require(script.Shop)
+local Achievements = require(script.Achievements)
+local Party = require(script.Party)
+local Events = require(script.Events)
 
 local _ = Remotes -- crea los RemoteEvents al cargarse
 
@@ -26,6 +29,9 @@ Crafting.Start(world.Stations)
 Gathering.Start()
 Quests.Start(world.QuestPrompt)
 Shop.Start(world.ShopPrompt)
+Achievements.Start()
+Party.Start()
+Events.Start()
 
 -- Cada vez que aparece el personaje: vida y velocidad, arma y armadura visible
 local function setupCharacter(player: Player)
@@ -39,6 +45,7 @@ local function setupCharacter(player: Player)
 	Stats.Apply(player, true)
 	Combat.GiveWeapon(player)
 	Inventory.UpdateGear(player)
+	Achievements.UpdateNameplate(player)
 end
 
 local function onPlayer(player: Player)

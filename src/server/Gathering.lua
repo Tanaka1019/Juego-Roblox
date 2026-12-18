@@ -11,6 +11,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local World = require(script.Parent.World)
+local Achievements = require(script.Parent.Achievements)
 
 local Gathering = {}
 
@@ -248,6 +249,7 @@ local function spawnNode(def: any)
 			Remotes.Send(player, "¡Cosecha doble!", Color3.fromRGB(255, 230, 120))
 		end
 		PlayerData.AddSkillXP(player, def.Skill, def.XP)
+		Achievements.Add(player, "Recogidos")
 		Remotes.Events.GatherFX:FireAllClients(main.Position, def.Color or main.Color)
 		setVisible(m, false)
 		task.delay(def.Respawn, function()
@@ -340,6 +342,7 @@ local function reel(player: Player, token: any)
 		local catch = rollCatch(PlayerData.SkillLevel(player, "Pesca"))
 		PlayerData.AddItem(player, catch.Item, 1)
 		PlayerData.AddSkillXP(player, "Pesca", catch.XP)
+		Achievements.Add(player, "Peces")
 		Remotes.Events.GatherFX:FireAllClients(state.Bobber.Position, Color3.fromRGB(120, 200, 255))
 	end
 	Remotes.Events.FishBite:FireClient(player, token, "end")
@@ -429,6 +432,7 @@ local function buildChest(index: number, def: any)
 			return
 		end
 		chestTimes[player][index] = os.clock()
+		Achievements.Add(player, "Cofres")
 		local gold = lootRng:NextInteger(def.Gold[1], def.Gold[2])
 		PlayerData.AddGold(player, gold)
 		Remotes.Send(player, string.format("¡Cofre! +%d oro", gold), Color3.fromRGB(255, 220, 100))

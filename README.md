@@ -30,14 +30,15 @@ Capitana Elara, mejora tu equipo en la tienda de Bruno el Herrero y derrota al *
 | Tecla | Acción |
 | --- | --- |
 | Clic izquierdo | Atacar con el arma que lleves |
-| **E** | Habilidad especial (se desbloquea en el nivel 3) |
+| **E** | Habilidad especial de tu arma (se desbloquea en el nivel 3; cada tipo de arma tiene la suya) |
 | **R** | Beber la mejor poción de vida que tengas |
 | **Q** | Esquivar (un salto rápido; durante un instante no te hacen daño) |
-| **B** | Abrir la mochila (equipo, materiales, comida y tu personaje) |
+| **B** | Abrir la mochila (equipo, materiales, comida, tu personaje y logros) |
+| **G** | Grupo: invitar amigos y ver a tu grupo |
 | **F** | Hablar, recoger materiales, pescar, abrir cofres y usar la forja, la cocina o la alquimia |
 | Esc | Cerrar ventanas |
 
-En móvil hay botones en pantalla para la habilidad, la poción, la esquiva y la mochila.
+En móvil hay botones en pantalla para la mochila, la esquiva, la habilidad, la poción y el grupo.
 
 ## El mundo
 
@@ -70,6 +71,23 @@ Hay 5 misiones de historia y, al terminarlas, cacerías que se repiten. En la pr
 - **Cofres del tesoro** repartidos por el mapa (se rellenan cada 5 minutos).
 - **Tienda de Bruno**: compra lo básico y vende lo que te sobre.
 - Los enemigos sueltan materiales y, con suerte, objetos raros.
+
+## Jugar con amigos, mascotas y más
+
+- **Habilidades por arma (tecla E)**: Golpe giratorio (espada), Tajo devastador (hacha), Embestida
+  (lanza), Terremoto que aturde (martillo), Danza de sombras (daga), Lluvia de flechas (arco) y
+  Meteoro (báculo).
+- **Grupos (tecla G)**: invita a tus amigos. Si estáis cerca compartís experiencia, oro, botín y
+  misiones, y cada compañero da +10 % de experiencia. Verás su vida a la izquierda.
+- **Mascotas**: 10 mascotas que te siguen y dan ventajas (más daño, vida, experiencia...). Salen de
+  huevos: el moteado se compra a Bruno; el brillante y el de dragón caen de élites, cofres, estrellas
+  y del Golem. Se abren desde la mochila con una animación.
+- **Enemigos élite**: a veces aparece uno dorado y más grande: más fuerte, pero da el triple.
+- **Lluvia de estrellas**: cada 7 minutos cae una estrella en una zona. Todos pueden ir a extraer
+  fragmentos de aurora, oro y experiencia.
+- **Logros y títulos**: 19 logros con premios. Cada uno desbloquea un título que se ve sobre tu
+  cabeza junto a tu nombre y nivel.
+- **Recompensa diaria**: entra cada día seguido para premios cada vez mejores (el día 7, un huevo).
 
 ## Gráficos y efectos
 
@@ -112,6 +130,10 @@ src/
     Crafting.lua          forja, cocina, alquimia y mejoras +1..+5
     Gathering.lua         recolección, pesca y cofres
     Quests.lua            misiones
+    Party.lua             grupos de amigos
+    Pets.lua              abrir huevos de mascota
+    Achievements.lua      logros, títulos, cartel sobre la cabeza y recompensa diaria
+    Events.lua            lluvia de estrellas
     Shop.lua              tienda (comprar y vender)
     Remotes.lua           comunicación servidor ↔ cliente
   client/                 interfaz y efectos (StarterPlayerScripts.Client)
@@ -120,6 +142,8 @@ src/
     CraftUI.lua           ventanas de forja, cocina y alquimia
     GatherUI.lua          tiempos de recolección y pesca
     PlayerState.lua       lee los datos del jugador para la interfaz
+    PartyUI.lua           ventana de grupo e invitaciones
+    Pets.lua              dibuja las mascotas y la animación del huevo
     Ambience.lua          ambiente por zona, partículas, temblor de cámara
     EnemyAnimator.lua     animaciones de los enemigos
     Effects.lua           números de daño, chispas, flechas, orbes y destellos

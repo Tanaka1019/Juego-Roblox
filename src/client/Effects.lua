@@ -134,6 +134,20 @@ local function projectile(kind: any, from: any, to: any, travel: any, color: any
 		p.Size = Vector3.new(0.15, 0.15, 2.4)
 		p.Color = Color3.fromRGB(150, 110, 70)
 		p.Material = Enum.Material.Wood
+	elseif kind == "Meteoro" then
+		p.Shape = Enum.PartType.Ball
+		p.Size = Vector3.one * 6
+		p.Color = Color3.fromRGB(255, 110, 30)
+		p.Material = Enum.Material.Neon
+		local fire = Instance.new("Fire")
+		fire.Size = 14
+		fire.Heat = 20
+		fire.Parent = p
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 140, 60)
+		light.Range = 30
+		light.Brightness = 4
+		light.Parent = p
 	else
 		p.Shape = Enum.PartType.Ball
 		p.Size = Vector3.one * 1.2
@@ -149,15 +163,16 @@ local function projectile(kind: any, from: any, to: any, travel: any, color: any
 	p.Parent = folder
 
 	local a0 = Instance.new("Attachment")
-	a0.Position = kind == "Flecha" and Vector3.new(0, 0.1, 1) or Vector3.new(0, 0.4, 0)
+	local big = kind == "Meteoro" and 2.5 or 0.4
+	a0.Position = kind == "Flecha" and Vector3.new(0, 0.1, 1) or Vector3.new(0, big, 0)
 	a0.Parent = p
 	local a1 = Instance.new("Attachment")
-	a1.Position = kind == "Flecha" and Vector3.new(0, -0.1, 1) or Vector3.new(0, -0.4, 0)
+	a1.Position = kind == "Flecha" and Vector3.new(0, -0.1, 1) or Vector3.new(0, -big, 0)
 	a1.Parent = p
 	local trail = Instance.new("Trail")
 	trail.Attachment0 = a0
 	trail.Attachment1 = a1
-	trail.Lifetime = 0.25
+	trail.Lifetime = kind == "Meteoro" and 0.6 or 0.25
 	trail.LightEmission = 1
 	trail.Color = ColorSequence.new(kind == "Flecha" and Color3.new(1, 1, 1) or tint)
 	trail.Transparency = NumberSequence.new(0.2, 1)

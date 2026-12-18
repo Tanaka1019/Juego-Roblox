@@ -9,6 +9,7 @@ local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local Stats = require(script.Parent.Stats)
 local Combat = require(script.Parent.Combat)
+local Achievements = require(script.Parent.Achievements)
 
 local Crafting = {}
 
@@ -79,6 +80,7 @@ local function craft(player: Player, recipeId: any)
 	end
 	PlayerData.AddItem(player, recipe.Result, recipe.Amount)
 	PlayerData.AddSkillXP(player, skill, recipe.XP)
+	Achievements.Add(player, "Fabricados")
 	sparks(recipe.Station)
 	Remotes.Send(player, string.format("¡Has fabricado %s %s!", result.Icon, result.Name), Items.RarityColor(result))
 end
@@ -113,6 +115,7 @@ local function upgrade(player: Player, slot: any)
 	PlayerData.AddGold(player, -gold)
 	data.Upgrades[id] = level + 1
 	PlayerData.AddSkillXP(player, "Herreria", 20 + level * 15)
+	Achievements.Add(player, "Mejoras")
 	PlayerData.Sync(player)
 	Stats.Apply(player)
 	if slot == "Weapon" then

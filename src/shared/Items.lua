@@ -26,11 +26,13 @@ Items.Categories = {
 	Material = { Name = "Material", Tab = "Materiales" },
 	Food = { Name = "Comida", Tab = "Consumibles" },
 	Potion = { Name = "Poción", Tab = "Consumibles" },
+	Pet = { Name = "Mascota", Tab = "Equipo" },
+	Egg = { Name = "Huevo", Tab = "Consumibles" },
 }
 
 -- Ranuras de equipo
-Items.Slots = { "Weapon", "Head", "Body", "Ring", "Amulet" }
-Items.SlotNames = { Weapon = "Arma", Head = "Cabeza", Body = "Cuerpo", Ring = "Anillo", Amulet = "Amuleto" }
+Items.Slots = { "Weapon", "Head", "Body", "Ring", "Amulet", "Pet" }
+Items.SlotNames = { Weapon = "Arma", Head = "Cabeza", Body = "Cuerpo", Ring = "Anillo", Amulet = "Amuleto", Pet = "Mascota" }
 
 -- Nombres de las mejoras temporales (comida, elixires) y de los bonus del equipo
 Items.StatNames = {
@@ -70,6 +72,17 @@ Items.WeaponTypes = {
 }
 
 Items.WeaponTypeOrder = { "Espada", "Hacha", "Lanza", "Martillo", "Daga", "Arco", "Baculo" }
+
+-- Habilidad especial (tecla E) de cada tipo de arma
+Items.Abilities = {
+	Espada = { Name = "Golpe giratorio", Icon = "🌀", Cooldown = 6, Desc = "Giras con la espada y dañas a todos a tu alrededor." },
+	Hacha = { Name = "Tajo devastador", Icon = "💥", Cooldown = 7, Desc = "Un tajo enorme que arrasa todo lo que tienes delante." },
+	Lanza = { Name = "Embestida", Icon = "⚡", Cooldown = 6, Desc = "Te lanzas hacia delante atravesando a los enemigos." },
+	Martillo = { Name = "Terremoto", Icon = "🌋", Cooldown = 9, Desc = "Golpeas el suelo: daño en área y los enemigos quedan aturdidos." },
+	Daga = { Name = "Danza de sombras", Icon = "🌑", Cooldown = 7, Desc = "Apareces tras el enemigo y le das cinco puñaladas críticas." },
+	Arco = { Name = "Lluvia de flechas", Icon = "🏹", Cooldown = 8, Desc = "Cae una lluvia de flechas sobre los enemigos." },
+	Baculo = { Name = "Meteoro", Icon = "☄️", Cooldown = 10, Desc = "Invocas un meteoro que explota en una zona enorme." },
+}
 
 ----------------------------------------------------------------------
 -- Niveles de material para las armas y armaduras generadas
@@ -303,6 +316,32 @@ accessory("AmuletoGuardian", "Amuleto guardián", "📿", "Amulet", "Epico", 9, 
 accessory("AmuletoLunar", "Amuleto lunar", "📿", "Amulet", "Epico", 5, { Crit = 0.1, Speed = 2 }, nil, nil, "Muy raro de los lobos. Crítico y velocidad.")
 
 ----------------------------------------------------------------------
+-- MASCOTAS: te siguen a todas partes y dan una ventaja.
+-- Look describe cómo se dibuja (lo construye el cliente en Pets.lua).
+----------------------------------------------------------------------
+local function pet(id, name, icon, rarity, bonus, look, desc)
+	add({ Id = id, Name = name, Icon = icon, Rarity = rarity, Category = "Pet", Bonus = bonus, Look = look, Desc = desc })
+end
+pet("MascotaSlime", "Slimito", "🟢", "Comun", { Regen = 1 }, { Shape = "Ball", Color = Color3.fromRGB(90, 220, 110), Size = 1.6, Bounce = true, Glass = true }, "Un slime pequeñito y simpático.")
+pet("MascotaPollito", "Pollito", "🐤", "Comun", { Speed = 1 }, { Shape = "Ball", Color = Color3.fromRGB(255, 220, 70), Size = 1.3, Beak = true, Wings = true, Bounce = true }, "Corre detrás de ti sin parar.")
+pet("MascotaConejo", "Conejo saltarín", "🐰", "Comun", { Speed = 2 }, { Shape = "Ball", Color = Color3.fromRGB(240, 235, 230), Size = 1.5, Ears = "Long", Bounce = true }, "Salta y salta.")
+pet("MascotaGato", "Gato atigrado", "🐱", "PocoComun", { Crit = 0.04 }, { Shape = "Block", Color = Color3.fromRGB(235, 150, 60), Size = 1.5, Ears = "Cat", Tail = true }, "Afila tus golpes: más críticos.")
+pet("MascotaLobo", "Cachorro de lobo", "🐺", "PocoComun", { Damage = 0.06 }, { Shape = "Block", Color = Color3.fromRGB(95, 95, 115), Size = 1.8, Ears = "Cat", Tail = true }, "Pequeño, pero muy valiente.")
+pet("MascotaBuho", "Búho sabio", "🦉", "Raro", { XP = 0.15 }, { Shape = "Ball", Color = Color3.fromRGB(150, 110, 70), Size = 1.5, Beak = true, Wings = true, Float = true, BigEyes = true }, "Aprendes más rápido a su lado.")
+pet("MascotaHada", "Hada del bosque", "🧚", "Raro", { Regen = 3, MaxHealth = 30 }, { Shape = "Ball", Color = Color3.fromRGB(160, 255, 220), Size = 0.9, Wings = true, Float = true, Glow = true }, "Te cura poco a poco.")
+pet("MascotaDragon", "Dragoncito", "🐲", "Epico", { Damage = 0.12, Crit = 0.05 }, { Shape = "Block", Color = Color3.fromRGB(200, 50, 60), Size = 2, Wings = true, Tail = true, Horns = true, Float = true }, "Escupe chispas. Más daño y críticos.")
+pet("MascotaFenix", "Fénix", "🐦‍🔥", "Legendario", { Damage = 0.15, Regen = 4, XP = 0.1 }, { Shape = "Ball", Color = Color3.fromRGB(255, 140, 30), Size = 1.7, Beak = true, Wings = true, Float = true, Glow = true, Fire = true }, "Renace de sus cenizas.")
+pet("MascotaGolem", "Mini Golem", "🗿", "Legendario", { Defense = 12, MaxHealth = 80 }, { Shape = "Block", Color = Color3.fromRGB(120, 110, 100), Size = 2.2, Rock = true, Glow = true }, "Lo suelta el Golem Antiguo. Muy resistente.")
+
+-- Huevos: se abren desde la mochila. Weights = probabilidad de cada mascota.
+local function egg(id, name, icon, rarity, weights, price, desc)
+	add({ Id = id, Name = name, Icon = icon, Rarity = rarity, Category = "Egg", Weights = weights, Price = price, Desc = desc })
+end
+egg("HuevoComun", "Huevo moteado", "🥚", "PocoComun", { MascotaSlime = 30, MascotaPollito = 30, MascotaConejo = 25, MascotaGato = 9, MascotaLobo = 5, MascotaBuho = 1 }, 300, "¿Qué saldrá? Ábrelo desde la mochila.")
+egg("HuevoRaro", "Huevo brillante", "🪺", "Raro", { MascotaGato = 30, MascotaLobo = 30, MascotaBuho = 20, MascotaHada = 15, MascotaDragon = 4, MascotaFenix = 1 }, nil, "Lo sueltan enemigos élite y estrellas caídas.")
+egg("HuevoDragon", "Huevo de dragón", "🔥", "Epico", { MascotaHada = 30, MascotaDragon = 55, MascotaFenix = 15 }, nil, "Late como un corazón. Muy raro.")
+
+----------------------------------------------------------------------
 -- Funciones de ayuda
 ----------------------------------------------------------------------
 function Items.Get(id: string?)
@@ -356,6 +395,10 @@ function Items.Describe(item: any, upgrade: number?): { string }
 		table.insert(lines, string.format("Velocidad %.1f golpes/s · Alcance %d", 1 / wt.Cooldown, wt.Range))
 		if item.BonusCrit or wt.Crit then
 			table.insert(lines, Items.FormatStat("Crit", (item.BonusCrit or 0) + (wt.Crit or 0)))
+		end
+		local ab = Items.Abilities[item.WeaponType]
+		if ab then
+			table.insert(lines, string.format("Habilidad (E): %s %s", ab.Icon, ab.Name))
 		end
 	elseif item.Category == "Head" or item.Category == "Body" then
 		table.insert(lines, string.format("Defensa %d", math.floor(item.Defense * (1 + up * Items.UpgradeBonus))))

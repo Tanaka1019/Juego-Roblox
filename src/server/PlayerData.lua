@@ -43,13 +43,17 @@ local function defaultData()
 		XP = 0,
 		Gold = Config.StartingGold,
 		Inventory = { EspadaMadera = 1, PocionMenor = Config.StartingPotions, Bayas = 3 },
-		Equipped = { Weapon = "EspadaMadera", Head = "", Body = "", Ring = "", Amulet = "" },
+		Equipped = { Weapon = "EspadaMadera", Head = "", Body = "", Ring = "", Amulet = "", Pet = "" },
 		Upgrades = {},
 		Skills = {},
 		QuestIndex = 1,
 		QuestProgress = 0,
 		QuestAccepted = false,
 		Kills = 0,
+		Counters = {}, -- para los logros: Kills, Jefes, Fabricados...
+		Achievements = {}, -- logros conseguidos { Id = true }
+		Title = "", -- título que se ve sobre la cabeza
+		Daily = { Last = 0, Streak = 0 },
 	}
 end
 
@@ -144,6 +148,9 @@ function PlayerData.Sync(player: Player)
 	player:SetAttribute("QuestIndex", data.QuestIndex)
 	player:SetAttribute("QuestProgress", data.QuestProgress)
 	player:SetAttribute("QuestAccepted", data.QuestAccepted)
+	player:SetAttribute("Counters", HttpService:JSONEncode(data.Counters))
+	player:SetAttribute("Achievements", HttpService:JSONEncode(data.Achievements))
+	player:SetAttribute("Title", data.Title)
 
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then

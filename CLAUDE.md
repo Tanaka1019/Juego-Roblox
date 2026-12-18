@@ -27,6 +27,11 @@ del juego, los comentarios y la documentación van en **español**.
   ProximityPrompt etiquetados `Recoleccion`, pesca con token, cofres), `Inventory.lua` (equipar).
 - Para añadir un objeto: usa los ayudantes de `Items.lua`; el test rápido de referencias
   (drops, recetas, tienda) conviene repetirlo tras cambiar ids.
+- Más sistemas: `Party.lua` (grupos; `Party.Nearby` reparte recompensas en `Enemies.giveRewards`),
+  `Pets.lua` (huevos; las mascotas son objetos del hueco `Pet` y el cliente las dibuja con su `Look`),
+  `Achievements.lua` (contadores `data.Counters` con `Achievements.Add`, títulos, cartel sobre la
+  cabeza, recompensa diaria), `Events.lua` (lluvia de estrellas). Élites en `Enemies.spawnEnemy`.
+  Las habilidades E por tipo de arma están en `Combat.lua` (`Abilities`) e `Items.Abilities`.
 - Interfaz: todo el estilo sale de `src/client/UI.lua` (colores `UI.Colors`, fuentes `UI.Fonts`,
   `UI.window`, `UI.panel`, `UI.parchment`, `UI.button`, `UI.tabs`, `UI.itemSlot`). Úsalo en ventanas nuevas.
 - El servidor valida todo lo que llega por RemoteEvents (distancia al NPC, nivel, oro, cooldowns).

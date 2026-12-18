@@ -11,6 +11,8 @@ local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local Quests = require(script.Parent.Quests)
 local Stats = require(script.Parent.Stats)
+local Party = require(script.Parent.Party)
+local Achievements = require(script.Parent.Achievements)
 
 local Enemies = {}
 
@@ -38,6 +40,8 @@ export type Enemy = {
 	Dead: boolean,
 	Moving: boolean,
 	Busy: boolean,
+	StunUntil: number,
+	Elite: boolean,
 }
 
 local alive: { Enemy } = {}
@@ -323,8 +327,8 @@ local function makeHealthBar(root: BasePart, def: any, offset: number): Frame
 	label.BackgroundTransparency = 1
 	label.Text = string.format("%s  Nv %d", def.Name, def.Level)
 	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
-	label.TextColor3 = def.Boss and Color3.fromRGB(255, 120, 80) or Color3.fromRGB(255, 255, 255)
+	label.Font = Enum.Font.Fondamento
+	label.TextColor3 = def.Boss and Color3.fromRGB(255, 120, 80) or (def.Elite and Color3.fromRGB(255, 215, 80) or Color3.fromRGB(255, 255, 255))
 	label.TextStrokeTransparency = 0.2
 	label.Parent = gui
 
@@ -334,6 +338,10 @@ local function makeHealthBar(root: BasePart, def: any, offset: number): Frame
 	back.BackgroundColor3 = Color3.fromRGB(30, 20, 20)
 	back.BorderSizePixel = 0
 	back.Parent = gui
+	local edge = Instance.new("UIStroke")
+	edge.Color = def.Elite and Color3.fromRGB(255, 210, 90) or Color3.fromRGB(150, 108, 46)
+	edge.Thickness = 1.5
+	edge.Parent = back
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 4)
 	corner.Parent = back
@@ -460,6 +468,40 @@ local function spawnEnemy(kind: string, group: any)
 		groundOffset, hitRadius = Builders[kind](root)
 	end
 
+	-- ¿Sale élite? Dorado, más grande, más fuerte y con mejor botín
+	local elite = not def.Boss and rng:NextNumber() < Config.Elite.Chance
+	if elite then
+		local e = Config.Elite
+		local d = table.clone(def)
+		d.Name = "⭐ " .. def.Name .. " élite"
+		d.Elite = true
+		d.Health = def.Health * e.Health
+		d.Damage = math.floor(def.Damage * e.Damage)
+		d.XP = def.XP * e.Rewards
+		d.Gold = { def.Gold[1] * e.Rewards, def.Gold[2] * e.Rewards }
+		local drops = table.clone(def.Drops or {})
+		table.insert(drops, { "HuevoRaro", e.EggChance, 1, 1 })
+		d.Drops = drops
+		def = d
+		m:ScaleTo(1.35)
+		groundOffset *= 1.35
+		hitRadius *= 1.35
+		local glow = Instance.new("Highlight")
+		glow.FillColor = Color3.fromRGB(255, 200, 60)
+		glow.FillTransparency = 0.7
+		glow.OutlineColor = Color3.fromRGB(255, 230, 120)
+		glow.Parent = m
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 220, 90))
+		sparkle.LightEmission = 1
+		sparkle.Size = NumberSequence.new(0.35, 0)
+		sparkle.Lifetime = NumberRange.new(0.8, 1.5)
+		sparkle.Rate = 12
+		sparkle.Speed = NumberRange.new(1, 3)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Parent = root
+	end
+
 	local enemy: Enemy = {
 		Kind = kind,
 		Def = def,
@@ -484,6 +526,8 @@ local function spawnEnemy(kind: string, group: any)
 		Dead = false,
 		Moving = false,
 		Busy = false,
+		StunUntil = 0,
+		Elite = elite,
 	}
 	setPose(enemy, 0)
 	m.Parent = folder
@@ -493,21 +537,37 @@ end
 local function giveRewards(enemy: Enemy)
 	local now = os.clock()
 	local def = enemy.Def
+	-- quienes ayudaron + sus compañeros de grupo que estén cerca
+	local recipients: { [Player]: boolean } = {}
 	for player, t in enemy.Damagers do
 		if player.Parent and now - t <= CREDIT_TIME then
-			local s = Stats.Get(player)
-			local gold = math.floor(rng:NextInteger(def.Gold[1], def.Gold[2]) * (1 + s.Gold))
-			local xp = math.floor(def.XP * (1 + s.XP))
-			PlayerData.AddGold(player, gold)
-			PlayerData.AddXP(player, xp)
-			Remotes.Send(player, string.format("+%d XP   +%d oro", xp, gold), Color3.fromRGB(255, 220, 120))
-			-- botín: cada jugador que ayudó tira sus propios dados
-			for _, drop in def.Drops or {} do
-				if rng:NextNumber() < drop[2] then
-					PlayerData.AddItem(player, drop[1], rng:NextInteger(drop[3], drop[4]))
-				end
+			recipients[player] = true
+			for _, mate in Party.Nearby(player, enemy.Position) do
+				recipients[mate] = true
 			end
-			Quests.OnKill(player, enemy.Kind)
+		end
+	end
+	for player in recipients do
+		local s = Stats.Get(player)
+		local mates = #Party.Nearby(player, enemy.Position)
+		local gold = math.floor(rng:NextInteger(def.Gold[1], def.Gold[2]) * (1 + s.Gold))
+		local xp = math.floor(def.XP * (1 + s.XP) * (1 + mates * Config.Party.BonusPerMember))
+		PlayerData.AddGold(player, gold)
+		PlayerData.AddXP(player, xp)
+		Remotes.Send(player, string.format("+%d XP   +%d oro%s", xp, gold, mates > 0 and "   (bonus de grupo)" or ""), Color3.fromRGB(255, 220, 120))
+		-- botín: cada jugador tira sus propios dados
+		for _, drop in def.Drops or {} do
+			if rng:NextNumber() < drop[2] then
+				PlayerData.AddItem(player, drop[1], rng:NextInteger(drop[3], drop[4]))
+			end
+		end
+		Quests.OnKill(player, enemy.Kind)
+		Achievements.Add(player, "Kills")
+		if def.Boss then
+			Achievements.Add(player, "Jefes")
+		end
+		if enemy.Elite then
+			Achievements.Add(player, "Elites")
 		end
 	end
 end
@@ -599,6 +659,32 @@ function Enemies.Damage(enemy: Enemy, amount: number, attacker: Player?, crit: b
 	if enemy.Health <= 0 then
 		kill(enemy)
 	end
+end
+
+-- Deja al enemigo quieto unos segundos (los jefes, la mitad)
+function Enemies.Stun(enemy: Enemy, seconds: number)
+	if enemy.Dead then
+		return
+	end
+	local t = enemy.Def.Boss and seconds * 0.5 or seconds
+	enemy.StunUntil = math.max(enemy.StunUntil, os.clock() + t)
+	enemy.Model:SetAttribute("StunUntil", workspace:GetServerTimeNow() + t)
+	-- estrellitas sobre la cabeza
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Aturdido"
+	gui.Size = UDim2.fromOffset(60, 30)
+	gui.StudsOffset = Vector3.new(0, enemy.Root.Size.Y / 2 + 2.5, 0)
+	gui.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Text = "💫💫"
+	label.Parent = gui
+	gui.Parent = enemy.Root
+	task.delay(t, function()
+		gui:Destroy()
+	end)
 end
 
 ----------------------------------------------------------------------
@@ -701,7 +787,7 @@ local function moveToward(enemy: Enemy, goal: Vector3, speed: number, dt: number
 end
 
 local function update(enemy: Enemy, dt: number, now: number)
-	if enemy.Dead or enemy.Busy then
+	if enemy.Dead or enemy.Busy or now < enemy.StunUntil then
 		return
 	end
 	local def = enemy.Def

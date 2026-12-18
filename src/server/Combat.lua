@@ -10,6 +10,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local Stats = require(script.Parent.Stats)
+local Pets = require(script.Parent.Pets)
 local Enemies = require(script.Parent.Enemies)
 
 local Combat = {}
@@ -398,53 +399,270 @@ function Combat.GiveWeapon(player: Player)
 end
 
 ----------------------------------------------------------------------
--- Habilidad: golpe giratorio
+-- Habilidades especiales (tecla E): una distinta para cada tipo de arma
 ----------------------------------------------------------------------
+local function fxPart(props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	p.Parent = workspace
+	return p
+end
+
+-- Anillo de energía que se expande por el suelo
+local function shockwave(center: Vector3, radius: number, color: Color3, frames: number?)
+	local n = frames or 12
+	local ring = fxPart({
+		Shape = Enum.PartType.Cylinder,
+		Color = color,
+		Transparency = 0.3,
+		Size = Vector3.new(0.4, 2, 2),
+		CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.rad(90)),
+	})
+	task.spawn(function()
+		for i = 1, n do
+			local d = radius * 2 * i / n
+			ring.Size = Vector3.new(0.4, d, d)
+			ring.Transparency = 0.3 + i * (0.7 / n)
+			task.wait(1 / 30)
+		end
+		ring:Destroy()
+	end)
+end
+
+local function fadeOut(part: BasePart, time: number)
+	task.spawn(function()
+		local steps = math.max(1, math.floor(time * 30))
+		local start = part.Transparency
+		for i = 1, steps do
+			part.Transparency = start + (1 - start) * i / steps
+			task.wait(1 / 30)
+		end
+		part:Destroy()
+	end)
+end
+
+local function hitAll(player: Player, list: { any }, mult: number, max: number?)
+	local hits = 0
+	for _, enemy in list do
+		local dmg, crit = rollDamage(player, mult)
+		Enemies.Damage(enemy, dmg, player, crit)
+		hits += 1
+		if max and hits >= max then
+			break
+		end
+	end
+	return hits
+end
+
+-- Punto donde caen la lluvia de flechas y el meteoro: el enemigo de delante o 25 studs más allá
+local function aimPoint(root: BasePart): Vector3
+	local target = findTarget(root, 70, 0.3)
+	if target then
+		return target.Position
+	end
+	return root.Position + flat(root.CFrame.LookVector).Unit * 25
+end
+
+local Abilities = {}
+
+function Abilities.Espada(player: Player, root: BasePart, item: any)
+	shockwave(root.Position - Vector3.new(0, 2.5, 0), 14, Color3.fromRGB(120, 220, 255))
+	playSound(root, "rbxasset://sounds/swordlunge.wav", 0.8)
+	Remotes.Events.CameraShake:FireAllClients(root.Position, 0.3)
+	hitAll(player, Enemies.GetInRadius(root.Position, 14), 1.8)
+end
+
+function Abilities.Hacha(player: Player, root: BasePart, item: any)
+	local look = flat(root.CFrame.LookVector).Unit
+	local list = {}
+	for _, enemy in Enemies.GetInRadius(root.Position, 15) do
+		local offset = flat(enemy.Position - root.Position)
+		if offset.Magnitude < 3 or offset.Unit:Dot(look) > 0.15 then
+			table.insert(list, enemy)
+		end
+	end
+	-- media luna de energía
+	local arc = fxPart({
+		Size = Vector3.new(26, 0.4, 10),
+		Color = item.Color or Color3.fromRGB(255, 150, 80),
+		Transparency = 0.25,
+		CFrame = CFrame.lookAt(root.Position + look * 8 - Vector3.new(0, 1, 0), root.Position + look * 20 - Vector3.new(0, 1, 0)),
+	})
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = arc
+	fadeOut(arc, 0.35)
+	playSound(root, "rbxasset://sounds/swordslash.wav", 1, 0.55)
+	Remotes.Events.CameraShake:FireAllClients(root.Position, 0.45)
+	hitAll(player, list, 3)
+end
+
+function Abilities.Lanza(player: Player, root: BasePart, item: any)
+	local look = flat(root.CFrame.LookVector).Unit
+	local from = root.Position
+	-- no atravesar paredes: mira si hay algo delante
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { root.Parent :: Instance, workspace:FindFirstChild("Enemigos") :: Instance }
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local hit = workspace:Raycast(from, look * 18, params)
+	local dist = hit and math.max(0, (hit.Position - from).Magnitude - 3) or 18
+	local to = from + look * dist
+	root.CFrame = CFrame.lookAt(to, to + look)
+	local beam = fxPart({
+		Size = Vector3.new(1.2, 1.2, dist + 2),
+		Color = Color3.fromRGB(255, 240, 140),
+		Transparency = 0.2,
+		CFrame = CFrame.lookAt((from + to) / 2, to),
+	})
+	fadeOut(beam, 0.3)
+	Stats.SetInvulnerable(player, 0.4)
+	playSound(root, "rbxasset://sounds/swordlunge.wav", 0.9, 1.3)
+	local list = {}
+	for _, enemy in Enemies.GetInRadius((from + to) / 2, dist / 2 + 4) do
+		-- distancia del enemigo a la línea recorrida
+		local p = flat(enemy.Position - from)
+		local along = math.clamp(p:Dot(look), 0, dist)
+		if (p - look * along).Magnitude <= enemy.HitRadius + 4 then
+			table.insert(list, enemy)
+		end
+	end
+	hitAll(player, list, 2.4)
+end
+
+function Abilities.Martillo(player: Player, root: BasePart, item: any)
+	local center = root.Position - Vector3.new(0, 2.8, 0)
+	shockwave(center, 20, Color3.fromRGB(255, 120, 40), 14)
+	task.delay(0.1, function()
+		shockwave(center, 14, Color3.fromRGB(255, 200, 80), 10)
+	end)
+	-- rocas que saltan del suelo
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2
+		local rock = fxPart({
+			Material = Enum.Material.Slate,
+			Color = Color3.fromRGB(110, 95, 80),
+			Size = Vector3.new(2, 3, 2) * (0.7 + (i % 3) * 0.3),
+			CFrame = CFrame.new(center + Vector3.new(math.cos(a) * 9, 0.5, math.sin(a) * 9)) * CFrame.Angles(0.4, a, 0.3),
+		})
+		task.delay(1.2, function()
+			fadeOut(rock, 0.4)
+		end)
+	end
+	playSound(root, "rbxasset://sounds/swordslash.wav", 1, 0.4)
+	Remotes.Events.CameraShake:FireAllClients(root.Position, 0.8)
+	local list = Enemies.GetInRadius(root.Position, 20)
+	hitAll(player, list, 2.2)
+	for _, enemy in list do
+		Enemies.Stun(enemy, 2.5)
+	end
+end
+
+function Abilities.Daga(player: Player, root: BasePart, item: any)
+	local target = findTarget(root, 16, -1)
+	if not target then
+		Remotes.Send(player, "No hay ningún enemigo cerca.", Color3.fromRGB(200, 200, 200))
+		return false
+	end
+	-- aparece detrás del enemigo
+	local behind = target.Position + target.Facing * -(target.HitRadius + 3)
+	behind = Vector3.new(behind.X, root.Position.Y, behind.Z)
+	root.CFrame = CFrame.lookAt(behind, Vector3.new(target.Position.X, behind.Y, target.Position.Z))
+	Stats.SetInvulnerable(player, 0.9)
+	local smoke = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 5, Color = Color3.fromRGB(60, 30, 90), Transparency = 0.3, Position = behind })
+	fadeOut(smoke, 0.4)
+	task.spawn(function()
+		for _ = 1, 5 do
+			if target.Dead or not player.Parent then
+				return
+			end
+			local s = Stats.Get(player)
+			local dmg = math.floor(s.Damage * s.DamageMult * 0.9 * Config.CritMultiplier * rng:NextNumber(0.9, 1.1))
+			Enemies.Damage(target, math.max(1, dmg), player, true)
+			playSound(root, "rbxasset://sounds/swordslash.wav", 0.5, 1.6)
+			task.wait(0.12)
+		end
+	end)
+	return true
+end
+
+function Abilities.Arco(player: Player, root: BasePart, item: any)
+	local point = aimPoint(root)
+	local marker = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 28, 28), Color = Color3.fromRGB(255, 230, 120), Transparency = 0.6, CFrame = CFrame.new(point - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90)) })
+	task.delay(1.4, function()
+		fadeOut(marker, 0.3)
+	end)
+	for wave = 0, 2 do
+		task.delay(0.35 + wave * 0.4, function()
+			for _ = 1, 8 do
+				local offset = Vector3.new(rng:NextNumber(-12, 12), 0, rng:NextNumber(-12, 12))
+				local to = point + offset
+				Remotes.Events.Projectile:FireAllClients("Flecha", to + Vector3.new(rng:NextNumber(-6, 6), 45, rng:NextNumber(-6, 6)), to, 0.3, item.Color)
+			end
+			task.wait(0.3)
+			if player.Parent then
+				hitAll(player, Enemies.GetInRadius(point, 14), 0.9)
+			end
+		end)
+	end
+	playSound(root, "rbxasset://sounds/swordlunge.wav", 0.6, 1.7)
+end
+
+function Abilities.Baculo(player: Player, root: BasePart, item: any)
+	local point = aimPoint(root)
+	local marker = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 32, 32), Color = Color3.fromRGB(255, 90, 40), Transparency = 0.55, CFrame = CFrame.new(point - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90)) })
+	Remotes.Events.Projectile:FireAllClients("Meteoro", point + Vector3.new(-20, 70, -10), point, 1, Color3.fromRGB(255, 120, 40))
+	task.delay(1, function()
+		marker:Destroy()
+		local ball = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 6, Color = Color3.fromRGB(255, 150, 60), Transparency = 0.1, Position = point })
+		task.spawn(function()
+			for i = 1, 12 do
+				ball.Size = Vector3.one * (6 + i * 2.5)
+				ball.Transparency = 0.1 + i * 0.075
+				task.wait(1 / 30)
+			end
+			ball:Destroy()
+		end)
+		shockwave(point - Vector3.new(0, 2.5, 0), 16, Color3.fromRGB(255, 90, 30))
+		Remotes.Events.CameraShake:FireAllClients(point, 1)
+		Remotes.Events.GatherFX:FireAllClients(point, Color3.fromRGB(255, 140, 50))
+		if player.Parent then
+			hitAll(player, Enemies.GetInRadius(point, 16), 3.5)
+		end
+	end)
+end
+
 local function useAbility(player: Player)
 	local data = PlayerData.Get(player)
 	local character, root = getCharacter(player)
 	if not data or not character or not root then
 		return
 	end
-	local ability = Config.Ability
-	if data.Level < ability.UnlockLevel then
-		Remotes.Send(player, string.format("Desbloqueas %s en el nivel %d.", ability.Name, ability.UnlockLevel), Color3.fromRGB(200, 200, 200))
+	local unlock = Config.Ability.UnlockLevel
+	if data.Level < unlock then
+		Remotes.Send(player, string.format("Desbloqueas tu habilidad especial en el nivel %d.", unlock), Color3.fromRGB(200, 200, 200))
 		return
 	end
+	local weaponType = Stats.Get(player).WeaponType
+	local ability = Items.Abilities[weaponType] or Items.Abilities.Espada
 	local now = os.clock()
 	if now - (lastAbility[player] or 0) < ability.Cooldown then
 		return
 	end
-	lastAbility[player] = now
-	player:SetAttribute("AbilityReadyAt", workspace:GetServerTimeNow() + ability.Cooldown)
-
-	local ring = Instance.new("Part")
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanQuery = false
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Material = Enum.Material.Neon
-	ring.Color = Color3.fromRGB(120, 220, 255)
-	ring.Transparency = 0.3
-	ring.Size = Vector3.new(0.4, 2, 2)
-	ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Parent = workspace
-	task.spawn(function()
-		for i = 1, 12 do
-			local d = ability.Radius * 2 * i / 12
-			ring.Size = Vector3.new(0.4, d, d)
-			ring.Transparency = 0.3 + i * 0.055
-			task.wait(1 / 30)
-		end
-		ring:Destroy()
-	end)
-	playSound(root, "rbxasset://sounds/swordlunge.wav", 0.8)
-	Remotes.Events.CameraShake:FireAllClients(root.Position, 0.3)
-
-	for _, enemy in Enemies.GetInRadius(root.Position, ability.Radius) do
-		local dmg, crit = rollDamage(player, ability.DamageMultiplier)
-		Enemies.Damage(enemy, dmg, player, crit)
+	local fn = Abilities[weaponType] or Abilities.Espada
+	if fn(player, root, Items.Get(data.Equipped.Weapon) or {}) == false then
+		return -- no se pudo usar (por ejemplo, sin objetivo): no gasta el tiempo de espera
 	end
+	lastAbility[player] = now
+	player:SetAttribute("AbilityCooldown", ability.Cooldown)
+	player:SetAttribute("AbilityReadyAt", workspace:GetServerTimeNow() + ability.Cooldown)
 end
 
 ----------------------------------------------------------------------
@@ -554,7 +772,13 @@ function Combat.Start()
 	Remotes.Events.UseAbility.OnServerEvent:Connect(useAbility)
 	Remotes.Events.UsePotion.OnServerEvent:Connect(quickPotion)
 	Remotes.Events.UseItem.OnServerEvent:Connect(function(player, itemId)
-		if type(itemId) == "string" then
+		if type(itemId) ~= "string" then
+			return
+		end
+		local item = Items.Get(itemId)
+		if item and item.Category == "Egg" then
+			Pets.Hatch(player, itemId)
+		else
 			Combat.Consume(player, itemId)
 		end
 	end)

@@ -35,7 +35,7 @@ end
 
 local function slotOf(item: any): string?
 	local c = item.Category
-	if c == "Weapon" or c == "Head" or c == "Body" or c == "Ring" or c == "Amulet" then
+	if c == "Weapon" or c == "Head" or c == "Body" or c == "Ring" or c == "Amulet" or c == "Pet" then
 		return c
 	end
 	return nil
@@ -152,8 +152,8 @@ local function showDetails()
 				Remotes.EquipItem:FireServer(item.Id)
 			end
 		end
-	elseif item.Category == "Food" or item.Category == "Potion" then
-		text = item.Category == "Food" and "Comer" or "Beber"
+	elseif item.Category == "Food" or item.Category == "Potion" or item.Category == "Egg" then
+		text = item.Category == "Food" and "Comer" or (item.Category == "Egg" and "🥚 Abrir" or "Beber")
 		action = function()
 			Remotes.UseItem:FireServer(item.Id)
 		end
@@ -187,21 +187,21 @@ local function refreshGrid()
 
 	if currentTab == "Equipo" then
 		for i, slot in Items.Slots do
-			local holder = UI.new("Frame", { Size = UDim2.fromOffset(64, 84), BackgroundTransparency = 1, LayoutOrder = i, Parent = equippedRow })
+			local holder = UI.new("Frame", { Size = UDim2.fromOffset(58, 84), BackgroundTransparency = 1, LayoutOrder = i, Parent = equippedRow })
 			local item = Items.Get(equipped[slot])
 			local slotButton
 			if item then
-				slotButton = UI.itemSlot(item, nil, Items.RarityColor(item), { Parent = holder })
+				slotButton = UI.itemSlot(item, nil, Items.RarityColor(item), { Size = UDim2.fromOffset(58, 58), Parent = holder })
 				slotButton.Activated:Connect(function()
 					selectedId = item.Id
 					showDetails()
 				end)
 			else
-				slotButton = UI.new("Frame", { Size = UDim2.fromOffset(64, 64), BackgroundColor3 = UI.Colors.Inset, BackgroundTransparency = 0.3, Parent = holder }, { UI.corner(8), UI.stroke(UI.Colors.GoldDark, 1.5) })
+				slotButton = UI.new("Frame", { Size = UDim2.fromOffset(58, 58), BackgroundColor3 = UI.Colors.Inset, BackgroundTransparency = 0.3, Parent = holder }, { UI.corner(8), UI.stroke(UI.Colors.GoldDark, 1.5) })
 			end
 			UI.label({
 				Size = UDim2.new(1, 0, 0, 16),
-				Position = UDim2.fromOffset(0, 67),
+				Position = UDim2.fromOffset(-4, 61),
 				Text = Items.SlotNames[slot],
 				TextXAlignment = Enum.TextXAlignment.Center,
 				TextColor3 = UI.Colors.Muted,
@@ -316,11 +316,99 @@ local function refreshCharacter()
 	line("Sube los oficios recolectando, pescando, forjando, cocinando y con la alquimia.", UI.Colors.Muted, 32)
 end
 
+----------------------------------------------------------------------
+-- Pestaña de logros y títulos
+----------------------------------------------------------------------
+local COUNTER_NAMES = { Kills = "Enemigos", Elites = "Élites", Jefes = "Jefes", Nivel = "Nivel", Fabricados = "Fabricados", Mejoras = "Mejoras", Peces = "Peces", Recogidos = "Recogidos", Cofres = "Cofres", Estrellas = "Estrellas", Mascotas = "Huevos", Grupos = "Grupos", Dias = "Días" }
+
+local function refreshAchievements()
+	clear(character)
+	local done = PlayerState.Decode("Achievements")
+	local counters = PlayerState.Decode("Counters")
+	local current = player:GetAttribute("Title") or ""
+	local total, got = #Config.Achievements, 0
+	for _, ach in Config.Achievements do
+		if done[ach.Id] then
+			got += 1
+		end
+	end
+	UI.label({
+		Size = UDim2.new(1, -10, 0, 24),
+		Text = string.format("🏆 Logros: %d / %d   ·   Título: %s", got, total, current ~= "" and ("«" .. current .. "»") or "ninguno"),
+		Font = UI.Fonts.Heading,
+		TextColor3 = UI.Colors.Gold,
+		LayoutOrder = 0,
+		Parent = character,
+	})
+	for i, ach in Config.Achievements do
+		local unlocked = done[ach.Id] == true
+		local value = ach.Counter == "Nivel" and (player:GetAttribute("Level") or 1) or (counters[ach.Counter] or 0)
+		local row = UI.new("Frame", {
+			Size = UDim2.new(1, -10, 0, 56),
+			BackgroundColor3 = unlocked and Color3.fromRGB(96, 72, 34) or UI.Colors.PanelLight,
+			LayoutOrder = i,
+			Parent = character,
+		}, { UI.corner(8), UI.stroke(unlocked and UI.Colors.Gold or UI.Colors.GoldDark, unlocked and 2 or 1) })
+		UI.label({
+			Size = UDim2.fromOffset(44, 44),
+			Position = UDim2.fromOffset(6, 6),
+			Text = unlocked and ach.Icon or "🔒",
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Parent = row,
+		})
+		UI.label({
+			Size = UDim2.new(1, -190, 0, 22),
+			Position = UDim2.fromOffset(56, 5),
+			Text = ach.Name .. "  —  título «" .. ach.Title .. "»",
+			Font = UI.Fonts.Heading,
+			TextColor3 = unlocked and UI.Colors.Gold or UI.Colors.Text,
+			Parent = row,
+		})
+		local _, fill, text = UI.bar(UI.Colors.Gold, { Size = UDim2.new(1, -190, 0, 16), Position = UDim2.fromOffset(56, 32), Parent = row })
+		fill.Size = UDim2.fromScale(math.clamp(value / ach.Goal, 0, 1), 1)
+		text.Text = string.format("%s: %d / %d", COUNTER_NAMES[ach.Counter] or ach.Counter, math.min(value, ach.Goal), ach.Goal)
+		if unlocked then
+			local using = current == ach.Title
+			local b = UI.button({
+				Size = UDim2.fromOffset(120, 36),
+				Position = UDim2.new(1, -128, 0, 10),
+				Text = using and "Quitar título" or "Usar título",
+				BackgroundColor3 = using and UI.Colors.Bad or UI.Colors.Good,
+				Parent = row,
+			})
+			b.Activated:Connect(function()
+				Remotes.SetTitle:FireServer(using and "" or ach.Id)
+			end)
+		else
+			local reward = ach.Gold and ("💰 " .. ach.Gold) or ""
+			if ach.Item then
+				local item = Items.Get(ach.Item)
+				reward ..= item and ("  " .. item.Icon) or ""
+			end
+			UI.label({
+				Size = UDim2.fromOffset(120, 22),
+				Position = UDim2.new(1, -128, 0, 17),
+				Text = reward,
+				TextXAlignment = Enum.TextXAlignment.Right,
+				TextColor3 = UI.Colors.Gold,
+				Font = UI.Fonts.Heading,
+				Parent = row,
+			})
+		end
+	end
+end
+
 local function refresh()
 	if not window or not window.Visible then
 		return
 	end
-	if currentTab == "Personaje" then
+	if currentTab == "Logros" then
+		grid.Visible = false
+		details.Visible = false
+		equippedRow.Visible = false
+		character.Visible = true
+		refreshAchievements()
+	elseif currentTab == "Personaje" then
 		grid.Visible = false
 		details.Visible = false
 		equippedRow.Visible = false
@@ -345,9 +433,9 @@ end
 
 function InventoryUI.Start(gui: ScreenGui)
 	local content
-	window, content = UI.window(gui, "🎒 Mochila", Vector2.new(660, 500))
+	window, content = UI.window(gui, "🎒 Mochila", Vector2.new(700, 520))
 
-	selectTab = UI.tabs(content, { "Equipo", "Materiales", "Consumibles", "Personaje" }, function(name)
+	selectTab = UI.tabs(content, { "Equipo", "Materiales", "Consumibles", "Personaje", "Logros" }, function(name)
 		currentTab = name
 		selectedId = nil
 		refresh()
@@ -359,7 +447,7 @@ function InventoryUI.Start(gui: ScreenGui)
 		BackgroundTransparency = 1,
 		Parent = content,
 	}, {
-		UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 
 	grid = UI.new("ScrollingFrame", {
@@ -402,7 +490,7 @@ function InventoryUI.Start(gui: ScreenGui)
 		UI.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 
-	PlayerState.OnChange({ "Inventory", "Equipped", "Upgrades", "Level", "Skills", "Buffs", "Stats" }, refresh)
+	PlayerState.OnChange({ "Inventory", "Equipped", "Upgrades", "Level", "Skills", "Buffs", "Stats", "Achievements", "Counters", "Title" }, refresh)
 	selectTab("Equipo")
 	-- el tiempo de las mejoras activas baja cada segundo
 	task.spawn(function()
