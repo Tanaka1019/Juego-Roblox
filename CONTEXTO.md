@@ -48,6 +48,14 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
    con la G (compartís experiencia, oro, botín y misiones), 10 mascotas que salen de huevos,
    enemigos élite dorados, evento de lluvia de estrellas, 19 logros con títulos sobre la cabeza y
    recompensa diaria.
+7. **Mundo rehecho para que no parezca de piezas** (rama `graficos-mejorados`) — terreno generado
+   con ruido (colinas, montañas nevadas en el borde, lago con playa, caminos de tierra, plaza de losas),
+   robles con tronco y ramas, pinos de cono, rocas de terreno, casas de dos pisos con entramado y tejas,
+   herrería con forja de piedra, molino de piedra con aspas de celosía, puestos de mercado y pozo,
+   NPC con cuerpo R15 animado, columnas de tambores en las ruinas y pilares de sillería en la guarida.
+   Las piezas de vegetación están en `Props.lua` y la recolección las usa también.
+   `DevTools.lua` (solo en Studio): muestra los errores en pantalla y hace un recorrido de cámara
+   (F7 siguiente vista, F8 recorrido automático, F6 cámara normal) para revisar el mapa rápido.
 
 ## Mapa del código
 
@@ -55,7 +63,9 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
 | --- | --- |
 | `src/shared/Config.lua` | Números del juego: niveles, enemigos, zonas, misiones, recolección, cofres, logros, recompensa diaria, élites, estrellas, grupos |
 | `src/shared/Items.lua` | Todos los objetos, mascotas, huevos, recetas, habilidades de arma y mejoras |
-| `src/server/World.lua` | Construye el mapa, NPCs, estaciones y luces |
+| `src/server/World.lua` | Construye el terreno, el mapa, NPCs, estaciones y luces |
+| `src/server/Props.lua` | Árboles, pinos, arbustos y rocas (los usan World y Gathering) |
+| `src/server/DevTools.lua`, `src/client/DevTools.lua` | Solo en Studio: errores en pantalla y recorrido de cámara F6/F7/F8 |
 | `src/server/PlayerData.lua` | Datos de cada jugador y guardado (versión 2, migra la versión 1) |
 | `src/server/Stats.lua` | Daño, defensa, vida, velocidad, crítico... a partir del equipo |
 | `src/server/Combat.lua` | Armas, ataques, habilidades E, comida, pociones y esquiva |
@@ -72,6 +82,7 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
 
 ## Ideas para seguir
 
-- Probarlo en Roblox Studio y corregir lo que falle (es lo más importante ahora).
+- Probado en Studio el 18/12/2026: arranca sin errores (solo el aviso de DataStore por no estar publicado).
+- Pendiente de lo visual: enemigos (siguen siendo de bloques), robles algo redondos, cerezos muy rosas.
 - Sonidos y música (hay que elegir los audios en la Caja de herramientas de Studio y poner sus ids).
 - Nuevas zonas y jefes, mazmorras para el grupo, comercio entre jugadores, monturas.

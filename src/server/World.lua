@@ -342,7 +342,7 @@ local function buildTerrain()
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(118, 114, 108))
 	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(86, 84, 86))
 	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(48, 44, 46))
-	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromRGB(150, 140, 126))
+	terrain:SetMaterialColor(Enum.Material.Pavement, Color3.fromRGB(136, 126, 112))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(196, 180, 140))
 	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromRGB(235, 240, 245))
 	terrain:SetMaterialColor(Enum.Material.CrackedLava, Color3.fromRGB(230, 90, 40))
@@ -1066,20 +1066,56 @@ end
 local function stall(pos: Vector3, lookAt: Vector3, colorA: Color3, colorB: Color3, goods: { Color3 }, parent: Instance)
 	local m = model("Puesto", parent)
 	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
-	part({ Name = "Mostrador", Size = Vector3.new(8, 3, 3), CFrame = cf * CFrame.new(0, 1.5, 0), Color = C.WoodLight, Material = Enum.Material.WoodPlanks }, m)
+	-- mostrador de tablas con patas
+	part({ Name = "Mostrador", Size = Vector3.new(8, 0.4, 3), CFrame = cf * CFrame.new(0, 3, 0), Color = Color3.fromRGB(122, 88, 60), Material = Enum.Material.WoodPlanks }, m)
+	part({ Name = "Frente", Size = Vector3.new(8, 2.6, 0.3), CFrame = cf * CFrame.new(0, 1.5, -1.35), Color = Color3.fromRGB(104, 74, 50), Material = Enum.Material.WoodPlanks }, m)
+	-- postes y toldo de tela con borde de picos
 	for _, x in { -3.8, 3.8 } do
-		for _, z in { -1.4, 3 } do
-			part({ Name = "Poste", Size = Vector3.new(0.4, 8, 0.4), CFrame = cf * CFrame.new(x, 4, z), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+		for _, z in { -1.4, 1.6 } do
+			part({ Name = "Poste", Size = Vector3.new(0.45, 8, 0.45), CFrame = cf * CFrame.new(x, 4, z), Color = TIMBER, Material = Enum.Material.Wood }, m)
 		end
 	end
+	local awning = cf * CFrame.new(0, 8, 0.1) * CFrame.Angles(math.rad(-16), 0, 0)
 	for i = 0, 5 do
-		deco({ Name = "Toldo", Size = Vector3.new(1.45, 0.25, 6.2), CFrame = cf * CFrame.new(-3.6 + i * 1.44, 8.1, 0.8) * CFrame.Angles(math.rad(-14), 0, 0), Color = i % 2 == 0 and colorA or colorB, Material = Enum.Material.Fabric }, m)
+		local stripe = awning * CFrame.new(-3.75 + i * 1.5, 0, 0)
+		local color = i % 2 == 0 and colorA or colorB
+		deco({ Name = "Toldo", Size = Vector3.new(1.5, 0.15, 4.6), CFrame = stripe, Color = color, Material = Enum.Material.Fabric }, m)
+		deco({ ClassName = "WedgePart", Name = "Pico", Size = Vector3.new(0.1, 0.7, 1.5), CFrame = stripe * CFrame.new(0, -0.4, -2.3) * CFrame.Angles(0, math.rad(90), math.rad(180)), Color = color, Material = Enum.Material.Fabric }, m)
 	end
-	for i, color in goods do
-		deco({ Name = "Producto", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, CFrame = cf * CFrame.new(-3 + (i - 1) * 1.2, 3.45, rng:NextNumber(-0.6, 0.6)), Color = color, Material = Enum.Material.SmoothPlastic }, m)
+	-- cestas con productos (muchas piezas pequeñas)
+	for c = 0, 2 do
+		local basket = cf * CFrame.new(-2.6 + c * 2.6, 3.55, 0.1)
+		deco({ Name = "Cesta", Size = Vector3.new(2.2, 0.7, 1.8), CFrame = basket, Color = Color3.fromRGB(150, 112, 66), Material = Enum.Material.Fabric }, m)
+		local color = goods[(c % #goods) + 1]
+		for _ = 1, 9 do
+			deco({ Name = "Producto", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(0.45, 0.6), CFrame = basket * CFrame.new(rng:NextNumber(-0.8, 0.8), 0.45 + rng:NextNumber(0, 0.25), rng:NextNumber(-0.6, 0.6)), Color = color:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.2)), Material = Enum.Material.SmoothPlastic }, m)
+		end
 	end
-	crate(pos + (cf.RightVector * 5.5), 2.2, m)
+	-- farolillo colgado del toldo
+	local lamp = deco({ Name = "Farolillo", Size = Vector3.new(0.6, 0.8, 0.6), CFrame = cf * CFrame.new(3.4, 6.6, -1.4), Color = C.WarmLight, Material = Enum.Material.Neon }, m)
+	light(lamp, C.WarmLight, 12, 0.8)
+	crate((cf * CFrame.new(5.5, 0, 0.5)).Position, 2.2, m)
+	crate((cf * CFrame.new(5.6, 2.2, 0.4)).Position, 1.4, m)
 	barrel((cf * CFrame.new(-5.5, 0, 1)).Position, m)
+end
+
+-- Pozo de piedra con tejadillo, polea y cubo
+local function well(pos: Vector3, parent: Instance)
+	local m = model("Pozo", parent)
+	for i = 0, 9 do
+		local a = i / 10 * math.pi * 2
+		part({ Name = "Brocal", Size = Vector3.new(1.9, 2.6, 1), CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 2.6, 1.3, math.sin(a) * 2.6)) * CFrame.Angles(0, -a + math.pi / 2, 0), Color = Color3.fromRGB(140, 132, 122):Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.15)), Material = Enum.Material.Cobblestone }, m)
+	end
+	cylinder({ Name = "Agua", Height = 0.1, Diameter = 4.4, Position = pos + Vector3.new(0, 1, 0), Color = Color3.fromRGB(40, 70, 80), Material = Enum.Material.Glass, CanCollide = false }, m)
+	for _, x in { -1, 1 } do
+		part({ Name = "Poste", Size = Vector3.new(0.5, 6.5, 0.5), Position = pos + Vector3.new(x * 2.6, 3.25, 0), Color = TIMBER, Material = Enum.Material.Wood }, m)
+	end
+	cylinder({ Name = "Rodillo", Height = 0.6, Diameter = 5.4, CFrame = CFrame.new(pos + Vector3.new(0, 5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(110, 80, 56), Material = Enum.Material.Wood, CanCollide = false }, m)
+	deco({ Name = "Cuerda", Size = Vector3.new(0.1, 2.4, 0.1), Position = pos + Vector3.new(0, 3.7, 0), Color = Color3.fromRGB(190, 170, 130), Material = Enum.Material.Fabric }, m)
+	cylinder({ Name = "Cubo", Height = 1, Diameter = 0.9, Position = pos + Vector3.new(0, 2, 0), Color = Color3.fromRGB(120, 88, 60), Material = Enum.Material.WoodPlanks, CanCollide = false }, m)
+	for _, z in { -1, 1 } do
+		deco({ Name = "Tejadillo", Size = Vector3.new(7, 0.3, 2.6), CFrame = CFrame.new(pos + Vector3.new(0, 7.2, z * 1.05)) * CFrame.Angles(z * math.rad(-28), 0, 0), Color = Color3.fromRGB(110, 74, 54), Material = Enum.Material.Slate }, m)
+	end
 end
 
 local function stationPrompt(parentPart: BasePart, action: string, name: string): ProximityPrompt
@@ -1300,8 +1336,9 @@ local function buildVillage(): (ProximityPrompt, ProximityPrompt)
 	end
 
 	-- Mercado
-	stall(Vector3.new(26, 0, 16), Vector3.zero, Color3.fromRGB(230, 70, 70), Color3.fromRGB(250, 240, 220), { Color3.fromRGB(230, 50, 50), Color3.fromRGB(255, 170, 40), Color3.fromRGB(120, 200, 60), Color3.fromRGB(230, 50, 50), Color3.fromRGB(255, 220, 70) }, village)
-	stall(Vector3.new(-26, 0, 16), Vector3.zero, Color3.fromRGB(60, 120, 220), Color3.fromRGB(250, 240, 220), { Color3.fromRGB(150, 90, 200), Color3.fromRGB(150, 90, 200), Color3.fromRGB(240, 240, 240), Color3.fromRGB(90, 200, 160) }, village)
+	stall(Vector3.new(26, 0, 16), Vector3.zero, Color3.fromRGB(170, 58, 50), Color3.fromRGB(232, 222, 200), { Color3.fromRGB(196, 46, 40), Color3.fromRGB(230, 150, 40), Color3.fromRGB(120, 170, 60) }, village)
+	well(Vector3.new(44, 0, -12), village)
+	stall(Vector3.new(-26, 0, 16), Vector3.zero, Color3.fromRGB(52, 86, 140), Color3.fromRGB(232, 222, 200), { Color3.fromRGB(120, 70, 150), Color3.fromRGB(236, 226, 200), Color3.fromRGB(200, 150, 60) }, village)
 
 	-- Herrería de Bruno: taller abierto con tejado de tejas, forja de piedra,
 	-- yunque, armero y barril para templar.
