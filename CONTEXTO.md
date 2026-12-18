@@ -73,6 +73,13 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
    el hombro levanta el brazo e inclina la hoja hacia atrás. NPC con pelo de
    catálogo y la Capitana Elara con coraza redondeada. En DevTools, F4 recorre solo las vistas del
    jugador (guardia, golpes, correr, saltar).
+10. **Enemigos y NPC redondeados** — esqueleto de huesos redondos (costillas en aro, cráneo con
+    pómulos, yelmo con cuernos, escudo redondo), Golem de rocas apiladas con nudillos y musgo, patas
+    redondas en lobo y jabalí. Barras de vida de enemigos al estilo SAO (rombo encima, barra fina por
+    segmentos que pasa de verde a rojo) y carteles de NPC con rombo verde. Los NPC esconden las piezas
+    de bloque del R15 y llevan encima elipsoides soldados que siguen a la animación; Elara tiene
+    melena larga propia, falda y peto. Los NPC se colocan sobre el terreno real con un rayo (la plaza
+    está más alta que y=0 y antes quedaban enterrados hasta la cintura).
 
 ## Mapa del código
 
@@ -102,7 +109,6 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
 ## Ideas para seguir
 
 - Probado en Studio el 18/12/2026: arranca sin errores (solo el aviso de DataStore por no estar publicado).
-- Pendiente de lo visual: esqueleto y Golem siguen siendo de bloques; los robles se ven algo redondos.
-- Los NPC siguen teniendo cuerpo R15 de bloques (el paquete de cuerpo de catálogo no cargaba).
+- Pendiente de lo visual: los robles se ven algo redondos.
 - Sonidos y música (hay que elegir los audios en la Caja de herramientas de Studio y poner sus ids).
 - Nuevas zonas y jefes, mazmorras para el grupo, comercio entre jugadores, monturas.

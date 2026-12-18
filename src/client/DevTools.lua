@@ -41,9 +41,15 @@ local VIEWS = {
 	{ nil, nil, "Golpe de espada: preparar", "espada1" },
 	{ nil, nil, "Golpe de espada: tajo", "espada2" },
 	{ nil, nil, "Golpe de martillo", "martillo" },
+	{ nil, nil, "Estocada de lanza", "lanza" },
+	{ nil, nil, "Tensar el arco", "arco" },
+	{ nil, nil, "Lanzar hechizo", "baculo" },
+	{ nil, nil, "Esquiva", "esquiva" },
 	{ nil, nil, "Corriendo", "correr" },
 	{ nil, nil, "Saltando", "saltar" },
-	{ Vector3.new(18, 6, 2.5), Vector3.new(18, 4.5, -6), "Capitana Elara de cerca" },
+	{ Vector3.new(16.2, 6.6, 1), Vector3.new(18, 5, -6), "Capitana Elara de cerca" },
+	{ Vector3.new(-16.5, 6.8, -0.5), Vector3.new(-19, 5, -8.8), "Bruno el Herrero de cerca" },
+	{ Vector3.new(211, 405, 11), Vector3.new(210, 403.5, 0), "Esqueleto de cerca" },
 }
 
 local camera = workspace.CurrentCamera
@@ -103,6 +109,14 @@ local function runDynamic(mode: string)
 					CharacterAnimator.Freeze(character, "Espada", 0.3)
 				elseif mode == "espada2" then
 					CharacterAnimator.Freeze(character, "Espada", 0.55)
+				elseif mode == "lanza" then
+					CharacterAnimator.Freeze(character, "Lanza", 0.5)
+				elseif mode == "arco" then
+					CharacterAnimator.Freeze(character, "Arco", 0.5)
+				elseif mode == "baculo" then
+					CharacterAnimator.Freeze(character, "Baculo", 0.45)
+				elseif mode == "esquiva" then
+					CharacterAnimator.Freeze(character, "Esquiva", 0.35)
 				elseif mode == "martillo" then
 					CharacterAnimator.Freeze(character, "Martillo", 0.45)
 				end
