@@ -18,6 +18,7 @@ local Party = require(script.Party)
 local Events = require(script.Events)
 
 local _ = Remotes -- crea los RemoteEvents al cargarse
+require(script.DevTools).Start() -- solo hace algo dentro de Studio
 
 local world = World.Build()
 PlayerData.Start()

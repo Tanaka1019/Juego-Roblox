@@ -43,7 +43,7 @@
         "ClockTime": 9,
         "Technology": "Future",
         "EnvironmentDiffuseScale": 1,
-        "EnvironmentSpecularScale": 1,
+        "EnvironmentSpecularScale": 0.45,
         "GlobalShadows": true,
         "ShadowSoftness": 0.15
       }

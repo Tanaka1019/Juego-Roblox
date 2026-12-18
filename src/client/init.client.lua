@@ -20,6 +20,7 @@ local Ambience = require(script.Ambience)
 local EnemyAnimator = require(script.EnemyAnimator)
 
 local player = Players.LocalPlayer
+require(script.DevTools).Start() -- solo hace algo dentro de Studio
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 -- Espera a que el servidor cargue los datos del jugador

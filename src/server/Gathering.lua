@@ -11,6 +11,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local World = require(script.Parent.World)
+local Props = require(script.Parent.Props)
 local Achievements = require(script.Parent.Achievements)
 
 local Gathering = {}
@@ -90,22 +91,15 @@ function Looks.Cristal(m: Model, pos: Vector3, color: Color3?): BasePart
 end
 
 function Looks.Arbol(m: Model, pos: Vector3, _color: Color3?): BasePart
-	local trunk = part({ Name = "Tronco", Shape = Enum.PartType.Cylinder, Size = Vector3.new(12, 2.4, 2.4), CFrame = CFrame.new(pos + Vector3.new(0, 6, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(115, 78, 50), Material = Enum.Material.Wood }, m)
-	for _ = 1, 5 do
-		part({ Name = "Hojas", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(6, 8), Position = pos + Vector3.new(rng:NextNumber(-3, 3), 12 + rng:NextNumber(-1, 2), rng:NextNumber(-3, 3)), Color = Color3.fromRGB(100, 175, 70), Material = Enum.Material.LeafyGrass, CanCollide = false }, m)
-	end
+	local _, trunk = Props.Oak(m, pos, rng:NextNumber(0.95, 1.15), Props.Palettes.Roble, rng)
 	-- marca de hacha en el tronco para que se vea que se puede talar
-	part({ Name = "Marca", Size = Vector3.new(0.3, 1.2, 1.4), CFrame = CFrame.new(pos + Vector3.new(0, 2.5, -1.15)), Color = Color3.fromRGB(230, 200, 150), Material = Enum.Material.Wood, CanCollide = false }, m)
+	part({ Name = "Marca", Size = Vector3.new(0.25, 1.1, 1.2), CFrame = CFrame.new(pos + Vector3.new(0, 2.2, -1.05)), Color = Color3.fromRGB(214, 178, 128), Material = Enum.Material.Wood, CanCollide = false }, m)
 	return trunk
 end
 
 function Looks.Pino(m: Model, pos: Vector3, _color: Color3?): BasePart
-	local trunk = part({ Name = "Tronco", Shape = Enum.PartType.Cylinder, Size = Vector3.new(18, 2.2, 2.2), CFrame = CFrame.new(pos + Vector3.new(0, 9, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(75, 50, 35), Material = Enum.Material.Wood }, m)
-	for i = 0, 4 do
-		local size = 12 - i * 2.2
-		part({ Name = "Copa", Size = Vector3.new(size, 3.4, size), CFrame = CFrame.new(pos + Vector3.new(0, 6 + i * 3.4, 0)) * CFrame.Angles(0, math.rad(i * 25), 0), Color = Color3.fromRGB(25, 70, 45), Material = Enum.Material.LeafyGrass, CanCollide = false }, m)
-	end
-	part({ Name = "Marca", Size = Vector3.new(0.3, 1.2, 1.4), CFrame = CFrame.new(pos + Vector3.new(0, 2.5, -1.05)), Color = Color3.fromRGB(220, 190, 140), Material = Enum.Material.Wood, CanCollide = false }, m)
+	local _, trunk = Props.Pine(m, pos, rng:NextNumber(1, 1.2), rng)
+	part({ Name = "Marca", Size = Vector3.new(0.25, 1.1, 1.2), CFrame = CFrame.new(pos + Vector3.new(0, 2.2, -0.75)), Color = Color3.fromRGB(205, 170, 120), Material = Enum.Material.Wood, CanCollide = false }, m)
 	return trunk
 end
 
