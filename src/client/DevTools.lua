@@ -55,6 +55,7 @@ local VIEWS = {
 	{ Vector3.new(16.2, 6.6, 1), Vector3.new(18, 5, -6), "Capitana Elara de cerca" },
 	{ Vector3.new(-16.5, 6.8, -0.5), Vector3.new(-19, 5, -8.8), "Bruno el Herrero de cerca" },
 	{ Vector3.new(211, 405, 11), Vector3.new(210, 403.5, 0), "Esqueleto de cerca" },
+	{ Vector3.new(232, 412, 28), Vector3.new(228, 408, 0), "Golem de cerca" },
 }
 
 local camera = workspace.CurrentCamera
