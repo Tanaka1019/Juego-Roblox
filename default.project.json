@@ -1,0 +1,52 @@
+{
+  "name": "AventuraEnAurora",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "FilteringEnabled": true
+      },
+      "Terrain": {
+        "$properties": {
+          "Decoration": true,
+          "WaterWaveSize": 0.25,
+          "WaterWaveSpeed": 8,
+          "WaterReflectance": 0.6,
+          "WaterTransparency": 0.6,
+          "WaterColor": [
+            0.16,
+            0.45,
+            0.55
+          ]
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 9,
+        "Technology": "Future",
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.15
+      }
+    }
+  }
+}
