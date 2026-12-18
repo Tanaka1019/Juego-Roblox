@@ -1,0 +1,3313 @@
+<roblox version="4">
+  <Item class="Lighting" referent="0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <float name="ClockTime">9</float>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="2">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="3">
+        <Properties>
+          <string name="Name">Config</string>
+          <string name="Source"><![CDATA[-- Config: todos los datos del juego en un solo sitio.
+-- Cambia los números aquí para equilibrar el juego (daño, precios, XP...).
+
+local Config = {}
+
+----------------------------------------------------------------------
+-- Progresión del jugador
+----------------------------------------------------------------------
+Config.MaxLevel = 30
+Config.BaseHealth = 100
+Config.HealthPerLevel = 20
+Config.DamagePerLevel = 2
+Config.StartingGold = 20
+Config.StartingPotions = 3
+
+-- XP necesaria para pasar del nivel `level` al siguiente
+function Config.XPToNext(level: number): number
+	return math.floor(50 * level ^ 1.5)
+end
+
+function Config.MaxHealthFor(level: number): number
+	return Config.BaseHealth + Config.HealthPerLevel * (level - 1)
+end
+
+----------------------------------------------------------------------
+-- Combate
+----------------------------------------------------------------------
+Config.AttackCooldown = 0.45 -- segundos entre golpes de espada
+Config.AttackRange = 9 -- distancia de alcance de la espada
+Config.CritChance = 0.1
+Config.CritMultiplier = 2
+
+Config.Ability = {
+	Name = "Golpe giratorio",
+	UnlockLevel = 3,
+	Cooldown = 6,
+	Radius = 14,
+	DamageMultiplier = 1.8,
+}
+
+Config.Potion = {
+	Heal = 60,
+	Cooldown = 2,
+}
+
+----------------------------------------------------------------------
+-- Objetos de la tienda
+----------------------------------------------------------------------
+-- Kind: "Weapon" (daño), "Armor" (defensa, reduce el daño recibido), "Potion"
+Config.Items = {
+	{ Id = "EspadaMadera", Name = "Espada de madera", Kind = "Weapon", Damage = 10, Price = 0, Level = 1, Color = Color3.fromRGB(150, 100, 60) },
+	{ Id = "EspadaHierro", Name = "Espada de hierro", Kind = "Weapon", Damage = 20, Price = 100, Level = 3, Color = Color3.fromRGB(200, 200, 210) },
+	{ Id = "EspadaCristal", Name = "Espada de cristal", Kind = "Weapon", Damage = 35, Price = 350, Level = 6, Color = Color3.fromRGB(120, 220, 255) },
+	{ Id = "EspadaDragon", Name = "Espada del Dragón", Kind = "Weapon", Damage = 60, Price = 1000, Level = 10, Color = Color3.fromRGB(255, 80, 40) },
+	{ Id = "ArmaduraCuero", Name = "Armadura de cuero", Kind = "Armor", Defense = 3, Price = 80, Level = 2, Color = Color3.fromRGB(120, 80, 50) },
+	{ Id = "ArmaduraHierro", Name = "Armadura de hierro", Kind = "Armor", Defense = 8, Price = 300, Level = 5, Color = Color3.fromRGB(160, 160, 170) },
+	{ Id = "ArmaduraMithril", Name = "Armadura de mithril", Kind = "Armor", Defense = 15, Price = 900, Level = 9, Color = Color3.fromRGB(180, 240, 255) },
+	{ Id = "Pocion", Name = "Poción de vida", Kind = "Potion", Price = 15, Level = 1, Color = Color3.fromRGB(230, 50, 80) },
+}
+
+function Config.GetItem(id: string)
+	for _, item in Config.Items do
+		if item.Id == id then
+			return item
+		end
+	end
+	return nil
+end
+
+----------------------------------------------------------------------
+-- Zonas del mapa (centro y radio). El cliente las usa para mostrar
+-- el nombre de la zona al entrar.
+----------------------------------------------------------------------
+Config.Zones = {
+	{ Id = "Villa", Name = "Villa Aurora", Sub = "Zona segura", Center = Vector3.new(0, 0, 0), Radius = 60, Safe = true },
+	{ Id = "Pradera", Name = "Pradera Esmeralda", Sub = "Nivel 1-3", Center = Vector3.new(200, 0, 0), Radius = 95 },
+	{ Id = "Bosque", Name = "Bosque Sombrío", Sub = "Nivel 4-6", Center = Vector3.new(0, 0, -220), Radius = 100 },
+	{ Id = "Ruinas", Name = "Ruinas Olvidadas", Sub = "Nivel 7-9", Center = Vector3.new(-220, 0, 0), Radius = 95 },
+	{ Id = "Arena", Name = "Guarida del Golem", Sub = "¡Jefe! Nivel 12", Center = Vector3.new(-230, 0, -230), Radius = 55 },
+}
+
+Config.SafeZone = Config.Zones[1]
+
+----------------------------------------------------------------------
+-- Enemigos
+----------------------------------------------------------------------
+Config.Enemies = {
+	Slime = {
+		Name = "Slime",
+		Where = "Pradera Esmeralda (al este)",
+		Level = 1,
+		Health = 40,
+		Damage = 6,
+		Speed = 9,
+		AggroRange = 18,
+		AttackRange = 4,
+		AttackCooldown = 1.4,
+		XP = 12,
+		Gold = { 3, 6 },
+		Respawn = 8,
+		Height = 3,
+	},
+	SlimeRey = {
+		Name = "Slime Rey",
+		Where = "Pradera Esmeralda (al este)",
+		Level = 3,
+		Health = 160,
+		Damage = 12,
+		Speed = 8,
+		AggroRange = 22,
+		AttackRange = 6,
+		AttackCooldown = 1.6,
+		XP = 45,
+		Gold = { 15, 25 },
+		Respawn = 30,
+		Height = 6,
+	},
+	Lobo = {
+		Name = "Lobo sombrío",
+		Where = "Bosque Sombrío (al norte)",
+		Level = 5,
+		Health = 120,
+		Damage = 14,
+		Speed = 17,
+		AggroRange = 34,
+		AttackRange = 5,
+		AttackCooldown = 1.1,
+		XP = 35,
+		Gold = { 8, 14 },
+		Respawn = 10,
+		Height = 3,
+	},
+	Esqueleto = {
+		Name = "Esqueleto",
+		Where = "Ruinas Olvidadas (al oeste)",
+		Level = 8,
+		Health = 260,
+		Damage = 24,
+		Speed = 13,
+		AggroRange = 32,
+		AttackRange = 5,
+		AttackCooldown = 1.3,
+		XP = 70,
+		Gold = { 18, 30 },
+		Respawn = 12,
+		Height = 5,
+	},
+	Golem = {
+		Name = "Golem Antiguo",
+		Where = "Guarida del Golem (noroeste)",
+		Level = 12,
+		Health = 3000,
+		Damage = 45,
+		Speed = 10,
+		AggroRange = 45,
+		AttackRange = 11,
+		AttackCooldown = 2.2,
+		XP = 900,
+		Gold = { 400, 600 },
+		Respawn = 90,
+		Height = 14,
+		Boss = true,
+	},
+}
+
+-- Dónde aparecen los enemigos: tipo, centro del grupo, cantidad y radio
+Config.Spawns = {
+	{ Enemy = "Slime", Center = Vector3.new(190, 0, 10), Count = 10, Radius = 60 },
+	{ Enemy = "SlimeRey", Center = Vector3.new(250, 0, -20), Count = 1, Radius = 8 },
+	{ Enemy = "Lobo", Center = Vector3.new(0, 0, -230), Count = 8, Radius = 65 },
+	{ Enemy = "Esqueleto", Center = Vector3.new(-220, 0, 15), Count = 8, Radius = 60 },
+	{ Enemy = "Golem", Center = Vector3.new(-230, 0, -235), Count = 1, Radius = 1 },
+}
+
+----------------------------------------------------------------------
+-- Misiones (se hacen en orden; las da la Capitana Elara en la villa)
+----------------------------------------------------------------------
+Config.Quests = {
+	{
+		Name = "Limpieza de la pradera",
+		Intro = "¡Bienvenido, aventurero! Los slimes están invadiendo la Pradera Esmeralda, al este. Derrota 5 y vuelve.",
+		Target = "Slime",
+		Count = 5,
+		XP = 60,
+		Gold = 30,
+	},
+	{
+		Name = "El rey de los slimes",
+		Intro = "Dicen que un Slime Rey gobierna la pradera. Es grande y pega fuerte. ¡Acaba con él!",
+		Target = "SlimeRey",
+		Count = 1,
+		XP = 120,
+		Gold = 60,
+	},
+	{
+		Name = "Aullidos en el bosque",
+		Intro = "Los lobos del Bosque Sombrío, al norte, atacan a los viajeros. Derrota 6. Te recomiendo comprar mejor equipo a Bruno.",
+		Target = "Lobo",
+		Count = 6,
+		XP = 250,
+		Gold = 100,
+	},
+	{
+		Name = "Huesos inquietos",
+		Intro = "En las Ruinas Olvidadas, al oeste, los esqueletos han despertado. Derrota 8.",
+		Target = "Esqueleto",
+		Count = 8,
+		XP = 500,
+		Gold = 200,
+	},
+	{
+		Name = "El Golem Antiguo",
+		Intro = "El origen de todo es el Golem Antiguo, en su guarida al noroeste de las ruinas. Ve con amigos si puedes... ¡y muchas pociones!",
+		Target = "Golem",
+		Count = 1,
+		XP = 1500,
+		Gold = 800,
+	},
+}
+
+-- Al terminar todas, la capitana da cacerías que se repiten
+Config.RepeatQuests = {
+	{ Name = "Cacería de lobos", Target = "Lobo", Count = 10, XP = 400, Gold = 150 },
+	{ Name = "Cacería de esqueletos", Target = "Esqueleto", Count = 10, XP = 800, Gold = 250 },
+	{ Name = "Revancha contra el Golem", Target = "Golem", Count = 1, XP = 1500, Gold = 800 },
+}
+
+-- Devuelve la misión que corresponde a un índice (1..N normales, luego se repiten)
+function Config.GetQuest(index: number)
+	if index <= #Config.Quests then
+		return Config.Quests[index]
+	end
+	local r = (index - #Config.Quests - 1) % #Config.RepeatQuests + 1
+	return Config.RepeatQuests[r]
+end
+
+----------------------------------------------------------------------
+-- Guardado
+----------------------------------------------------------------------
+Config.DataStoreName = "AventuraMMO_v1"
+Config.AutosaveInterval = 90
+
+return Config
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="4">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="5">
+      <Properties>
+        <string name="Name">Server</string>
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[-- Servidor de "Aventura en Aurora": arranca todos los sistemas.
+
+local Players = game:GetService("Players")
+
+local Remotes = require(script.Remotes)
+local World = require(script.World)
+local PlayerData = require(script.PlayerData)
+local Enemies = require(script.Enemies)
+local Combat = require(script.Combat)
+local Quests = require(script.Quests)
+local Shop = require(script.Shop)
+
+local _ = Remotes -- crea los RemoteEvents al cargarse
+
+local npcs = World.Build()
+PlayerData.Start()
+Enemies.Start()
+Combat.Start()
+Quests.Start(npcs.QuestPrompt)
+Shop.Start(npcs.ShopPrompt)
+
+-- Cada vez que aparece el personaje: vida según nivel + espada
+local function setupCharacter(player: Player)
+	if not PlayerData.Get(player) or not player.Character then
+		return
+	end
+	local humanoid = player.Character:WaitForChild("Humanoid", 10)
+	if not humanoid then
+		return
+	end
+	PlayerData.ApplyStats(player, true)
+	Combat.GiveWeapon(player)
+end
+
+local function onPlayer(player: Player)
+	player.CharacterAdded:Connect(function()
+		task.defer(setupCharacter, player)
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayer)
+for _, player in Players:GetPlayers() do
+	onPlayer(player)
+end
+
+-- Si los datos cargan después de que aparezca el personaje
+PlayerData.Loaded:Connect(function(player)
+	setupCharacter(player)
+end)
+
+print("[Aventura en Aurora] Servidor listo")
+]]></string>
+      </Properties>
+      <Item class="ModuleScript" referent="6">
+        <Properties>
+          <string name="Name">Combat</string>
+          <string name="Source"><![CDATA[-- Combat: la espada del jugador, la habilidad especial y las pociones.
+-- Todo se comprueba en el servidor (alcance, tiempos de espera, nivel),
+-- así nadie puede hacer trampas desde su ordenador.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(script.Parent.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+local Enemies = require(script.Parent.Enemies)
+
+local Combat = {}
+
+local lastAttack: { [Player]: number } = {}
+local lastAbility: { [Player]: number } = {}
+local lastPotion: { [Player]: number } = {}
+local rng = Random.new()
+
+local WEAPON_TAG = "ArmaAventura"
+
+local function getCharacter(player: Player): (Model?, BasePart?, Humanoid?)
+	local character = player.Character
+	if not character then
+		return nil, nil, nil
+	end
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or humanoid.Health <= 0 then
+		return nil, nil, nil
+	end
+	return character, root, humanoid
+end
+
+local function playSound(parent: Instance, id: string, volume: number)
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.Volume = volume
+	sound.Parent = parent
+	sound:Play()
+	sound.Ended:Connect(function()
+		sound:Destroy()
+	end)
+	task.delay(3, function()
+		if sound.Parent then
+			sound:Destroy()
+		end
+	end)
+end
+
+local function baseDamage(player: Player): number
+	local data = PlayerData.Get(player)
+	if not data then
+		return 0
+	end
+	local weapon = Config.GetItem(data.Weapon)
+	local weaponDamage = weapon and weapon.Damage or 5
+	return weaponDamage + (data.Level - 1) * Config.DamagePerLevel
+end
+
+local function rollDamage(player: Player, multiplier: number): (number, boolean)
+	local dmg = baseDamage(player) * multiplier * rng:NextNumber(0.9, 1.1)
+	local crit = rng:NextNumber() < Config.CritChance
+	if crit then
+		dmg *= Config.CritMultiplier
+	end
+	return math.max(1, math.floor(dmg)), crit
+end
+
+----------------------------------------------------------------------
+-- Espada
+----------------------------------------------------------------------
+local function attack(player: Player, tool: Tool)
+	local now = os.clock()
+	if now - (lastAttack[player] or 0) < Config.AttackCooldown then
+		return
+	end
+	local character, root = getCharacter(player)
+	if not character or not root or tool.Parent ~= character then
+		return
+	end
+	lastAttack[player] = now
+
+	-- animación de tajo de la plantilla de Roblox
+	local anim = Instance.new("StringValue")
+	anim.Name = "toolanim"
+	anim.Value = "Slash"
+	anim.Parent = tool
+	task.delay(0.3, function()
+		anim:Destroy()
+	end)
+	local handle = tool:FindFirstChild("Handle")
+	if handle then
+		playSound(handle, "rbxasset://sounds/swordslash.wav", 0.6)
+	end
+
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
+	local hits = 0
+	for _, enemy in Enemies.GetInRadius(root.Position, Config.AttackRange) do
+		local offset = Vector3.new(enemy.Position.X - root.Position.X, 0, enemy.Position.Z - root.Position.Z)
+		local inFront = offset.Magnitude < enemy.HitRadius + 2 or offset.Unit:Dot(look) > 0.1
+		if inFront then
+			local dmg, crit = rollDamage(player, 1)
+			Enemies.Damage(enemy, dmg, player, crit)
+			hits += 1
+			if hits >= 3 then
+				break
+			end
+		end
+	end
+end
+
+local function buildSword(item: any): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = item.Name
+	tool.ToolTip = string.format("Daño %d", item.Damage)
+	tool.CanBeDropped = false
+	tool:SetAttribute(WEAPON_TAG, item.Id)
+	-- Mismo agarre que la espada clásica de Roblox
+	tool.GripPos = Vector3.new(0, 0, -1.6)
+	tool.GripForward = Vector3.new(-1, 0, 0)
+	tool.GripRight = Vector3.new(0, 1, 0)
+	tool.GripUp = Vector3.new(0, 0, 1)
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.25, 0.7, 4.6)
+	handle.Color = item.Color
+	handle.Material = item.Id == "EspadaMadera" and Enum.Material.Wood or Enum.Material.Metal
+	handle.CanCollide = false
+	handle.Massless = true
+	handle.Parent = tool
+
+	if item.Id == "EspadaCristal" or item.Id == "EspadaDragon" then
+		handle.Material = Enum.Material.Neon
+		local light = Instance.new("PointLight")
+		light.Color = item.Color
+		light.Range = 8
+		light.Parent = handle
+	end
+
+	local function extra(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = material
+		p.CanCollide = false
+		p.Massless = true
+		p.CFrame = handle.CFrame * offset
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = handle
+		weld.Part1 = p
+		weld.Parent = p
+		p.Parent = tool
+	end
+	extra("Guarda", Vector3.new(0.4, 2, 0.35), CFrame.new(0, 0, -1.25), Color3.fromRGB(180, 150, 60), Enum.Material.Metal)
+	extra("Empunadura", Vector3.new(0.3, 0.3, 1.3), CFrame.new(0, 0, -2.05), Color3.fromRGB(70, 45, 30), Enum.Material.Fabric)
+	return tool
+end
+
+-- Da al jugador la espada que tiene equipada (y quita la anterior)
+function Combat.GiveWeapon(player: Player)
+	local data = PlayerData.Get(player)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not data or not backpack then
+		return
+	end
+	local item = Config.GetItem(data.Weapon)
+	if not item then
+		return
+	end
+
+	local wasEquipped = false
+	local character = player.Character
+	for _, container in { backpack, character } do
+		if container then
+			for _, child in container:GetChildren() do
+				if child:IsA("Tool") and child:GetAttribute(WEAPON_TAG) then
+					if container == character then
+						wasEquipped = true
+					end
+					child:Destroy()
+				end
+			end
+		end
+	end
+
+	local tool = buildSword(item)
+	tool.Activated:Connect(function()
+		attack(player, tool)
+	end)
+	tool.Parent = backpack
+
+	-- equipada por defecto para que se pueda atacar nada más aparecer
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and (wasEquipped or not character:FindFirstChildOfClass("Tool")) then
+		humanoid:EquipTool(tool)
+	end
+end
+
+----------------------------------------------------------------------
+-- Habilidad: golpe giratorio
+----------------------------------------------------------------------
+local function useAbility(player: Player)
+	local data = PlayerData.Get(player)
+	local character, root = getCharacter(player)
+	if not data or not character or not root then
+		return
+	end
+	local ability = Config.Ability
+	if data.Level < ability.UnlockLevel then
+		Remotes.Send(player, string.format("Desbloqueas %s en el nivel %d.", ability.Name, ability.UnlockLevel), Color3.fromRGB(200, 200, 200))
+		return
+	end
+	local now = os.clock()
+	if now - (lastAbility[player] or 0) < ability.Cooldown then
+		return
+	end
+	lastAbility[player] = now
+	player:SetAttribute("AbilityReadyAt", workspace:GetServerTimeNow() + ability.Cooldown)
+
+	-- efecto visual: anillo que se expande
+	local ring = Instance.new("Part")
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Material = Enum.Material.Neon
+	ring.Color = Color3.fromRGB(120, 220, 255)
+	ring.Transparency = 0.3
+	ring.Size = Vector3.new(0.4, 2, 2)
+	ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Parent = workspace
+	task.spawn(function()
+		for i = 1, 12 do
+			local d = ability.Radius * 2 * i / 12
+			ring.Size = Vector3.new(0.4, d, d)
+			ring.Transparency = 0.3 + i * 0.055
+			task.wait(1 / 30)
+		end
+		ring:Destroy()
+	end)
+	playSound(root, "rbxasset://sounds/swordlunge.wav", 0.8)
+
+	for _, enemy in Enemies.GetInRadius(root.Position, ability.Radius) do
+		local dmg, crit = rollDamage(player, ability.DamageMultiplier)
+		Enemies.Damage(enemy, dmg, player, crit)
+	end
+end
+
+----------------------------------------------------------------------
+-- Pociones
+----------------------------------------------------------------------
+local function usePotion(player: Player)
+	local data = PlayerData.Get(player)
+	local character, root, humanoid = getCharacter(player)
+	if not data or not character or not root or not humanoid then
+		return
+	end
+	local now = os.clock()
+	if now - (lastPotion[player] or 0) < Config.Potion.Cooldown then
+		return
+	end
+	if data.Potions <= 0 then
+		Remotes.Send(player, "No te quedan pociones. Cómpralas a Bruno el Herrero.", Color3.fromRGB(255, 150, 150))
+		return
+	end
+	if humanoid.Health >= humanoid.MaxHealth then
+		Remotes.Send(player, "Ya tienes la vida al máximo.", Color3.fromRGB(200, 200, 200))
+		return
+	end
+	lastPotion[player] = now
+	data.Potions -= 1
+	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + Config.Potion.Heal)
+	PlayerData.Sync(player)
+
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = root
+	local particles = Instance.new("ParticleEmitter")
+	particles.Color = ColorSequence.new(Color3.fromRGB(110, 255, 140))
+	particles.LightEmission = 1
+	particles.Size = NumberSequence.new(0.5, 0)
+	particles.Speed = NumberRange.new(3, 6)
+	particles.Acceleration = Vector3.new(0, 8, 0)
+	particles.Lifetime = NumberRange.new(0.8, 1.2)
+	particles.SpreadAngle = Vector2.new(60, 60)
+	particles.Rate = 0
+	particles.Parent = attachment
+	particles:Emit(30)
+	task.delay(2, function()
+		attachment:Destroy()
+	end)
+end
+
+function Combat.Start()
+	Remotes.Events.UseAbility.OnServerEvent:Connect(useAbility)
+	Remotes.Events.UsePotion.OnServerEvent:Connect(usePotion)
+	Players.PlayerRemoving:Connect(function(player)
+		lastAttack[player] = nil
+		lastAbility[player] = nil
+		lastPotion[player] = nil
+	end)
+end
+
+return Combat
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="7">
+        <Properties>
+          <string name="Name">Enemies</string>
+          <string name="Source"><![CDATA[-- Enemies: crea, mueve y hace atacar a los enemigos.
+-- Los enemigos son piezas ancladas que el servidor mueve cada frame
+-- (más fiable que usar Humanoids para monstruos sencillos).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(script.Parent.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+local Quests = require(script.Parent.Quests)
+
+local Enemies = {}
+
+export type Enemy = {
+	Kind: string,
+	Def: any,
+	Model: Model,
+	Root: BasePart,
+	Bar: Frame,
+	Health: number,
+	MaxHealth: number,
+	Home: Vector3,
+	SpawnGroup: any,
+	Position: Vector3,
+	Facing: Vector3,
+	GroundOffset: number,
+	HitRadius: number,
+	Target: Player?,
+	LastAttack: number,
+	AttackAnim: number,
+	LastSpecial: number,
+	Damagers: { [Player]: number },
+	WanderTo: Vector3?,
+	NextWander: number,
+	Dead: boolean,
+	Moving: boolean,
+	Busy: boolean,
+}
+
+local alive: { Enemy } = {}
+local folder: Folder
+local rng = Random.new()
+
+local LEASH = 75 -- distancia máxima que se alejan de su sitio
+local CREDIT_TIME = 30 -- segundos que dura el "he ayudado a matarlo"
+
+----------------------------------------------------------------------
+-- Construcción de modelos
+----------------------------------------------------------------------
+local function weldPart(root: BasePart, props: { [string]: any }, offset: CFrame): BasePart
+	local p = Instance.new(props.ClassName or "Part") :: BasePart
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in props do
+		if k ~= "ClassName" then
+			(p :: any)[k] = v
+		end
+	end
+	p.CFrame = root.CFrame * offset
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = p
+	weld.Parent = p
+	p.Parent = root.Parent
+	return p
+end
+
+-- Cada constructor devuelve: altura del centro sobre el suelo y radio de golpe
+local Builders = {}
+
+function Builders.Slime(root: BasePart, big: boolean): (number, number)
+	local s = big and 6 or 3
+	local color = big and Color3.fromRGB(60, 200, 90) or Color3.fromRGB(110, 230, 110)
+	root.Size = Vector3.new(s, s, s)
+	weldPart(root, { Name = "Cuerpo", Shape = Enum.PartType.Ball, Size = Vector3.new(s, s, s), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.15 }, CFrame.new())
+	for _, x in { -0.22, 0.22 } do
+		weldPart(root, { Name = "Ojo", Shape = Enum.PartType.Ball, Size = Vector3.one * s * 0.18, Color = Color3.new(0.05, 0.05, 0.05) }, CFrame.new(x * s, s * 0.12, -s * 0.44))
+	end
+	if big then
+		weldPart(root, { Name = "Corona", Size = Vector3.new(3, 1, 3), Color = Color3.fromRGB(255, 210, 50), Material = Enum.Material.Neon }, CFrame.new(0, s * 0.5 + 0.3, 0))
+		for i = 0, 3 do
+			local a = i / 4 * math.pi * 2
+			weldPart(root, { Name = "Pico", Size = Vector3.new(0.6, 1, 0.6), Color = Color3.fromRGB(255, 210, 50), Material = Enum.Material.Neon }, CFrame.new(math.cos(a) * 1.2, s * 0.5 + 1.2, math.sin(a) * 1.2))
+		end
+	end
+	return s / 2, s / 2
+end
+
+function Builders.Lobo(root: BasePart): (number, number)
+	local fur = Color3.fromRGB(70, 70, 85)
+	local dark = Color3.fromRGB(45, 45, 55)
+	root.Size = Vector3.new(2, 2, 4.5)
+	weldPart(root, { Name = "Cuerpo", Size = Vector3.new(2, 2, 4.5), Color = fur, Material = Enum.Material.Fabric }, CFrame.new())
+	weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.8, 1.7, 1.8), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(0, 0.7, -2.8))
+	weldPart(root, { Name = "Hocico", Size = Vector3.new(1, 0.8, 1.2), Color = dark }, CFrame.new(0, 0.35, -4.1))
+	for _, x in { -0.55, 0.55 } do
+		weldPart(root, { Name = "Oreja", Size = Vector3.new(0.45, 0.8, 0.3), Color = dark }, CFrame.new(x, 1.85, -2.6))
+		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.3, 0.25, 0.1), Color = Color3.fromRGB(255, 60, 60), Material = Enum.Material.Neon }, CFrame.new(x * 0.8, 0.95, -3.72))
+	end
+	for _, x in { -0.7, 0.7 } do
+		for _, z in { -1.6, 1.6 } do
+			weldPart(root, { Name = "Pata", Size = Vector3.new(0.6, 1.6, 0.6), Color = dark }, CFrame.new(x, -1.6, z))
+		end
+	end
+	weldPart(root, { Name = "Cola", Size = Vector3.new(0.4, 0.4, 2), Color = fur }, CFrame.new(0, 0.6, 2.9) * CFrame.Angles(math.rad(25), 0, 0))
+	return 2.4, 2.4
+end
+
+function Builders.Esqueleto(root: BasePart): (number, number)
+	local bone = Color3.fromRGB(230, 225, 210)
+	root.Size = Vector3.new(2, 2, 1)
+	weldPart(root, { Name = "Costillas", Size = Vector3.new(2, 2, 1), Color = bone }, CFrame.new())
+	weldPart(root, { Name = "Pelvis", Size = Vector3.new(1.6, 0.5, 0.8), Color = bone }, CFrame.new(0, -1.2, 0))
+	weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.4, 1.4, 1.4), Color = bone }, CFrame.new(0, 1.8, 0))
+	for _, x in { -0.3, 0.3 } do
+		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.3, 0.3, 0.1), Color = Color3.fromRGB(255, 50, 50), Material = Enum.Material.Neon }, CFrame.new(x, 1.9, -0.71))
+	end
+	for _, x in { -0.5, 0.5 } do
+		weldPart(root, { Name = "Pierna", Size = Vector3.new(0.5, 2.4, 0.5), Color = bone }, CFrame.new(x, -2.6, 0))
+	end
+	weldPart(root, { Name = "BrazoI", Size = Vector3.new(0.45, 2.2, 0.45), Color = bone }, CFrame.new(-1.3, -0.1, 0))
+	weldPart(root, { Name = "BrazoD", Size = Vector3.new(0.45, 2.2, 0.45), Color = bone }, CFrame.new(1.3, -0.1, -0.4) * CFrame.Angles(math.rad(30), 0, 0))
+	weldPart(root, { Name = "Espada", Size = Vector3.new(0.2, 3.2, 0.5), Color = Color3.fromRGB(110, 110, 120), Material = Enum.Material.Metal }, CFrame.new(1.3, -0.4, -2.2) * CFrame.Angles(math.rad(-70), 0, 0))
+	weldPart(root, { Name = "Escudo", Size = Vector3.new(0.3, 2, 1.8), Color = Color3.fromRGB(100, 70, 50), Material = Enum.Material.Wood }, CFrame.new(-1.6, 0, -0.3))
+	return 3.8, 1.6
+end
+
+function Builders.Golem(root: BasePart): (number, number)
+	local stone = Color3.fromRGB(110, 105, 100)
+	local glow = Color3.fromRGB(255, 120, 30)
+	root.Size = Vector3.new(8, 9, 6)
+	weldPart(root, { Name = "Cuerpo", Size = Vector3.new(8, 9, 6), Color = stone, Material = Enum.Material.Slate }, CFrame.new())
+	weldPart(root, { Name = "Cabeza", Size = Vector3.new(4, 3.5, 4), Color = stone, Material = Enum.Material.Slate }, CFrame.new(0, 6.3, -0.5))
+	for _, x in { -0.9, 0.9 } do
+		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.9, 0.5, 0.2), Color = glow, Material = Enum.Material.Neon }, CFrame.new(x, 6.5, -2.55))
+	end
+	local core = weldPart(root, { Name = "Nucleo", Size = Vector3.new(2.5, 2.5, 0.5), Color = glow, Material = Enum.Material.Neon }, CFrame.new(0, 1, -3.1))
+	local light = Instance.new("PointLight")
+	light.Color = glow
+	light.Range = 25
+	light.Brightness = 3
+	light.Parent = core
+	for _, x in { -5.8, 5.8 } do
+		weldPart(root, { Name = "Brazo", Size = Vector3.new(3, 8, 3), Color = stone, Material = Enum.Material.Slate }, CFrame.new(x, -1, 0))
+		weldPart(root, { Name = "Puno", Size = Vector3.new(3.6, 3, 3.6), Color = Color3.fromRGB(90, 85, 80), Material = Enum.Material.Basalt }, CFrame.new(x, -6, 0))
+	end
+	for _, x in { -2.2, 2.2 } do
+		weldPart(root, { Name = "Pierna", Size = Vector3.new(3.2, 5, 3.2), Color = stone, Material = Enum.Material.Slate }, CFrame.new(x, -7, 0))
+	end
+	for i = 1, 5 do
+		weldPart(root, { Name = "Musgo", Size = Vector3.new(rng:NextNumber(1, 3), 0.4, rng:NextNumber(1, 3)), Color = Color3.fromRGB(70, 120, 60), Material = Enum.Material.Grass }, CFrame.new(rng:NextNumber(-3, 3), 4.6, rng:NextNumber(-2, 2)) * CFrame.Angles(0, i, 0))
+	end
+	return 9.5, 6
+end
+
+----------------------------------------------------------------------
+-- Barra de vida sobre el enemigo
+----------------------------------------------------------------------
+local function makeHealthBar(root: BasePart, def: any, offset: number): Frame
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Vida"
+	gui.Size = def.Boss and UDim2.fromOffset(260, 46) or UDim2.fromOffset(140, 34)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, offset + 2, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = def.Boss and 200 or 70
+	gui.Parent = root
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 0.55, 0)
+	label.BackgroundTransparency = 1
+	label.Text = string.format("%s  Nv %d", def.Name, def.Level)
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = def.Boss and Color3.fromRGB(255, 120, 80) or Color3.fromRGB(255, 255, 255)
+	label.TextStrokeTransparency = 0.2
+	label.Parent = gui
+
+	local back = Instance.new("Frame")
+	back.Size = UDim2.new(1, 0, 0.35, 0)
+	back.Position = UDim2.fromScale(0, 0.6)
+	back.BackgroundColor3 = Color3.fromRGB(30, 20, 20)
+	back.BorderSizePixel = 0
+	back.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 4)
+	corner.Parent = back
+
+	local fill = Instance.new("Frame")
+	fill.Name = "Relleno"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	corner:Clone().Parent = fill
+	return fill
+end
+
+----------------------------------------------------------------------
+-- Utilidades
+----------------------------------------------------------------------
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function inSafeZone(pos: Vector3): boolean
+	return (flat(pos) - Config.SafeZone.Center).Magnitude < Config.SafeZone.Radius
+end
+
+local function getRoot(player: Player): (BasePart?, Humanoid?)
+	local character = player.Character
+	if not character then
+		return nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not humanoid or not root or humanoid.Health <= 0 then
+		return nil, nil
+	end
+	return root, humanoid
+end
+
+local function randomSpawnPoint(group: any): Vector3
+	for _ = 1, 20 do
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local dist = math.sqrt(rng:NextNumber()) * group.Radius
+		local p = group.Center + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist)
+		if not inSafeZone(p) then
+			return p
+		end
+	end
+	return group.Center
+end
+
+local function damagePlayer(enemy: Enemy, humanoid: Humanoid, player: Player, amount: number)
+	local data = PlayerData.Get(player)
+	local defense = 0
+	if data and data.Armor ~= "" then
+		local armor = Config.GetItem(data.Armor)
+		defense = armor and armor.Defense or 0
+	end
+	local final = math.max(1, math.floor(amount - defense))
+	humanoid:TakeDamage(final)
+	local root = getRoot(player)
+	if root then
+		Remotes.Events.DamagePopup:FireAllClients(root.Position + Vector3.new(0, 3, 0), final, false, true)
+	end
+	-- el enemigo se gira hacia quien ataca
+	if enemy.Target == nil then
+		enemy.Target = player
+	end
+end
+
+----------------------------------------------------------------------
+-- Aparecer / morir
+----------------------------------------------------------------------
+local function setPose(enemy: Enemy, extraY: number, forward: number?)
+	local pos = enemy.Position + Vector3.new(0, enemy.GroundOffset + extraY, 0) + enemy.Facing * (forward or 0)
+	enemy.Root.CFrame = CFrame.lookAt(pos, pos + enemy.Facing)
+end
+
+local function spawnEnemy(kind: string, group: any)
+	local def = Config.Enemies[kind]
+	local m = Instance.new("Model")
+	m.Name = def.Name
+
+	local root = Instance.new("Part")
+	root.Name = "HitBox"
+	root.Anchored = true
+	root.CanCollide = false
+	root.Transparency = 1
+	root.Parent = m
+	m.PrimaryPart = root
+	m:SetAttribute("EnemyKind", kind)
+
+	local home = randomSpawnPoint(group)
+	local facing = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1))
+	if facing.Magnitude < 0.1 then
+		facing = Vector3.new(0, 0, -1)
+	end
+	facing = facing.Unit
+	root.CFrame = CFrame.lookAt(home, home + facing)
+
+	local groundOffset, hitRadius
+	if kind == "Slime" then
+		groundOffset, hitRadius = Builders.Slime(root, false)
+	elseif kind == "SlimeRey" then
+		groundOffset, hitRadius = Builders.Slime(root, true)
+	else
+		groundOffset, hitRadius = Builders[kind](root)
+	end
+
+	local enemy: Enemy = {
+		Kind = kind,
+		Def = def,
+		Model = m,
+		Root = root,
+		Bar = makeHealthBar(root, def, root.Size.Y / 2 + (kind == "Golem" and 6 or 1)),
+		Health = def.Health,
+		MaxHealth = def.Health,
+		Home = home,
+		SpawnGroup = group,
+		Position = home,
+		Facing = facing,
+		GroundOffset = groundOffset,
+		HitRadius = hitRadius,
+		Target = nil,
+		LastAttack = 0,
+		AttackAnim = 0,
+		LastSpecial = os.clock(),
+		Damagers = {},
+		WanderTo = nil,
+		NextWander = os.clock() + rng:NextNumber(1, 5),
+		Dead = false,
+		Moving = false,
+		Busy = false,
+	}
+	setPose(enemy, 0)
+	m.Parent = folder
+	table.insert(alive, enemy)
+end
+
+local function giveRewards(enemy: Enemy)
+	local now = os.clock()
+	local def = enemy.Def
+	for player, t in enemy.Damagers do
+		if player.Parent and now - t <= CREDIT_TIME then
+			local gold = rng:NextInteger(def.Gold[1], def.Gold[2])
+			PlayerData.AddGold(player, gold)
+			PlayerData.AddXP(player, def.XP)
+			Remotes.Send(player, string.format("+%d XP   +%d oro", def.XP, gold), Color3.fromRGB(255, 220, 120))
+			if rng:NextNumber() < (def.Boss and 1 or 0.12) then
+				local data = PlayerData.Get(player)
+				if data then
+					local amount = def.Boss and 3 or 1
+					data.Potions += amount
+					PlayerData.Sync(player)
+					Remotes.Send(player, string.format("¡Has encontrado %d poción(es)!", amount), Color3.fromRGB(255, 120, 150))
+				end
+			end
+			Quests.OnKill(player, enemy.Kind)
+		end
+	end
+end
+
+local function kill(enemy: Enemy)
+	if enemy.Dead then
+		return
+	end
+	enemy.Dead = true
+	local index = table.find(alive, enemy)
+	if index then
+		table.remove(alive, index)
+	end
+	giveRewards(enemy)
+
+	if enemy.Def.Boss then
+		for _, player in Players:GetPlayers() do
+			Remotes.Send(player, "¡El Golem Antiguo ha sido derrotado!", Color3.fromRGB(255, 150, 60))
+		end
+	end
+
+	-- Animación de muerte: se hunde y desaparece
+	local gui = enemy.Root:FindFirstChild("Vida")
+	if gui then
+		gui:Destroy()
+	end
+	task.spawn(function()
+		local start = enemy.Root.CFrame
+		for i = 1, 15 do
+			local alpha = i / 15
+			enemy.Root.CFrame = start * CFrame.new(0, -alpha * enemy.GroundOffset, 0) * CFrame.Angles(0, 0, alpha * 0.6)
+			for _, p in enemy.Model:GetDescendants() do
+				if p:IsA("BasePart") and p ~= enemy.Root then
+					p.Transparency = math.max(p.Transparency, alpha)
+				end
+			end
+			task.wait(1 / 30)
+		end
+		enemy.Model:Destroy()
+	end)
+
+	task.delay(enemy.Def.Respawn, function()
+		spawnEnemy(enemy.Kind, enemy.SpawnGroup)
+	end)
+end
+
+----------------------------------------------------------------------
+-- API pública (la usa Combat)
+----------------------------------------------------------------------
+
+-- Enemigos cuyo borde está dentro de `radius` de `pos`
+function Enemies.GetInRadius(pos: Vector3, radius: number): { Enemy }
+	local result = {}
+	for _, enemy in alive do
+		local d = (flat(enemy.Position) - flat(pos)).Magnitude - enemy.HitRadius
+		if d <= radius then
+			table.insert(result, enemy)
+		end
+	end
+	return result
+end
+
+function Enemies.Damage(enemy: Enemy, amount: number, attacker: Player?, crit: boolean?)
+	if enemy.Dead then
+		return
+	end
+	enemy.Health = math.max(0, enemy.Health - amount)
+	enemy.Bar.Size = UDim2.fromScale(enemy.Health / enemy.MaxHealth, 1)
+
+	Remotes.Events.DamagePopup:FireAllClients(enemy.Root.Position + Vector3.new(0, enemy.Root.Size.Y / 2 + 1, 0), amount, crit == true, false)
+
+	-- destello blanco al recibir el golpe
+	local hl = Instance.new("Highlight")
+	hl.FillColor = Color3.new(1, 1, 1)
+	hl.FillTransparency = 0.4
+	hl.OutlineTransparency = 1
+	hl.Parent = enemy.Model
+	task.delay(0.12, function()
+		hl:Destroy()
+	end)
+
+	if attacker then
+		enemy.Damagers[attacker] = os.clock()
+		if enemy.Target == nil then
+			enemy.Target = attacker
+		end
+	end
+	if enemy.Health <= 0 then
+		kill(enemy)
+	end
+end
+
+----------------------------------------------------------------------
+-- Ataque especial del jefe: golpe al suelo con aviso
+----------------------------------------------------------------------
+local function bossSlam(enemy: Enemy)
+	enemy.Busy = true
+	local center = enemy.Position
+	local radius = 18
+	local marker = Instance.new("Part")
+	marker.Name = "AvisoGolpe"
+	marker.Anchored = true
+	marker.CanCollide = false
+	marker.CanQuery = false
+	marker.Shape = Enum.PartType.Cylinder
+	marker.Size = Vector3.new(0.3, radius * 2, radius * 2)
+	marker.CFrame = CFrame.new(center + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	marker.Color = Color3.fromRGB(255, 40, 40)
+	marker.Material = Enum.Material.Neon
+	marker.Transparency = 0.6
+	marker.Parent = workspace
+	Remotes.Events.BossWarning:FireAllClients("¡El Golem va a golpear el suelo! ¡Aléjate del círculo rojo!")
+
+	-- salta
+	for i = 1, 12 do
+		setPose(enemy, math.sin(i / 12 * math.pi) * 6)
+		task.wait(1 / 12)
+	end
+	setPose(enemy, 0)
+	marker:Destroy()
+	if enemy.Dead then
+		enemy.Busy = false
+		return
+	end
+
+	local shock = Instance.new("Part")
+	shock.Anchored = true
+	shock.CanCollide = false
+	shock.CanQuery = false
+	shock.Shape = Enum.PartType.Ball
+	shock.Color = Color3.fromRGB(255, 160, 80)
+	shock.Material = Enum.Material.Neon
+	shock.Transparency = 0.3
+	shock.Size = Vector3.one * 4
+	shock.Position = center
+	shock.Parent = workspace
+	task.spawn(function()
+		for i = 1, 10 do
+			shock.Size = Vector3.one * (4 + i * radius * 0.2)
+			shock.Transparency = 0.3 + i * 0.07
+			task.wait(1 / 30)
+		end
+		shock:Destroy()
+	end)
+
+	for _, player in Players:GetPlayers() do
+		local root, humanoid = getRoot(player)
+		if root and humanoid and (flat(root.Position) - flat(center)).Magnitude <= radius then
+			damagePlayer(enemy, humanoid, player, enemy.Def.Damage * 1.5)
+			root.AssemblyLinearVelocity = (flat(root.Position - center).Unit * 60) + Vector3.new(0, 40, 0)
+		end
+	end
+	enemy.Busy = false
+end
+
+----------------------------------------------------------------------
+-- Inteligencia artificial (cada frame)
+----------------------------------------------------------------------
+local function findTarget(enemy: Enemy): Player?
+	local best, bestDist = nil, enemy.Def.AggroRange
+	for _, player in Players:GetPlayers() do
+		local root = getRoot(player)
+		if root and not inSafeZone(root.Position) then
+			local d = (flat(root.Position) - flat(enemy.Position)).Magnitude
+			if d < bestDist then
+				best, bestDist = player, d
+			end
+		end
+	end
+	return best
+end
+
+local function moveToward(enemy: Enemy, goal: Vector3, speed: number, dt: number, stopDist: number): boolean
+	local delta = flat(goal) - flat(enemy.Position)
+	local dist = delta.Magnitude
+	if dist < 0.05 then
+		return true
+	end
+	enemy.Facing = delta.Unit
+	if dist <= stopDist then
+		return true
+	end
+	local step = math.min(speed * dt, dist - stopDist)
+	enemy.Position += delta.Unit * step
+	enemy.Moving = true
+	return false
+end
+
+local function update(enemy: Enemy, dt: number, now: number)
+	if enemy.Dead or enemy.Busy then
+		return
+	end
+	local def = enemy.Def
+	enemy.Moving = false
+
+	-- ¿sigue siendo válido el objetivo?
+	local target = enemy.Target
+	local targetRoot, targetHumanoid
+	if target then
+		targetRoot, targetHumanoid = getRoot(target)
+		local tooFarFromHome = (flat(enemy.Position) - flat(enemy.Home)).Magnitude > LEASH
+		if not targetRoot or not target.Parent or inSafeZone(targetRoot.Position) or tooFarFromHome then
+			enemy.Target = nil
+			target = nil
+		end
+	end
+	if not target then
+		target = findTarget(enemy)
+		enemy.Target = target
+		if target then
+			targetRoot, targetHumanoid = getRoot(target)
+		end
+	end
+
+	if target and targetRoot and targetHumanoid then
+		-- Habilidad del jefe cada 9 segundos
+		if def.Boss and now - enemy.LastSpecial > 9 then
+			enemy.LastSpecial = now
+			task.spawn(bossSlam, enemy)
+			return
+		end
+		local reach = def.AttackRange + enemy.HitRadius * 0.5
+		local arrived = moveToward(enemy, targetRoot.Position, def.Speed, dt, reach * 0.8)
+		if arrived and now - enemy.LastAttack >= def.AttackCooldown then
+			enemy.LastAttack = now
+			local dist = (flat(targetRoot.Position) - flat(enemy.Position)).Magnitude
+			if dist <= reach + 1 then
+				damagePlayer(enemy, targetHumanoid, target, def.Damage)
+				enemy.AttackAnim = now -- pequeño salto hacia delante al atacar
+			end
+		end
+	else
+		-- Sin objetivo: volver a casa y curarse, o pasear
+		local distHome = (flat(enemy.Position) - flat(enemy.Home)).Magnitude
+		if distHome > 20 then
+			moveToward(enemy, enemy.Home, def.Speed * 1.2, dt, 0)
+			enemy.WanderTo = nil
+		else
+			if enemy.Health < enemy.MaxHealth then
+				enemy.Health = math.min(enemy.MaxHealth, enemy.Health + enemy.MaxHealth * 0.1 * dt)
+				enemy.Bar.Size = UDim2.fromScale(enemy.Health / enemy.MaxHealth, 1)
+			end
+			if enemy.WanderTo then
+				if moveToward(enemy, enemy.WanderTo, def.Speed * 0.35, dt, 0.5) then
+					enemy.WanderTo = nil
+					enemy.NextWander = now + rng:NextNumber(3, 8)
+				end
+			elseif now >= enemy.NextWander and not def.Boss then
+				local a = rng:NextNumber(0, math.pi * 2)
+				local p = enemy.Home + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(3, 14)
+				if not inSafeZone(p) then
+					enemy.WanderTo = p
+				else
+					enemy.NextWander = now + 2
+				end
+			end
+		end
+	end
+
+	-- Animación sencilla: los slimes botan, los demás se balancean
+	local bob = 0
+	if enemy.Moving then
+		if enemy.Kind == "Slime" or enemy.Kind == "SlimeRey" then
+			bob = math.abs(math.sin(now * 7)) * (enemy.Kind == "SlimeRey" and 1.5 or 1)
+		else
+			bob = math.abs(math.sin(now * def.Speed * 0.6)) * 0.35
+		end
+	end
+	local forward = 0
+	local t = now - enemy.AttackAnim
+	if t < 0.25 then
+		local lunge = math.sin(t / 0.25 * math.pi)
+		bob += lunge * 0.6
+		forward = lunge * 1.2
+	end
+	setPose(enemy, bob, forward)
+end
+
+function Enemies.Start()
+	folder = Instance.new("Folder")
+	folder.Name = "Enemigos"
+	folder.Parent = workspace
+
+	for _, group in Config.Spawns do
+		for _ = 1, group.Count do
+			spawnEnemy(group.Enemy, group)
+		end
+	end
+
+	RunService.Heartbeat:Connect(function(dt)
+		local now = os.clock()
+		-- copia por si alguno muere durante el recorrido
+		for _, enemy in table.clone(alive) do
+			update(enemy, dt, now)
+		end
+	end)
+
+	-- Limpia jugadores que se van de las listas de daño
+	Players.PlayerRemoving:Connect(function(player)
+		for _, enemy in alive do
+			enemy.Damagers[player] = nil
+			if enemy.Target == player then
+				enemy.Target = nil
+			end
+		end
+	end)
+end
+
+return Enemies
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="8">
+        <Properties>
+          <string name="Name">PlayerData</string>
+          <string name="Source"><![CDATA[-- PlayerData: carga, guarda y modifica los datos de cada jugador.
+-- Los datos se copian a Attributes del jugador para que el cliente
+-- (la interfaz) pueda leerlos sin poder cambiarlos.
+
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(script.Parent.Remotes)
+
+local PlayerData = {}
+
+local profiles: { [Player]: any } = {}
+local canSave: { [Player]: boolean } = {}
+
+local loadedEvent = Instance.new("BindableEvent")
+PlayerData.Loaded = loadedEvent.Event -- se dispara con (player) al cargar
+
+local store: DataStore? = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.DataStoreName)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[PlayerData] DataStore no disponible (¿juego sin publicar?):", result)
+	end
+end
+
+local function defaultData()
+	return {
+		Version = 1,
+		Level = 1,
+		XP = 0,
+		Gold = Config.StartingGold,
+		Potions = Config.StartingPotions,
+		Weapon = "EspadaMadera",
+		Armor = "",
+		Owned = { EspadaMadera = true },
+		QuestIndex = 1,
+		QuestProgress = 0,
+		QuestAccepted = false,
+		Kills = 0,
+	}
+end
+
+-- Rellena campos que falten (por si en el futuro se añaden más)
+local function reconcile(data)
+	local base = defaultData()
+	for key, value in base do
+		if data[key] == nil then
+			data[key] = value
+		end
+	end
+	return data
+end
+
+local function key(player: Player): string
+	return "Player_" .. player.UserId
+end
+
+----------------------------------------------------------------------
+-- Sincronizar atributos y tabla de clasificación
+----------------------------------------------------------------------
+function PlayerData.Sync(player: Player)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	player:SetAttribute("Level", data.Level)
+	player:SetAttribute("XP", data.XP)
+	player:SetAttribute("XPNext", Config.XPToNext(data.Level))
+	player:SetAttribute("Gold", data.Gold)
+	player:SetAttribute("Potions", data.Potions)
+	player:SetAttribute("Weapon", data.Weapon)
+	player:SetAttribute("Armor", data.Armor)
+	player:SetAttribute("Owned", HttpService:JSONEncode(data.Owned))
+	player:SetAttribute("QuestIndex", data.QuestIndex)
+	player:SetAttribute("QuestProgress", data.QuestProgress)
+	player:SetAttribute("QuestAccepted", data.QuestAccepted)
+
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		(stats:FindFirstChild("Nivel") :: IntValue).Value = data.Level;
+		(stats:FindFirstChild("Oro") :: IntValue).Value = data.Gold
+	end
+end
+
+-- Aplica vida máxima según nivel al personaje actual
+function PlayerData.ApplyStats(player: Player, healFull: boolean?)
+	local data = profiles[player]
+	local character = player.Character
+	if not data or not character then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	humanoid.MaxHealth = Config.MaxHealthFor(data.Level)
+	if healFull then
+		humanoid.Health = humanoid.MaxHealth
+	end
+end
+
+function PlayerData.Get(player: Player)
+	return profiles[player]
+end
+
+----------------------------------------------------------------------
+-- Cambios de datos
+----------------------------------------------------------------------
+local function levelUpEffect(player: Player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = root
+	local particles = Instance.new("ParticleEmitter")
+	particles.Color = ColorSequence.new(Color3.fromRGB(255, 230, 90))
+	particles.LightEmission = 1
+	particles.Size = NumberSequence.new(0.6, 0)
+	particles.Speed = NumberRange.new(8, 14)
+	particles.SpreadAngle = Vector2.new(180, 180)
+	particles.Lifetime = NumberRange.new(0.6, 1)
+	particles.Rate = 0
+	particles.Parent = attachment
+	particles:Emit(60)
+	task.delay(2, function()
+		attachment:Destroy()
+	end)
+end
+
+function PlayerData.AddXP(player: Player, amount: number)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	data.XP += amount
+	local leveled = false
+	while data.Level < Config.MaxLevel and data.XP >= Config.XPToNext(data.Level) do
+		data.XP -= Config.XPToNext(data.Level)
+		data.Level += 1
+		leveled = true
+	end
+	if data.Level >= Config.MaxLevel then
+		data.XP = math.min(data.XP, Config.XPToNext(data.Level))
+	end
+	if leveled then
+		Remotes.Send(player, "¡Subes a nivel " .. data.Level .. "!", Color3.fromRGB(255, 225, 80))
+		if data.Level == Config.Ability.UnlockLevel then
+			Remotes.Send(player, "Nueva habilidad: " .. Config.Ability.Name .. " (tecla E)", Color3.fromRGB(120, 220, 255))
+		end
+		PlayerData.ApplyStats(player, true)
+		levelUpEffect(player)
+	end
+	PlayerData.Sync(player)
+end
+
+function PlayerData.AddGold(player: Player, amount: number)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	data.Gold = math.max(0, data.Gold + amount)
+	PlayerData.Sync(player)
+end
+
+----------------------------------------------------------------------
+-- Cargar y guardar
+----------------------------------------------------------------------
+local function withRetries(fn: () -> any): (boolean, any)
+	local lastErr
+	for attempt = 1, 3 do
+		local ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		lastErr = result
+		if attempt < 3 then
+			task.wait(attempt * 0.5)
+		end
+	end
+	return false, lastErr
+end
+
+function PlayerData.Load(player: Player)
+	local data = nil
+	canSave[player] = false
+
+	if store then
+		local ok, result = withRetries(function()
+			return (store :: DataStore):GetAsync(key(player))
+		end)
+		if ok then
+			canSave[player] = true
+			if type(result) == "table" then
+				data = result
+			end
+		else
+			warn("[PlayerData] No se pudieron cargar los datos de", player.Name, result)
+		end
+	end
+
+	if not player.Parent then
+		return -- se fue mientras cargaba
+	end
+
+	profiles[player] = reconcile(data or defaultData())
+
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local level = Instance.new("IntValue")
+	level.Name = "Nivel"
+	level.Parent = stats
+	local gold = Instance.new("IntValue")
+	gold.Name = "Oro"
+	gold.Parent = stats
+	stats.Parent = player
+
+	PlayerData.Sync(player)
+	player:SetAttribute("DataLoaded", true)
+
+	if not canSave[player] then
+		task.delay(3, function()
+			Remotes.Send(
+				player,
+				"Aviso: el progreso no se guardará en esta partida (activa el acceso a API en Studio o publica el juego).",
+				Color3.fromRGB(255, 150, 80)
+			)
+		end)
+	end
+
+	loadedEvent:Fire(player)
+end
+
+function PlayerData.Save(player: Player)
+	local data = profiles[player]
+	if not data or not store or not canSave[player] then
+		return
+	end
+	local ok, err = withRetries(function()
+		return (store :: DataStore):UpdateAsync(key(player), function()
+			return data
+		end)
+	end)
+	if not ok then
+		warn("[PlayerData] Error al guardar", player.Name, err)
+	end
+end
+
+function PlayerData.Release(player: Player)
+	PlayerData.Save(player)
+	profiles[player] = nil
+	canSave[player] = nil
+end
+
+function PlayerData.Start()
+	Players.PlayerAdded:Connect(PlayerData.Load)
+	for _, player in Players:GetPlayers() do
+		task.spawn(PlayerData.Load, player)
+	end
+	Players.PlayerRemoving:Connect(PlayerData.Release)
+
+	-- Autoguardado
+	task.spawn(function()
+		while true do
+			task.wait(Config.AutosaveInterval)
+			for _, player in Players:GetPlayers() do
+				task.spawn(PlayerData.Save, player)
+			end
+		end
+	end)
+
+	-- Guardar todo al cerrar el servidor
+	game:BindToClose(function()
+		local pending = 0
+		for _, player in Players:GetPlayers() do
+			pending += 1
+			task.spawn(function()
+				PlayerData.Save(player)
+				pending -= 1
+			end)
+		end
+		local start = os.clock()
+		while pending > 0 and os.clock() - start < 25 do
+			task.wait(0.2)
+		end
+	end)
+end
+
+return PlayerData
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="9">
+        <Properties>
+          <string name="Name">Quests</string>
+          <string name="Source"><![CDATA[-- Quests: misiones de la Capitana Elara (aceptar, progreso, entregar).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(script.Parent.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+
+local Quests = {}
+
+local SPEAKER = "Capitana Elara"
+local npcPart: BasePart? = nil
+
+local function nearNpc(player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or not npcPart then
+		return false
+	end
+	return (root.Position - npcPart.Position).Magnitude <= 20
+end
+
+local function isComplete(data, quest): boolean
+	return data.QuestAccepted and data.QuestProgress >= quest.Count
+end
+
+local function sendDialog(player: Player, text: string, action: string?, actionText: string?)
+	Remotes.Events.Dialog:FireClient(player, {
+		Speaker = SPEAKER,
+		Text = text,
+		Action = action,
+		ActionText = actionText,
+	})
+end
+
+function Quests.Talk(player: Player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local quest = Config.GetQuest(data.QuestIndex)
+	local enemyName = Config.Enemies[quest.Target].Name
+
+	if not data.QuestAccepted then
+		local intro = quest.Intro
+			or string.format("Ya eres un héroe de Villa Aurora. ¿Otra cacería? Derrota %d × %s.", quest.Count, enemyName)
+		sendDialog(
+			player,
+			string.format("%s\n\nRecompensa: %d XP y %d de oro.", intro, quest.XP, quest.Gold),
+			"accept",
+			"Aceptar misión"
+		)
+	elseif isComplete(data, quest) then
+		sendDialog(player, "¡Lo has conseguido! Toma tu recompensa, te la has ganado.", "turnin", "Entregar misión")
+	else
+		sendDialog(
+			player,
+			string.format(
+				"Sigue así. Te faltan %d × %s (%d/%d).",
+				quest.Count - data.QuestProgress,
+				enemyName,
+				data.QuestProgress,
+				quest.Count
+			)
+		)
+	end
+end
+
+local function onAction(player: Player, action: any)
+	if type(action) ~= "string" or not nearNpc(player) then
+		return
+	end
+	local data = PlayerData.Get(player)
+	if not data then
+		return
+	end
+	local quest = Config.GetQuest(data.QuestIndex)
+
+	if action == "accept" and not data.QuestAccepted then
+		data.QuestAccepted = true
+		data.QuestProgress = 0
+		PlayerData.Sync(player)
+		Remotes.Send(player, "Misión aceptada: " .. quest.Name, Color3.fromRGB(120, 200, 255))
+	elseif action == "turnin" and isComplete(data, quest) then
+		data.QuestAccepted = false
+		data.QuestProgress = 0
+		data.QuestIndex += 1
+		PlayerData.Sync(player)
+		Remotes.Send(player, "¡Misión completada: " .. quest.Name .. "!", Color3.fromRGB(120, 255, 150))
+		PlayerData.AddGold(player, quest.Gold)
+		PlayerData.AddXP(player, quest.XP)
+		if data.QuestIndex == #Config.Quests + 1 then
+			Remotes.Send(player, "¡Has salvado Villa Aurora! Ahora hay cacerías que se repiten.", Color3.fromRGB(255, 200, 80))
+		end
+	end
+end
+
+-- Llamado por Enemies cuando un jugador ayuda a matar a un enemigo
+function Quests.OnKill(player: Player, kind: string)
+	local data = PlayerData.Get(player)
+	if not data or not data.QuestAccepted then
+		return
+	end
+	local quest = Config.GetQuest(data.QuestIndex)
+	if quest.Target ~= kind or data.QuestProgress >= quest.Count then
+		return
+	end
+	data.QuestProgress += 1
+	PlayerData.Sync(player)
+	if data.QuestProgress >= quest.Count then
+		Remotes.Send(player, "¡Objetivo cumplido! Vuelve con la Capitana Elara.", Color3.fromRGB(120, 255, 150))
+	end
+end
+
+function Quests.Start(prompt: ProximityPrompt)
+	npcPart = prompt.Parent :: BasePart
+	prompt.Triggered:Connect(Quests.Talk)
+	Remotes.Events.QuestAction.OnServerEvent:Connect(onAction)
+end
+
+return Quests
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="10">
+        <Properties>
+          <string name="Name">Remotes</string>
+          <string name="Source"><![CDATA[-- Remotes: crea los RemoteEvents que usan servidor y cliente.
+-- El cliente los busca en ReplicatedStorage/Remotes.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = {}
+Remotes.Events = {} :: { [string]: RemoteEvent }
+
+local NAMES = {
+	"Notify", -- servidor -> cliente: mensaje en pantalla
+	"OpenShop", -- servidor -> cliente: abrir tienda
+	"Dialog", -- servidor -> cliente: diálogo de NPC
+	"BuyItem", -- cliente -> servidor: comprar / equipar objeto
+	"UsePotion", -- cliente -> servidor: beber poción
+	"UseAbility", -- cliente -> servidor: habilidad especial
+	"QuestAction", -- cliente -> servidor: aceptar / entregar misión
+	"DamagePopup", -- servidor -> todos: número de daño flotante
+	"BossWarning", -- servidor -> todos: aviso de ataque del jefe
+}
+
+local folder = Instance.new("Folder")
+folder.Name = "Remotes"
+
+for _, name in NAMES do
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = name
+	remote.Parent = folder
+	Remotes.Events[name] = remote
+end
+
+folder.Parent = ReplicatedStorage
+
+-- Muestra un mensaje en la pantalla de un jugador
+function Remotes.Send(player: Player, text: string, color: Color3?)
+	Remotes.Events.Notify:FireClient(player, text, color)
+end
+
+return Remotes
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">Shop</string>
+          <string name="Source"><![CDATA[-- Shop: la tienda de Bruno el Herrero (comprar y equipar).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(script.Parent.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+local Combat = require(script.Parent.Combat)
+
+local Shop = {}
+
+local npcPart: BasePart? = nil
+
+local function nearNpc(player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or not npcPart then
+		return false
+	end
+	return (root.Position - npcPart.Position).Magnitude <= 20
+end
+
+local function buy(player: Player, itemId: any)
+	if type(itemId) ~= "string" or not nearNpc(player) then
+		return
+	end
+	local data = PlayerData.Get(player)
+	local item = Config.GetItem(itemId)
+	if not data or not item then
+		return
+	end
+
+	local owned = data.Owned[item.Id] == true
+	if not owned or item.Kind == "Potion" then
+		if data.Level < item.Level then
+			Remotes.Send(player, string.format("Necesitas nivel %d para %s.", item.Level, item.Name), Color3.fromRGB(255, 150, 150))
+			return
+		end
+		if data.Gold < item.Price then
+			Remotes.Send(player, "No tienes suficiente oro.", Color3.fromRGB(255, 150, 150))
+			return
+		end
+		data.Gold -= item.Price
+	end
+
+	if item.Kind == "Potion" then
+		data.Potions += 1
+		Remotes.Send(player, "Compras una poción de vida.", Color3.fromRGB(255, 150, 180))
+	else
+		data.Owned[item.Id] = true
+		if item.Kind == "Weapon" then
+			data.Weapon = item.Id
+		else
+			data.Armor = item.Id
+		end
+		Remotes.Send(player, (owned and "Equipas " or "¡Compras y equipas ") .. item.Name .. (owned and "." or "!"), Color3.fromRGB(150, 255, 170))
+	end
+	PlayerData.Sync(player)
+	if item.Kind == "Weapon" then
+		Combat.GiveWeapon(player)
+	end
+end
+
+function Shop.Start(prompt: ProximityPrompt)
+	npcPart = prompt.Parent :: BasePart
+	prompt.Triggered:Connect(function(player)
+		Remotes.Events.OpenShop:FireClient(player)
+	end)
+	Remotes.Events.BuyItem.OnServerEvent:Connect(buy)
+end
+
+return Shop
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">World</string>
+          <string name="Source"><![CDATA[-- World: construye el mapa al arrancar el servidor (terreno, villa,
+-- bosque, ruinas, guarida del jefe, NPCs y luces). Así el juego entero
+-- vive en código y se puede abrir desde un archivo vacío.
+
+local Lighting = game:GetService("Lighting")
+
+local World = {}
+
+local mapFolder: Folder
+
+local rng = Random.new(2026) -- semilla fija: el mapa siempre sale igual
+
+----------------------------------------------------------------------
+-- Ayudas para crear piezas
+----------------------------------------------------------------------
+local function part(props: { [string]: any }, parent: Instance?): BasePart
+	local className = props.ClassName or "Part"
+	local p = Instance.new(className) :: BasePart
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in props do
+		if k ~= "ClassName" then
+			(p :: any)[k] = v
+		end
+	end
+	p.Parent = parent or mapFolder
+	return p
+end
+
+local function model(name: string, parent: Instance?): Model
+	local m = Instance.new("Model")
+	m.Name = name
+	m.Parent = parent or mapFolder
+	return m
+end
+
+local function signText(parentPart: BasePart, face: Enum.NormalId, text: string, color: Color3?)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.Parent = parentPart
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextScaled = true
+	label.Font = Enum.Font.Fantasy
+	label.TextColor3 = color or Color3.fromRGB(255, 240, 200)
+	label.Parent = gui
+end
+
+----------------------------------------------------------------------
+-- Terreno
+----------------------------------------------------------------------
+local function buildTerrain()
+	local terrain = workspace:FindFirstChildOfClass("Terrain")
+	if not terrain then
+		-- Plan B por si el lugar no tiene Terrain: un suelo de piezas
+		part({ Name = "Suelo", Size = Vector3.new(900, 4, 900), Position = Vector3.new(0, -2, 0), Color = Color3.fromRGB(90, 160, 70), Material = Enum.Material.Grass })
+		return
+	end
+	terrain:Clear()
+
+	-- Suelo base: la superficie queda a altura 0
+	terrain:FillBlock(CFrame.new(0, -8, 0), Vector3.new(960, 16, 960), Enum.Material.Grass)
+
+	-- Villa (empedrado)
+	terrain:FillCylinder(CFrame.new(0, -2, 0), 4, 58, Enum.Material.Cobblestone)
+	-- Bosque (hierba oscura)
+	terrain:FillBlock(CFrame.new(0, -2, -230), Vector3.new(240, 4, 220), Enum.Material.LeafyGrass)
+	-- Ruinas (tierra) y guarida (pizarra)
+	terrain:FillBlock(CFrame.new(-220, -2, 0), Vector3.new(200, 4, 200), Enum.Material.Ground)
+	terrain:FillCylinder(CFrame.new(-230, -2, -235), 4, 56, Enum.Material.Slate)
+
+	-- Caminos desde la villa
+	terrain:FillBlock(CFrame.new(100, -2, 0), Vector3.new(100, 4, 12), Enum.Material.Ground)
+	terrain:FillBlock(CFrame.new(0, -2, -95), Vector3.new(12, 4, 80), Enum.Material.Ground)
+	terrain:FillBlock(CFrame.new(-95, -2, 0), Vector3.new(80, 4, 12), Enum.Material.Ground)
+	terrain:FillBlock(CFrame.new(-230, -2, -125), Vector3.new(12, 4, 120), Enum.Material.Ground)
+
+	-- Lago
+	terrain:FillBlock(CFrame.new(150, -6, -170), Vector3.new(80, 12, 70), Enum.Material.Air)
+	terrain:FillBlock(CFrame.new(150, -7, -170), Vector3.new(80, 10, 70), Enum.Material.Water)
+	terrain:FillBlock(CFrame.new(150, -13, -170), Vector3.new(80, 2, 70), Enum.Material.Sand)
+
+	-- Montañas alrededor del mapa
+	for i = -440, 440, 55 do
+		for _, pos in { Vector3.new(i, 0, -440), Vector3.new(i, 0, 440), Vector3.new(-440, 0, i), Vector3.new(440, 0, i) } do
+			local r = rng:NextNumber(35, 60)
+			terrain:FillBall(pos + Vector3.new(0, rng:NextNumber(-10, 10), 0), r, Enum.Material.Rock)
+			terrain:FillBall(pos + Vector3.new(0, r * 0.6, 0), r * 0.45, Enum.Material.Snow)
+		end
+	end
+
+	-- Muros invisibles para no salir del mapa
+	for _, data in {
+		{ Vector3.new(0, 50, -420), Vector3.new(900, 120, 4) },
+		{ Vector3.new(0, 50, 420), Vector3.new(900, 120, 4) },
+		{ Vector3.new(-420, 50, 0), Vector3.new(4, 120, 900) },
+		{ Vector3.new(420, 50, 0), Vector3.new(4, 120, 900) },
+	} do
+		part({ Name = "Limite", Position = data[1], Size = data[2], Transparency = 1, CanQuery = false })
+	end
+end
+
+----------------------------------------------------------------------
+-- Decoración
+----------------------------------------------------------------------
+local function tree(pos: Vector3, scale: number, leafColor: Color3, parent: Instance)
+	local m = model("Arbol", parent)
+	local h = 10 * scale
+	part({ Name = "Tronco", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 1.8 * scale, 1.8 * scale), CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(105, 70, 45), Material = Enum.Material.Wood }, m)
+	for _ = 1, 3 do
+		local offset = Vector3.new(rng:NextNumber(-2, 2), h + rng:NextNumber(-1, 2), rng:NextNumber(-2, 2)) * Vector3.new(scale, 1, scale)
+		part({ Name = "Hojas", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(6, 8.5) * scale, Position = pos + offset, Color = leafColor, Material = Enum.Material.Grass }, m)
+	end
+end
+
+local function pineTree(pos: Vector3, scale: number, parent: Instance)
+	local m = model("Pino", parent)
+	local h = 14 * scale
+	part({ Name = "Tronco", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 1.6 * scale, 1.6 * scale), CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(80, 55, 40), Material = Enum.Material.Wood }, m)
+	for i = 0, 2 do
+		local size = (9 - i * 2.5) * scale
+		part({ Name = "Copa", Size = Vector3.new(size, 4 * scale, size), CFrame = CFrame.new(pos + Vector3.new(0, h * 0.45 + i * 3.5 * scale, 0)) * CFrame.Angles(0, math.rad(45 * i), 0), Color = Color3.fromRGB(30, 75, 45), Material = Enum.Material.Grass }, m)
+	end
+end
+
+local function rock(pos: Vector3, size: number, parent: Instance)
+	part({ Name = "Roca", Size = Vector3.new(size, size * 0.7, size * 0.9), CFrame = CFrame.new(pos + Vector3.new(0, size * 0.25, 0)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6.28), rng:NextNumber(-0.3, 0.3)), Color = Color3.fromRGB(120, 120, 125), Material = Enum.Material.Slate }, parent)
+end
+
+local function lamp(pos: Vector3, parent: Instance)
+	local m = model("Farol", parent)
+	part({ Name = "Poste", Size = Vector3.new(0.6, 9, 0.6), Position = pos + Vector3.new(0, 4.5, 0), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal }, m)
+	local bulb = part({ Name = "Luz", Size = Vector3.new(1.4, 1.4, 1.4), Position = pos + Vector3.new(0, 9.5, 0), Color = Color3.fromRGB(255, 210, 120), Material = Enum.Material.Neon }, m)
+	local light = Instance.new("PointLight")
+	light.Range = 22
+	light.Brightness = 1.5
+	light.Color = Color3.fromRGB(255, 200, 130)
+	light.Parent = bulb
+end
+
+local function torch(pos: Vector3, color: Color3, parent: Instance)
+	local m = model("Antorcha", parent)
+	part({ Name = "Base", Size = Vector3.new(1, 6, 1), Position = pos + Vector3.new(0, 3, 0), Color = Color3.fromRGB(70, 60, 55), Material = Enum.Material.Slate }, m)
+	local flame = part({ Name = "Llama", Size = Vector3.new(1.2, 1.2, 1.2), Position = pos + Vector3.new(0, 6.6, 0), Color = color, Material = Enum.Material.Neon, CanCollide = false }, m)
+	local fire = Instance.new("Fire")
+	fire.Color = color
+	fire.SecondaryColor = Color3.new(1, 1, 0.6)
+	fire.Size = 3
+	fire.Heat = 6
+	fire.Parent = flame
+	local light = Instance.new("PointLight")
+	light.Range = 18
+	light.Color = color
+	light.Brightness = 2
+	light.Parent = flame
+end
+
+local function signpost(pos: Vector3, facing: Vector3, text: string, parent: Instance)
+	local m = model("Cartel", parent)
+	part({ Name = "Poste", Size = Vector3.new(0.6, 6, 0.6), Position = pos + Vector3.new(0, 3, 0), Color = Color3.fromRGB(100, 70, 45), Material = Enum.Material.Wood }, m)
+	local board = part({ Name = "Tabla", Size = Vector3.new(8, 2.6, 0.4), CFrame = CFrame.lookAt(pos + Vector3.new(0, 5.5, 0), pos + Vector3.new(0, 5.5, 0) + facing), Color = Color3.fromRGB(140, 100, 60), Material = Enum.Material.Wood }, m)
+	signText(board, Enum.NormalId.Front, text)
+	signText(board, Enum.NormalId.Back, text)
+end
+
+local function house(pos: Vector3, rotY: number, wallColor: Color3, roofColor: Color3, parent: Instance)
+	local m = model("Casa", parent)
+	local base = CFrame.new(pos) * CFrame.Angles(0, math.rad(rotY), 0)
+	local w, h, d = 18, 11, 14
+	part({ Name = "Paredes", Size = Vector3.new(w, h, d), CFrame = base * CFrame.new(0, h / 2, 0), Color = wallColor, Material = Enum.Material.Plaster }, m)
+	-- Tejado de dos aguas
+	-- (la cara alta de un WedgePart está en su +Z local, así que ambas miran al centro)
+	part({ ClassName = "WedgePart", Name = "Tejado", Size = Vector3.new(w + 2, 6, d / 2 + 1), CFrame = base * CFrame.new(0, h + 3, -(d / 4 + 0.5)), Color = roofColor, Material = Enum.Material.WoodPlanks }, m)
+	part({ ClassName = "WedgePart", Name = "Tejado", Size = Vector3.new(w + 2, 6, d / 2 + 1), CFrame = base * CFrame.new(0, h + 3, d / 4 + 0.5) * CFrame.Angles(0, math.rad(180), 0), Color = roofColor, Material = Enum.Material.WoodPlanks }, m)
+	-- Puerta y ventanas (en la cara frontal, +Z local)
+	part({ Name = "Puerta", Size = Vector3.new(4, 7, 0.4), CFrame = base * CFrame.new(0, 3.5, d / 2 + 0.1), Color = Color3.fromRGB(90, 55, 35), Material = Enum.Material.Wood }, m)
+	for _, x in { -5.5, 5.5 } do
+		local win = part({ Name = "Ventana", Size = Vector3.new(3, 3, 0.4), CFrame = base * CFrame.new(x, 6.5, d / 2 + 0.1), Color = Color3.fromRGB(255, 220, 140), Material = Enum.Material.Neon }, m)
+		local light = Instance.new("PointLight")
+		light.Range = 10
+		light.Brightness = 0.6
+		light.Color = Color3.fromRGB(255, 210, 140)
+		light.Parent = win
+	end
+end
+
+----------------------------------------------------------------------
+-- NPCs
+----------------------------------------------------------------------
+local function npc(name: string, title: string, pos: Vector3, lookAt: Vector3, shirt: Color3, pants: Color3, hat: Color3, actionText: string): ProximityPrompt
+	local m = model(name, mapFolder)
+	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
+	local skin = Color3.fromRGB(234, 190, 150)
+	part({ Name = "PiernaI", Size = Vector3.new(1, 2, 1), CFrame = cf * CFrame.new(-0.5, 1, 0), Color = pants }, m)
+	part({ Name = "PiernaD", Size = Vector3.new(1, 2, 1), CFrame = cf * CFrame.new(0.5, 1, 0), Color = pants }, m)
+	local torso = part({ Name = "Torso", Size = Vector3.new(2, 2, 1), CFrame = cf * CFrame.new(0, 3, 0), Color = shirt }, m)
+	part({ Name = "BrazoI", Size = Vector3.new(1, 2, 1), CFrame = cf * CFrame.new(-1.5, 3, 0), Color = skin }, m)
+	part({ Name = "BrazoD", Size = Vector3.new(1, 2, 1), CFrame = cf * CFrame.new(1.5, 3, 0), Color = skin }, m)
+	local head = part({ Name = "Cabeza", Size = Vector3.new(1.3, 1.3, 1.3), CFrame = cf * CFrame.new(0, 4.65, 0), Color = skin }, m)
+	part({ Name = "Sombrero", Size = Vector3.new(1.6, 0.5, 1.6), CFrame = cf * CFrame.new(0, 5.5, 0), Color = hat }, m)
+	part({ Name = "Ojo", Size = Vector3.new(0.2, 0.2, 0.1), CFrame = cf * CFrame.new(-0.3, 4.8, -0.66), Color = Color3.new(0, 0, 0) }, m)
+	part({ Name = "Ojo", Size = Vector3.new(0.2, 0.2, 0.1), CFrame = cf * CFrame.new(0.3, 4.8, -0.66), Color = Color3.new(0, 0, 0) }, m)
+	m.PrimaryPart = torso
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(220, 50)
+	billboard.StudsOffset = Vector3.new(0, 2.6, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 80
+	billboard.Parent = head
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Size = UDim2.new(1, 0, 0.6, 0)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Text = name
+	nameLabel.TextScaled = true
+	nameLabel.Font = Enum.Font.FredokaOne
+	nameLabel.TextColor3 = Color3.fromRGB(255, 230, 120)
+	nameLabel.TextStrokeTransparency = 0.3
+	nameLabel.Parent = billboard
+	local titleLabel = nameLabel:Clone()
+	titleLabel.Size = UDim2.new(1, 0, 0.4, 0)
+	titleLabel.Position = UDim2.fromScale(0, 0.6)
+	titleLabel.Text = title
+	titleLabel.TextColor3 = Color3.fromRGB(230, 230, 230)
+	titleLabel.Font = Enum.Font.Gotham
+	titleLabel.Parent = billboard
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = actionText
+	prompt.ObjectText = name
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.Parent = torso
+	return prompt
+end
+
+----------------------------------------------------------------------
+-- Zonas
+----------------------------------------------------------------------
+local function buildVillage(): (ProximityPrompt, ProximityPrompt)
+	local village = model("VillaAurora")
+
+	-- Fuente central
+	part({ Name = "FuenteBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.5, 18, 18), CFrame = CFrame.new(0, 0.75, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(190, 185, 175), Material = Enum.Material.Marble }, village)
+	part({ Name = "FuenteAgua", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 15, 15), CFrame = CFrame.new(0, 1.55, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(80, 160, 230), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false }, village)
+	part({ Name = "FuenteColumna", Size = Vector3.new(2, 6, 2), Position = Vector3.new(0, 3, 0), Color = Color3.fromRGB(200, 195, 185), Material = Enum.Material.Marble }, village)
+	local crystal = part({ Name = "CristalAurora", Size = Vector3.new(2, 3, 2), CFrame = CFrame.new(0, 8, 0) * CFrame.Angles(0, math.rad(45), math.rad(45)), Color = Color3.fromRGB(120, 255, 200), Material = Enum.Material.Neon }, village)
+	local glow = Instance.new("PointLight")
+	glow.Range = 30
+	glow.Color = Color3.fromRGB(120, 255, 200)
+	glow.Parent = crystal
+	task.spawn(function()
+		local angle = 0
+		while crystal.Parent do
+			angle += 0.03
+			crystal.CFrame = CFrame.new(0, 8 + math.sin(angle * 2) * 0.5, 0) * CFrame.Angles(0, angle, math.rad(45))
+			task.wait(1 / 20)
+		end
+	end)
+
+	-- Punto de aparición
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "Aparicion"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(8, 1, 8)
+	spawn.Position = Vector3.new(0, 0.5, 22)
+	spawn.Material = Enum.Material.Marble
+	spawn.Color = Color3.fromRGB(210, 205, 195)
+	spawn.Neutral = true
+	spawn.Duration = 0 -- sin escudo de aparición
+	spawn.Parent = village
+	local decal = spawn:FindFirstChildOfClass("Decal")
+	if decal then
+		decal:Destroy()
+	end
+
+	-- Casas en las diagonales (los caminos van por los ejes)
+	house(Vector3.new(36, 0, 36), 225, Color3.fromRGB(235, 220, 190), Color3.fromRGB(170, 60, 50), village)
+	house(Vector3.new(-36, 0, 36), 135, Color3.fromRGB(220, 230, 240), Color3.fromRGB(60, 90, 150), village)
+	house(Vector3.new(36, 0, -36), 315, Color3.fromRGB(240, 210, 200), Color3.fromRGB(80, 120, 60), village)
+	house(Vector3.new(-36, 0, -36), 45, Color3.fromRGB(230, 225, 200), Color3.fromRGB(130, 80, 50), village)
+
+	for _, p in { Vector3.new(14, 0, 14), Vector3.new(-14, 0, 14), Vector3.new(14, 0, -14), Vector3.new(-14, 0, -14), Vector3.new(55, 0, 8), Vector3.new(8, 0, -55), Vector3.new(-55, 0, 8) } do
+		lamp(p, village)
+	end
+
+	-- Puesto del herrero
+	part({ Name = "Mostrador", Size = Vector3.new(8, 3, 3), Position = Vector3.new(-20, 1.5, -6), Color = Color3.fromRGB(120, 80, 50), Material = Enum.Material.WoodPlanks }, village)
+	part({ Name = "Yunque", Size = Vector3.new(2, 1.2, 1), Position = Vector3.new(-22, 3.6, -6), Color = Color3.fromRGB(50, 50, 55), Material = Enum.Material.Metal }, village)
+	part({ Name = "Toldo", Size = Vector3.new(10, 0.4, 8), CFrame = CFrame.new(-20, 8, -8) * CFrame.Angles(math.rad(-12), 0, 0), Color = Color3.fromRGB(200, 60, 60), Material = Enum.Material.Fabric }, village)
+	for _, x in { -24.5, -15.5 } do
+		part({ Name = "PosteToldo", Size = Vector3.new(0.5, 8, 0.5), Position = Vector3.new(x, 4, -4.5), Color = Color3.fromRGB(100, 70, 45), Material = Enum.Material.Wood }, village)
+	end
+
+	local questPrompt = npc("Capitana Elara", "Misiones", Vector3.new(18, 0, -6), Vector3.new(0, 0, 20), Color3.fromRGB(40, 70, 160), Color3.fromRGB(40, 40, 50), Color3.fromRGB(200, 170, 60), "Hablar")
+	local shopPrompt = npc("Bruno el Herrero", "Tienda", Vector3.new(-20, 0, -9.5), Vector3.new(-20, 0, 20), Color3.fromRGB(120, 60, 40), Color3.fromRGB(60, 50, 40), Color3.fromRGB(60, 60, 60), "Comerciar")
+
+	-- Signo de misión flotante sobre la capitana
+	part({ Name = "MarcaMision", Size = Vector3.new(0.6, 2, 0.6), Position = Vector3.new(18, 9.2, -6), Color = Color3.fromRGB(255, 220, 40), Material = Enum.Material.Neon, CanCollide = false, CanQuery = false }, village)
+	part({ Name = "MarcaMisionPunto", Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7), Position = Vector3.new(18, 7.6, -6), Color = Color3.fromRGB(255, 220, 40), Material = Enum.Material.Neon, CanCollide = false, CanQuery = false }, village)
+
+	signpost(Vector3.new(50, 0, -8), Vector3.new(-1, 0, 0), "→ Pradera Esmeralda", village)
+	signpost(Vector3.new(-8, 0, -50), Vector3.new(0, 0, 1), "↑ Bosque Sombrío", village)
+	signpost(Vector3.new(-50, 0, 8), Vector3.new(1, 0, 0), "← Ruinas Olvidadas", village)
+
+	return questPrompt, shopPrompt
+end
+
+local function farFromPath(pos: Vector3): boolean
+	-- evita poner árboles encima de los caminos y de la villa
+	if pos.Magnitude < 70 then
+		return false
+	end
+	if math.abs(pos.Z) < 10 or math.abs(pos.X) < 10 then
+		return false
+	end
+	return true
+end
+
+local function buildMeadow()
+	local meadow = model("Pradera")
+	for _ = 1, 18 do
+		local pos = Vector3.new(rng:NextNumber(110, 320), 0, rng:NextNumber(-110, 110))
+		if farFromPath(pos) and (pos - Vector3.new(190, 0, 10)).Magnitude > 25 then
+			tree(pos, rng:NextNumber(0.8, 1.3), Color3.fromRGB(85, 170, 70), meadow)
+		end
+	end
+	local flowerColors = { Color3.fromRGB(255, 120, 160), Color3.fromRGB(255, 230, 90), Color3.fromRGB(180, 140, 255), Color3.new(1, 1, 1) }
+	for _ = 1, 120 do
+		local pos = Vector3.new(rng:NextNumber(100, 320), 0.3, rng:NextNumber(-110, 110))
+		part({ Name = "Flor", Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7), Position = pos, Color = flowerColors[rng:NextInteger(1, #flowerColors)], Material = Enum.Material.SmoothPlastic, CanCollide = false, CanQuery = false }, meadow)
+	end
+	for _ = 1, 10 do
+		rock(Vector3.new(rng:NextNumber(110, 320), 0, rng:NextNumber(-110, 110)), rng:NextNumber(2, 5), meadow)
+	end
+end
+
+local function buildForest()
+	local forest = model("Bosque")
+	for _ = 1, 90 do
+		local pos = Vector3.new(rng:NextNumber(-115, 115), 0, rng:NextNumber(-335, -125))
+		if farFromPath(pos) then
+			if rng:NextNumber() < 0.6 then
+				pineTree(pos, rng:NextNumber(0.9, 1.5), forest)
+			else
+				tree(pos, rng:NextNumber(1, 1.5), Color3.fromRGB(40, 95, 50), forest)
+			end
+		end
+	end
+	for _ = 1, 15 do
+		rock(Vector3.new(rng:NextNumber(-110, 110), 0, rng:NextNumber(-330, -130)), rng:NextNumber(3, 7), forest)
+	end
+	-- Setas brillantes
+	for _ = 1, 25 do
+		local pos = Vector3.new(rng:NextNumber(-110, 110), 0, rng:NextNumber(-330, -130))
+		part({ Name = "Pie", Size = Vector3.new(0.4, 1, 0.4), Position = pos + Vector3.new(0, 0.5, 0), Color = Color3.fromRGB(230, 230, 210), CanCollide = false }, forest)
+		local cap = part({ Name = "Seta", Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 0.8, 1.4), Position = pos + Vector3.new(0, 1.1, 0), Color = Color3.fromRGB(110, 200, 255), Material = Enum.Material.Neon, CanCollide = false }, forest)
+		local light = Instance.new("PointLight")
+		light.Range = 8
+		light.Brightness = 0.8
+		light.Color = cap.Color
+		light.Parent = cap
+	end
+end
+
+local function buildRuins()
+	local ruins = model("Ruinas")
+	local stone = Color3.fromRGB(150, 145, 135)
+	-- Columnas rotas
+	for _ = 1, 22 do
+		local pos = Vector3.new(rng:NextNumber(-310, -130), 0, rng:NextNumber(-90, 90))
+		if farFromPath(pos) then
+			local h = rng:NextNumber(4, 16)
+			part({ Name = "Columna", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 3, 3), CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = stone, Material = Enum.Material.Cobblestone }, ruins)
+		end
+	end
+	-- Muros
+	for _ = 1, 12 do
+		local pos = Vector3.new(rng:NextNumber(-300, -140), 0, rng:NextNumber(-85, 85))
+		if farFromPath(pos) then
+			local len = rng:NextNumber(10, 24)
+			local h = rng:NextNumber(3, 9)
+			part({ Name = "Muro", Size = Vector3.new(len, h, 2), CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, rng:NextNumber(0, 3.14), 0), Color = stone, Material = Enum.Material.Brick }, ruins)
+		end
+	end
+	for _ = 1, 10 do
+		torch(Vector3.new(rng:NextNumber(-300, -140), 0, rng:NextNumber(-85, 85)), Color3.fromRGB(150, 120, 255), ruins)
+	end
+	-- Arco de entrada a la guarida
+	local arch = Vector3.new(-230, 0, -170)
+	part({ Name = "ArcoI", Size = Vector3.new(4, 20, 4), Position = arch + Vector3.new(-12, 10, 0), Color = Color3.fromRGB(70, 65, 70), Material = Enum.Material.Basalt }, ruins)
+	part({ Name = "ArcoD", Size = Vector3.new(4, 20, 4), Position = arch + Vector3.new(12, 10, 0), Color = Color3.fromRGB(70, 65, 70), Material = Enum.Material.Basalt }, ruins)
+	local top = part({ Name = "ArcoArriba", Size = Vector3.new(28, 4, 4), Position = arch + Vector3.new(0, 22, 0), Color = Color3.fromRGB(70, 65, 70), Material = Enum.Material.Basalt }, ruins)
+	signText(top, Enum.NormalId.Back, "GUARIDA DEL GOLEM", Color3.fromRGB(255, 120, 90))
+	signText(top, Enum.NormalId.Front, "GUARIDA DEL GOLEM", Color3.fromRGB(255, 120, 90))
+	signpost(Vector3.new(-215, 0, -140), Vector3.new(0, 0, 1), "¡Peligro! Jefe", ruins)
+
+	-- Arena del jefe: anillo de pilares con fuego
+	local center = Vector3.new(-230, 0, -235)
+	for i = 0, 11 do
+		local a = i / 12 * math.pi * 2
+		local p = center + Vector3.new(math.cos(a) * 48, 0, math.sin(a) * 48)
+		if math.abs(p.X - center.X) < 10 and p.Z > center.Z then
+			continue -- hueco de entrada
+		end
+		part({ Name = "Pilar", Size = Vector3.new(5, 18, 5), Position = p + Vector3.new(0, 9, 0), Color = Color3.fromRGB(60, 55, 60), Material = Enum.Material.Basalt }, ruins)
+		torch(p + Vector3.new(0, 18, 0), Color3.fromRGB(255, 110, 40), ruins)
+	end
+end
+
+----------------------------------------------------------------------
+-- Iluminación y ciclo día/noche
+----------------------------------------------------------------------
+local function setupLighting()
+	Lighting.ClockTime = 9
+	Lighting.Brightness = 2.5
+	Lighting.Ambient = Color3.fromRGB(70, 70, 90)
+	Lighting.OutdoorAmbient = Color3.fromRGB(120, 120, 140)
+	Lighting.EnvironmentDiffuseScale = 0.5
+	Lighting.EnvironmentSpecularScale = 0.5
+	Lighting.GlobalShadows = true
+
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	atmosphere.Density = 0.3
+	atmosphere.Haze = 1.2
+	atmosphere.Color = Color3.fromRGB(200, 215, 240)
+	atmosphere.Decay = Color3.fromRGB(110, 120, 160)
+	atmosphere.Parent = Lighting
+
+	if not Lighting:FindFirstChildOfClass("Sky") then
+		Instance.new("Sky").Parent = Lighting
+	end
+
+	local bloom = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect")
+	bloom.Intensity = 0.6
+	bloom.Size = 30
+	bloom.Threshold = 1.6
+	bloom.Parent = Lighting
+
+	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect") or Instance.new("ColorCorrectionEffect")
+	cc.Saturation = 0.15
+	cc.Contrast = 0.05
+	cc.Parent = Lighting
+
+	-- Un día completo dura 20 minutos
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			Lighting.ClockTime = (Lighting.ClockTime + 24 / (20 * 60) * 0.5) % 24
+		end
+	end)
+end
+
+----------------------------------------------------------------------
+function World.Build()
+	local old = workspace:FindFirstChild("Mapa")
+	if old then
+		old:Destroy()
+	end
+	-- Quita la Baseplate por defecto si la hay
+	local baseplate = workspace:FindFirstChild("Baseplate")
+	if baseplate then
+		baseplate:Destroy()
+	end
+
+	mapFolder = Instance.new("Folder")
+	mapFolder.Name = "Mapa"
+	mapFolder.Parent = workspace
+
+	buildTerrain()
+	local questPrompt, shopPrompt = buildVillage()
+	buildMeadow()
+	buildForest()
+	buildRuins()
+	setupLighting()
+
+	return {
+		QuestPrompt = questPrompt,
+		ShopPrompt = shopPrompt,
+	}
+end
+
+return World
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="13">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="14">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="15">
+        <Properties>
+          <string name="Name">Client</string>
+          <string name="Source"><![CDATA[-- Cliente de "Aventura en Aurora": interfaz y controles.
+-- Controles: clic = atacar con la espada, E = golpe giratorio,
+-- R = beber poción, F = hablar con NPCs.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Hud = require(script.Hud)
+local ShopUI = require(script.ShopUI)
+local DialogUI = require(script.DialogUI)
+local Effects = require(script.Effects)
+
+local player = Players.LocalPlayer
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+-- Espera a que el servidor cargue los datos del jugador
+if not player:GetAttribute("DataLoaded") then
+	player:GetAttributeChangedSignal("DataLoaded"):Wait()
+end
+
+local function useAbility()
+	Remotes.UseAbility:FireServer()
+end
+
+local function usePotion()
+	Remotes.UsePotion:FireServer()
+end
+
+Hud.Start(useAbility, usePotion)
+
+local menus = Instance.new("ScreenGui")
+menus.Name = "Menus"
+menus.ResetOnSpawn = false
+menus.DisplayOrder = 5
+menus.Parent = player:WaitForChild("PlayerGui")
+
+ShopUI.Start(menus)
+DialogUI.Start(menus)
+Effects.Start()
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.E then
+		useAbility()
+	elseif input.KeyCode == Enum.KeyCode.R then
+		usePotion()
+	elseif input.KeyCode == Enum.KeyCode.Escape then
+		ShopUI.Close()
+		DialogUI.Close()
+	end
+end)
+
+Hud.Notify("¡Bienvenido a Aurora! Habla con la Capitana Elara (tecla F) para empezar.", Color3.fromRGB(140, 255, 200))
+]]></string>
+        </Properties>
+        <Item class="ModuleScript" referent="16">
+          <Properties>
+            <string name="Name">DialogUI</string>
+            <string name="Source"><![CDATA[-- DialogUI: cuadro de diálogo de los NPCs (misiones).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local UI = require(script.Parent.UI)
+
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local DialogUI = {}
+
+local window: Frame
+local speakerLabel: TextLabel
+local textLabel: TextLabel
+local actionButton: TextButton
+local currentAction: string? = nil
+local typingId = 0
+
+function DialogUI.Close()
+	window.Visible = false
+	currentAction = nil
+end
+
+function DialogUI.Show(data: any)
+	if type(data) ~= "table" then
+		return
+	end
+	window.Visible = true
+	speakerLabel.Text = tostring(data.Speaker or "")
+	currentAction = data.Action
+	actionButton.Visible = data.Action ~= nil
+	actionButton.Text = tostring(data.ActionText or "Aceptar")
+
+	-- efecto de máquina de escribir
+	typingId += 1
+	local myId = typingId
+	local full = tostring(data.Text or "")
+	textLabel.Text = full
+	textLabel.MaxVisibleGraphemes = 0
+	task.spawn(function()
+		local total = utf8.len(full) or #full
+		for i = 1, total do
+			if typingId ~= myId then
+				return
+			end
+			textLabel.MaxVisibleGraphemes = i
+			task.wait(0.012)
+		end
+		textLabel.MaxVisibleGraphemes = -1
+	end)
+end
+
+function DialogUI.Start(gui: ScreenGui)
+	window = UI.new("Frame", {
+		Name = "Dialogo",
+		Size = UDim2.new(0.6, 0, 0, 170),
+		Position = UDim2.new(0.5, 0, 1, -100),
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = UI.Colors.Panel,
+		BackgroundTransparency = 0.05,
+		Visible = false,
+		Parent = gui,
+	}, {
+		UI.corner(12),
+		UI.stroke(Color3.fromRGB(120, 170, 255), 2),
+		UI.padding(14),
+		UI.new("UISizeConstraint", { MinSize = Vector2.new(320, 170), MaxSize = Vector2.new(760, 170) }),
+	})
+	speakerLabel = UI.label({
+		Size = UDim2.new(1, 0, 0, 26),
+		Font = Enum.Font.FredokaOne,
+		TextColor3 = UI.Colors.Gold,
+		Parent = window,
+	})
+	textLabel = UI.label({
+		Size = UDim2.new(1, 0, 1, -76),
+		Position = UDim2.fromOffset(0, 30),
+		TextScaled = false,
+		TextSize = 18,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Font = Enum.Font.GothamMedium,
+		Parent = window,
+	})
+	actionButton = UI.button({
+		Size = UDim2.fromOffset(170, 38),
+		Position = UDim2.new(1, -290, 1, -38),
+		Text = "Aceptar",
+		Parent = window,
+	})
+	local close = UI.button({
+		Size = UDim2.fromOffset(110, 38),
+		Position = UDim2.new(1, -110, 1, -38),
+		Text = "Cerrar",
+		BackgroundColor3 = Color3.fromRGB(110, 110, 125),
+		Parent = window,
+	})
+	actionButton.Activated:Connect(function()
+		if currentAction then
+			Remotes.QuestAction:FireServer(currentAction)
+		end
+		DialogUI.Close()
+	end)
+	close.Activated:Connect(DialogUI.Close)
+
+	Remotes.Dialog.OnClientEvent:Connect(DialogUI.Show)
+end
+
+return DialogUI
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="17">
+          <Properties>
+            <string name="Name">Effects</string>
+            <string name="Source"><![CDATA[-- Effects: números de daño que flotan sobre los golpes.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local Effects = {}
+
+local folder: Folder
+
+local function popup(position: any, amount: any, crit: any, onPlayer: any)
+	if typeof(position) ~= "Vector3" or type(amount) ~= "number" then
+		return
+	end
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(0.1, 0.1, 0.1)
+	anchor.Position = position + Vector3.new(math.random() * 2 - 1, 0, math.random() * 2 - 1)
+	anchor.Parent = folder
+
+	local gui = Instance.new("BillboardGui")
+	gui.Size = crit and UDim2.fromOffset(120, 50) or UDim2.fromOffset(90, 36)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 90
+	gui.Parent = anchor
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextStrokeTransparency = 0.2
+	label.Text = crit and (tostring(amount) .. "!") or tostring(amount)
+	if onPlayer then
+		label.TextColor3 = Color3.fromRGB(255, 80, 80)
+		label.Text = "-" .. tostring(amount)
+	elseif crit then
+		label.TextColor3 = Color3.fromRGB(255, 220, 60)
+	else
+		label.TextColor3 = Color3.new(1, 1, 1)
+	end
+	label.Parent = gui
+
+	local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(anchor, info, { Position = anchor.Position + Vector3.new(0, 4, 0) }):Play()
+	TweenService:Create(label, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	}):Play()
+	task.delay(1, function()
+		anchor:Destroy()
+	end)
+end
+
+function Effects.Start()
+	folder = Instance.new("Folder")
+	folder.Name = "EfectosLocales"
+	folder.Parent = workspace
+	Remotes.DamagePopup.OnClientEvent:Connect(popup)
+end
+
+return Effects
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="18">
+          <Properties>
+            <string name="Name">Hud</string>
+            <string name="Source"><![CDATA[-- Hud: vida, experiencia, oro, misión actual, botones de habilidad,
+-- avisos en pantalla y nombre de la zona.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local UI = require(script.Parent.UI)
+
+local player = Players.LocalPlayer
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local Hud = {}
+
+local gui: ScreenGui
+local notifyList: Frame
+
+----------------------------------------------------------------------
+-- Avisos
+----------------------------------------------------------------------
+function Hud.Notify(text: string, color: Color3?)
+	local label = UI.label({
+		Size = UDim2.new(1, 0, 0, 30),
+		Text = text,
+		TextColor3 = color or UI.Colors.Text,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextStrokeTransparency = 0.3,
+		Font = Enum.Font.FredokaOne,
+		Parent = notifyList,
+	})
+	task.delay(3, function()
+		local tween = TweenService:Create(label, TweenInfo.new(0.6), { TextTransparency = 1, TextStrokeTransparency = 1 })
+		tween:Play()
+		tween.Completed:Wait()
+		label:Destroy()
+	end)
+	-- como mucho 5 avisos a la vez
+	local labels = {}
+	for _, child in notifyList:GetChildren() do
+		if child:IsA("TextLabel") then
+			table.insert(labels, child)
+		end
+	end
+	if #labels > 5 then
+		labels[1]:Destroy()
+	end
+end
+
+local function bigBanner(title: string, subtitle: string, color: Color3)
+	local frame = UI.new("Frame", {
+		Size = UDim2.fromOffset(600, 90),
+		Position = UDim2.fromScale(0.5, 0.3),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	})
+	local t = UI.label({
+		Size = UDim2.new(1, 0, 0.62, 0),
+		Text = title,
+		TextColor3 = color,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Font = Enum.Font.Fantasy,
+		TextStrokeTransparency = 0.2,
+		TextTransparency = 1,
+		TextStrokeColor3 = Color3.new(0, 0, 0),
+		Parent = frame,
+	})
+	local s = UI.label({
+		Size = UDim2.new(1, 0, 0.35, 0),
+		Position = UDim2.fromScale(0, 0.65),
+		Text = subtitle,
+		TextColor3 = UI.Colors.Text,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Font = Enum.Font.GothamMedium,
+		TextStrokeTransparency = 0.3,
+		TextTransparency = 1,
+		Parent = frame,
+	})
+	local fadeIn = TweenInfo.new(0.5)
+	TweenService:Create(t, fadeIn, { TextTransparency = 0 }):Play()
+	TweenService:Create(s, fadeIn, { TextTransparency = 0 }):Play()
+	task.delay(2.8, function()
+		local fadeOut = TweenInfo.new(0.8)
+		TweenService:Create(t, fadeOut, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		local last = TweenService:Create(s, fadeOut, { TextTransparency = 1, TextStrokeTransparency = 1 })
+		last:Play()
+		last.Completed:Wait()
+		frame:Destroy()
+	end)
+end
+
+function Hud.BossWarning(text: string)
+	bigBanner("¡CUIDADO!", text, Color3.fromRGB(255, 70, 50))
+end
+
+----------------------------------------------------------------------
+-- Construcción
+----------------------------------------------------------------------
+function Hud.Start(onAbility: () -> (), onPotion: () -> ())
+	gui = UI.new("ScreenGui", {
+		Name = "HUD",
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+
+	-- Panel de estado (arriba a la izquierda, debajo del menú de Roblox)
+	local panel = UI.new("Frame", {
+		Name = "Estado",
+		Size = UDim2.fromOffset(290, 118),
+		Position = UDim2.fromOffset(12, 12),
+		BackgroundColor3 = UI.Colors.Panel,
+		BackgroundTransparency = 0.15,
+		Parent = gui,
+	}, { UI.corner(10), UI.stroke(), UI.padding(10) })
+
+	local nameLabel = UI.label({
+		Size = UDim2.new(1, 0, 0, 22),
+		Text = player.DisplayName,
+		Font = Enum.Font.FredokaOne,
+		Parent = panel,
+	})
+	local levelLabel = UI.label({
+		Size = UDim2.new(0.4, 0, 0, 22),
+		Position = UDim2.fromScale(0.6, 0),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = UI.Colors.Gold,
+		Font = Enum.Font.FredokaOne,
+		Parent = panel,
+	})
+	nameLabel.Size = UDim2.new(0.6, 0, 0, 22)
+
+	local hpFrame, hpFill, hpText = UI.bar(UI.Colors.Health, {
+		Size = UDim2.new(1, 0, 0, 22),
+		Position = UDim2.fromOffset(0, 28),
+		Parent = panel,
+	})
+	local _, xpFill, xpText = UI.bar(UI.Colors.XP, {
+		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromOffset(0, 54),
+		Parent = panel,
+	})
+	local _ = hpFrame
+
+	local goldLabel = UI.label({
+		Size = UDim2.new(0.5, 0, 0, 20),
+		Position = UDim2.fromOffset(0, 76),
+		TextColor3 = UI.Colors.Gold,
+		Parent = panel,
+	})
+	local potionLabel = UI.label({
+		Size = UDim2.new(0.5, 0, 0, 20),
+		Position = UDim2.new(0.5, 0, 0, 76),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = Color3.fromRGB(255, 140, 170),
+		Parent = panel,
+	})
+
+	-- Misión actual (a la derecha)
+	local questPanel = UI.new("Frame", {
+		Name = "Mision",
+		Size = UDim2.fromOffset(270, 96),
+		Position = UDim2.new(1, -12, 0.32, 0),
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundColor3 = UI.Colors.Panel,
+		BackgroundTransparency = 0.2,
+		Parent = gui,
+	}, { UI.corner(10), UI.stroke(Color3.fromRGB(200, 170, 70)), UI.padding(10) })
+	local questTitle = UI.label({
+		Size = UDim2.new(1, 0, 0, 20),
+		TextColor3 = UI.Colors.Gold,
+		Font = Enum.Font.FredokaOne,
+		Parent = questPanel,
+	})
+	local questText = UI.label({
+		Size = UDim2.new(1, 0, 0, 18),
+		Position = UDim2.fromOffset(0, 24),
+		Font = Enum.Font.GothamMedium,
+		Parent = questPanel,
+	})
+	local questWhere = UI.label({
+		Size = UDim2.new(1, 0, 0, 16),
+		Position = UDim2.fromOffset(0, 48),
+		Font = Enum.Font.Gotham,
+		TextColor3 = UI.Colors.Muted,
+		Parent = questPanel,
+	})
+
+	-- Botones de acción (abajo a la derecha, también sirven en móvil)
+	local actions = UI.new("Frame", {
+		Size = UDim2.fromOffset(230, 70),
+		Position = UDim2.new(1, -12, 1, -12),
+		AnchorPoint = Vector2.new(1, 1),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	}, {
+		UI.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			Padding = UDim.new(0, 10),
+		}),
+	})
+	local abilityButton = UI.button({
+		Size = UDim2.fromOffset(110, 70),
+		BackgroundColor3 = Color3.fromRGB(50, 120, 200),
+		Text = "[E]\nGiro",
+		Parent = actions,
+	})
+	local abilityCooldown = UI.new("Frame", {
+		Size = UDim2.fromScale(1, 0),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+		Parent = abilityButton,
+	}, { UI.corner(8) })
+	local potionButton = UI.button({
+		Size = UDim2.fromOffset(110, 70),
+		BackgroundColor3 = Color3.fromRGB(190, 60, 90),
+		Text = "[R]\nPoción",
+		Parent = actions,
+	})
+	abilityButton.Activated:Connect(onAbility)
+	potionButton.Activated:Connect(onPotion)
+
+	-- Avisos (arriba en el centro)
+	notifyList = UI.new("Frame", {
+		Size = UDim2.fromOffset(600, 200),
+		Position = UDim2.fromScale(0.5, 0.12),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	}, {
+		UI.new("UIListLayout", {
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 2),
+		}),
+	})
+
+	-- Destello rojo al recibir daño
+	local hurt = UI.new("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 0, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 0,
+		Parent = gui,
+	})
+
+	------------------------------------------------------------------
+	-- Actualizar datos
+	------------------------------------------------------------------
+	local function refreshStats()
+		local level = player:GetAttribute("Level") or 1
+		local xp = player:GetAttribute("XP") or 0
+		local xpNext = player:GetAttribute("XPNext") or 1
+		levelLabel.Text = "Nivel " .. level
+		xpFill.Size = UDim2.fromScale(math.clamp(xp / xpNext, 0, 1), 1)
+		xpText.Text = string.format("XP %d / %d", xp, xpNext)
+		goldLabel.Text = "Oro: " .. (player:GetAttribute("Gold") or 0)
+		potionLabel.Text = "Pociones: " .. (player:GetAttribute("Potions") or 0)
+		potionButton.Text = string.format("[R]\nPoción x%d", player:GetAttribute("Potions") or 0)
+		if level < Config.Ability.UnlockLevel then
+			abilityButton.Text = string.format("[E] Giro\nNivel %d", Config.Ability.UnlockLevel)
+			abilityButton.BackgroundColor3 = UI.Colors.Bad
+		else
+			abilityButton.Text = "[E]\nGiro"
+			abilityButton.BackgroundColor3 = Color3.fromRGB(50, 120, 200)
+		end
+
+		local questIndex = player:GetAttribute("QuestIndex") or 1
+		local quest = Config.GetQuest(questIndex)
+		local enemy = Config.Enemies[quest.Target]
+		local accepted = player:GetAttribute("QuestAccepted")
+		local progress = player:GetAttribute("QuestProgress") or 0
+		questTitle.Text = quest.Name
+		if not accepted then
+			questText.Text = "Habla con la Capitana Elara"
+			questWhere.Text = "En la plaza de Villa Aurora"
+		elseif progress >= quest.Count then
+			questText.Text = "¡Completada! Vuelve con Elara"
+			questWhere.Text = "En la plaza de Villa Aurora"
+		else
+			questText.Text = string.format("%s: %d / %d", enemy.Name, progress, quest.Count)
+			questWhere.Text = "Dónde: " .. enemy.Where
+		end
+	end
+
+	for _, attr in { "Level", "XP", "XPNext", "Gold", "Potions", "QuestIndex", "QuestProgress", "QuestAccepted" } do
+		player:GetAttributeChangedSignal(attr):Connect(refreshStats)
+	end
+	refreshStats()
+
+	-- Vida del personaje actual
+	local function hookCharacter(character: Model)
+		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+		local last = humanoid.Health
+		local function update()
+			hpFill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)
+			hpText.Text = string.format("%d / %d", math.ceil(humanoid.Health), humanoid.MaxHealth)
+			if humanoid.Health < last - 0.5 then
+				hurt.BackgroundTransparency = 0.75
+				TweenService:Create(hurt, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+			end
+			last = humanoid.Health
+		end
+		humanoid.HealthChanged:Connect(update)
+		humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(update)
+		update()
+		humanoid.Died:Connect(function()
+			Hud.Notify("Has caído... Vuelves a Villa Aurora.", Color3.fromRGB(255, 120, 120))
+		end)
+	end
+	player.CharacterAdded:Connect(hookCharacter)
+	if player.Character then
+		task.spawn(hookCharacter, player.Character)
+	end
+
+	-- Tiempo de espera de la habilidad
+	RunService.RenderStepped:Connect(function()
+		local readyAt = player:GetAttribute("AbilityReadyAt")
+		if readyAt then
+			local left = readyAt - workspace:GetServerTimeNow()
+			abilityCooldown.Size = UDim2.fromScale(1, math.clamp(left / Config.Ability.Cooldown, 0, 1))
+		end
+	end)
+
+	-- Nombre de la zona al entrar en ella
+	task.spawn(function()
+		local current = nil
+		while true do
+			task.wait(0.5)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				local pos = Vector3.new(root.Position.X, 0, root.Position.Z)
+				local found = nil
+				for _, zone in Config.Zones do
+					if (pos - zone.Center).Magnitude <= zone.Radius then
+						found = zone
+						break
+					end
+				end
+				if found ~= current then
+					if found then
+						bigBanner(found.Name, found.Sub, found.Safe and Color3.fromRGB(140, 255, 200) or Color3.fromRGB(255, 225, 120))
+					end
+					current = found
+				end
+			end
+		end
+	end)
+
+	Remotes.Notify.OnClientEvent:Connect(Hud.Notify)
+	Remotes.BossWarning.OnClientEvent:Connect(Hud.BossWarning)
+end
+
+return Hud
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="19">
+          <Properties>
+            <string name="Name">ShopUI</string>
+            <string name="Source"><![CDATA[-- ShopUI: ventana de la tienda de Bruno el Herrero.
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local UI = require(script.Parent.UI)
+
+local player = Players.LocalPlayer
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local ShopUI = {}
+
+local window: Frame
+local list: ScrollingFrame
+local openedAt: Vector3? = nil
+
+local function owned(): { [string]: boolean }
+	local raw = player:GetAttribute("Owned")
+	if type(raw) ~= "string" then
+		return {}
+	end
+	local ok, result = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	return ok and result or {}
+end
+
+local function describe(item: any): string
+	if item.Kind == "Weapon" then
+		return string.format("Espada · Daño %d · Nivel %d", item.Damage, item.Level)
+	elseif item.Kind == "Armor" then
+		return string.format("Armadura · Defensa %d · Nivel %d", item.Defense, item.Level)
+	end
+	return string.format("Cura %d de vida · Tecla R", Config.Potion.Heal)
+end
+
+local function refresh()
+	if not window or not window.Visible then
+		return
+	end
+	for _, child in list:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	local have = owned()
+	local level = player:GetAttribute("Level") or 1
+	local gold = player:GetAttribute("Gold") or 0
+	local weapon = player:GetAttribute("Weapon")
+	local armor = player:GetAttribute("Armor")
+
+	for i, item in Config.Items do
+		local row = UI.new("Frame", {
+			Name = item.Id,
+			LayoutOrder = i,
+			Size = UDim2.new(1, -8, 0, 62),
+			BackgroundColor3 = UI.Colors.PanelLight,
+			Parent = list,
+		}, { UI.corner(8), UI.padding(8) })
+		UI.new("Frame", {
+			Size = UDim2.fromOffset(12, 46),
+			BackgroundColor3 = item.Color,
+			Parent = row,
+		}, { UI.corner(4) })
+		UI.label({
+			Size = UDim2.new(0.6, -20, 0, 24),
+			Position = UDim2.fromOffset(20, 0),
+			Text = item.Name,
+			Font = Enum.Font.FredokaOne,
+			Parent = row,
+		})
+		UI.label({
+			Size = UDim2.new(0.6, -20, 0, 18),
+			Position = UDim2.fromOffset(20, 26),
+			Text = describe(item),
+			Font = Enum.Font.Gotham,
+			TextColor3 = UI.Colors.Muted,
+			Parent = row,
+		})
+
+		local text, color, enabled
+		local isEquipped = item.Id == weapon or item.Id == armor
+		if item.Kind ~= "Potion" and isEquipped then
+			text, color, enabled = "Equipado", UI.Colors.Bad, false
+		elseif item.Kind ~= "Potion" and have[item.Id] then
+			text, color, enabled = "Equipar", Color3.fromRGB(60, 130, 210), true
+		elseif level < item.Level then
+			text, color, enabled = "Nivel " .. item.Level, UI.Colors.Bad, false
+		elseif gold < item.Price then
+			text, color, enabled = item.Price .. " oro", Color3.fromRGB(150, 70, 70), false
+		else
+			text, color, enabled = "Comprar · " .. item.Price, UI.Colors.Good, true
+		end
+		local button = UI.button({
+			Size = UDim2.new(0.38, 0, 1, 0),
+			Position = UDim2.fromScale(0.62, 0),
+			Text = text,
+			BackgroundColor3 = color,
+			AutoButtonColor = enabled,
+			Parent = row,
+		})
+		if enabled then
+			button.Activated:Connect(function()
+				Remotes.BuyItem:FireServer(item.Id)
+			end)
+		end
+	end
+end
+
+function ShopUI.Open()
+	window.Visible = true
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	openedAt = root and root.Position or nil
+	refresh()
+end
+
+function ShopUI.Close()
+	window.Visible = false
+	openedAt = nil
+end
+
+function ShopUI.Start(gui: ScreenGui)
+	window = UI.new("Frame", {
+		Name = "Tienda",
+		Size = UDim2.fromOffset(520, 440),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = UI.Colors.Panel,
+		Visible = false,
+		Parent = gui,
+	}, {
+		UI.corner(12),
+		UI.stroke(Color3.fromRGB(200, 150, 80), 2),
+		UI.padding(14),
+		UI.new("UISizeConstraint", { MaxSize = Vector2.new(520, 440) }),
+	})
+	-- en pantallas pequeñas (móvil) se encoge
+	local uiScale = UI.new("UIScale", { Parent = window })
+	local function fit()
+		local camera = workspace.CurrentCamera
+		if camera then
+			uiScale.Scale = math.min(1, camera.ViewportSize.X / 560, camera.ViewportSize.Y / 480)
+		end
+	end
+	fit()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
+
+	UI.label({
+		Size = UDim2.new(1, -50, 0, 32),
+		Text = "Tienda de Bruno el Herrero",
+		Font = Enum.Font.FredokaOne,
+		TextColor3 = UI.Colors.Gold,
+		Parent = window,
+	})
+	local close = UI.button({
+		Size = UDim2.fromOffset(36, 36),
+		Position = UDim2.new(1, -36, 0, -2),
+		Text = "X",
+		BackgroundColor3 = Color3.fromRGB(170, 60, 60),
+		Parent = window,
+	})
+	close.Activated:Connect(ShopUI.Close)
+
+	list = UI.new("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, -44),
+		Position = UDim2.fromOffset(0, 44),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		Parent = window,
+	}, {
+		UI.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+
+	for _, attr in { "Gold", "Level", "Weapon", "Armor", "Owned" } do
+		player:GetAttributeChangedSignal(attr):Connect(refresh)
+	end
+
+	-- se cierra sola si te alejas
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			if window.Visible and openedAt then
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if not root or (root.Position - openedAt).Magnitude > 18 then
+					ShopUI.Close()
+				end
+			end
+		end
+	end)
+
+	Remotes.OpenShop.OnClientEvent:Connect(ShopUI.Open)
+end
+
+return ShopUI
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="20">
+          <Properties>
+            <string name="Name">UI</string>
+            <string name="Source"><![CDATA[-- UI: pequeña ayuda para crear interfaces con menos código.
+
+local UI = {}
+
+UI.Colors = {
+	Panel = Color3.fromRGB(25, 25, 35),
+	PanelLight = Color3.fromRGB(45, 45, 60),
+	Text = Color3.fromRGB(240, 240, 245),
+	Muted = Color3.fromRGB(170, 170, 185),
+	Gold = Color3.fromRGB(255, 210, 80),
+	Health = Color3.fromRGB(225, 60, 70),
+	XP = Color3.fromRGB(80, 160, 255),
+	Good = Color3.fromRGB(90, 200, 120),
+	Bad = Color3.fromRGB(120, 120, 130),
+}
+
+-- UI.new("Frame", { Size = ..., ... }, { hijos })
+function UI.new(className: string, props: { [string]: any }?, children: { Instance }?): any
+	local obj = Instance.new(className)
+	if props then
+		for k, v in props do
+			if k ~= "Parent" then
+				(obj :: any)[k] = v
+			end
+		end
+	end
+	if children then
+		for _, child in children do
+			child.Parent = obj
+		end
+	end
+	if props and props.Parent then
+		obj.Parent = props.Parent
+	end
+	return obj
+end
+
+function UI.corner(radius: number?): UICorner
+	return UI.new("UICorner", { CornerRadius = UDim.new(0, radius or 8) })
+end
+
+function UI.stroke(color: Color3?, thickness: number?): UIStroke
+	return UI.new("UIStroke", {
+		Color = color or Color3.fromRGB(90, 90, 110),
+		Thickness = thickness or 1.5,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+end
+
+function UI.padding(px: number): UIPadding
+	return UI.new("UIPadding", {
+		PaddingTop = UDim.new(0, px),
+		PaddingBottom = UDim.new(0, px),
+		PaddingLeft = UDim.new(0, px),
+		PaddingRight = UDim.new(0, px),
+	})
+end
+
+function UI.label(props: { [string]: any }): TextLabel
+	local base = {
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = UI.Colors.Text,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}
+	for k, v in props do
+		base[k] = v
+	end
+	return UI.new("TextLabel", base)
+end
+
+-- Barra con texto encima. Devuelve el marco, el relleno y el texto
+function UI.bar(color: Color3, props: { [string]: any }): (Frame, Frame, TextLabel)
+	local fill = UI.new("Frame", {
+		Name = "Relleno",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+	}, { UI.corner(6) })
+	local text = UI.label({
+		Size = UDim2.fromScale(1, 1),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextStrokeTransparency = 0.4,
+		ZIndex = 3,
+		Font = Enum.Font.GothamBold,
+	})
+	local base = {
+		BackgroundColor3 = Color3.fromRGB(15, 15, 20),
+		BorderSizePixel = 0,
+	}
+	for k, v in props do
+		base[k] = v
+	end
+	local frame = UI.new("Frame", base, { UI.corner(6), fill, text })
+	return frame, fill, text
+end
+
+function UI.button(props: { [string]: any }): TextButton
+	local base = {
+		BackgroundColor3 = UI.Colors.Good,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextScaled = true,
+		AutoButtonColor = true,
+		BorderSizePixel = 0,
+	}
+	for k, v in props do
+		base[k] = v
+	end
+	return UI.new("TextButton", base, { UI.corner(8), UI.padding(6) })
+end
+
+return UI
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Workspace" referent="21">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="FilteringEnabled">true</bool>
+      <bool name="NeedsPivotMigration">false</bool>
+    </Properties>
+  </Item>
+</roblox>
