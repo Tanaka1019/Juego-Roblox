@@ -158,7 +158,9 @@ local function attack(player: Player, tool: Tool)
 	local hits = 0
 	for _, enemy in Enemies.GetInRadius(root.Position, wt.Range) do
 		local offset = flat(enemy.Position - root.Position)
-		local inArc = wt.Arc < -0.99 or offset.Magnitude < enemy.HitRadius + 2 or offset.Unit:Dot(look) > wt.Arc
+		local dot = offset.Magnitude > 0.1 and offset.Unit:Dot(look) or 1
+		-- muy pegado al enemigo basta con no estar de espaldas; si no, tiene que estar dentro del arco
+		local inArc = wt.Arc < -0.99 or dot > wt.Arc or (offset.Magnitude < enemy.HitRadius + 1 and dot > -0.2)
 		if inArc then
 			local dmg, crit = rollDamage(player, wt.Mult)
 			Enemies.Damage(enemy, dmg, player, crit)

@@ -56,5 +56,11 @@ end
 PlayerData.Loaded:Connect(function(player)
 	setupCharacter(player)
 end)
+-- Jugadores cuyos datos ya cargaron antes de llegar aquí (por ejemplo en Studio sin DataStore)
+for _, player in Players:GetPlayers() do
+	if PlayerData.Get(player) then
+		task.spawn(setupCharacter, player)
+	end
+end
 
 print("[Aventura en Aurora] Servidor listo")

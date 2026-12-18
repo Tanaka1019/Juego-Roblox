@@ -212,6 +212,7 @@ function PlayerData.AddXP(player: Player, amount: number)
 		return
 	end
 	data.XP += math.floor(amount)
+	local startLevel = data.Level
 	local leveled = false
 	while data.Level < Config.MaxLevel and data.XP >= Config.XPToNext(data.Level) do
 		data.XP -= Config.XPToNext(data.Level)
@@ -224,7 +225,7 @@ function PlayerData.AddXP(player: Player, amount: number)
 	PlayerData.Sync(player)
 	if leveled then
 		Remotes.Send(player, "¡Subes a nivel " .. data.Level .. "!", Color3.fromRGB(255, 225, 80))
-		if data.Level == Config.Ability.UnlockLevel then
+		if startLevel < Config.Ability.UnlockLevel and data.Level >= Config.Ability.UnlockLevel then
 			Remotes.Send(player, "Nueva habilidad: " .. Config.Ability.Name .. " (tecla E)", Color3.fromRGB(120, 220, 255))
 		end
 		changedEvent:Fire(player, "LevelUp")
@@ -365,7 +366,14 @@ local function withRetries(fn: () -> any): (boolean, any)
 	return false, lastErr
 end
 
+local loading: { [Player]: boolean } = {}
+
 function PlayerData.Load(player: Player)
+	-- evita cargar dos veces al mismo jugador (PlayerAdded + lista inicial)
+	if loading[player] or profiles[player] then
+		return
+	end
+	loading[player] = true
 	local data = nil
 	canSave[player] = false
 
@@ -383,7 +391,9 @@ function PlayerData.Load(player: Player)
 		end
 	end
 
+	loading[player] = nil
 	if not player.Parent then
+		canSave[player] = nil
 		return -- se fue mientras cargaba
 	end
 

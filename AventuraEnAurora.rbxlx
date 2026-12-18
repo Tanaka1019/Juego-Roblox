@@ -860,6 +860,12 @@ end
 PlayerData.Loaded:Connect(function(player)
 	setupCharacter(player)
 end)
+-- Jugadores cuyos datos ya cargaron antes de llegar aquí (por ejemplo en Studio sin DataStore)
+for _, player in Players:GetPlayers() do
+	if PlayerData.Get(player) then
+		task.spawn(setupCharacter, player)
+	end
+end
 
 print("[Aventura en Aurora] Servidor listo")
 ]]></string>
@@ -1027,7 +1033,9 @@ local function attack(player: Player, tool: Tool)
 	local hits = 0
 	for _, enemy in Enemies.GetInRadius(root.Position, wt.Range) do
 		local offset = flat(enemy.Position - root.Position)
-		local inArc = wt.Arc < -0.99 or offset.Magnitude < enemy.HitRadius + 2 or offset.Unit:Dot(look) > wt.Arc
+		local dot = offset.Magnitude > 0.1 and offset.Unit:Dot(look) or 1
+		-- muy pegado al enemigo basta con no estar de espaldas; si no, tiene que estar dentro del arco
+		local inArc = wt.Arc < -0.99 or dot > wt.Arc or (offset.Magnitude < enemy.HitRadius + 1 and dot > -0.2)
 		if inArc then
 			local dmg, crit = rollDamage(player, wt.Mult)
 			Enemies.Damage(enemy, dmg, player, crit)
@@ -3273,6 +3281,7 @@ function PlayerData.AddXP(player: Player, amount: number)
 		return
 	end
 	data.XP += math.floor(amount)
+	local startLevel = data.Level
 	local leveled = false
 	while data.Level < Config.MaxLevel and data.XP >= Config.XPToNext(data.Level) do
 		data.XP -= Config.XPToNext(data.Level)
@@ -3285,7 +3294,7 @@ function PlayerData.AddXP(player: Player, amount: number)
 	PlayerData.Sync(player)
 	if leveled then
 		Remotes.Send(player, "¡Subes a nivel " .. data.Level .. "!", Color3.fromRGB(255, 225, 80))
-		if data.Level == Config.Ability.UnlockLevel then
+		if startLevel < Config.Ability.UnlockLevel and data.Level >= Config.Ability.UnlockLevel then
 			Remotes.Send(player, "Nueva habilidad: " .. Config.Ability.Name .. " (tecla E)", Color3.fromRGB(120, 220, 255))
 		end
 		changedEvent:Fire(player, "LevelUp")
@@ -3426,7 +3435,14 @@ local function withRetries(fn: () -> any): (boolean, any)
 	return false, lastErr
 end
 
+local loading: { [Player]: boolean } = {}
+
 function PlayerData.Load(player: Player)
+	-- evita cargar dos veces al mismo jugador (PlayerAdded + lista inicial)
+	if loading[player] or profiles[player] then
+		return
+	end
+	loading[player] = true
 	local data = nil
 	canSave[player] = false
 
@@ -3444,7 +3460,9 @@ function PlayerData.Load(player: Player)
 		end
 	end
 
+	loading[player] = nil
 	if not player.Parent then
+		canSave[player] = nil
 		return -- se fue mientras cargaba
 	end
 
