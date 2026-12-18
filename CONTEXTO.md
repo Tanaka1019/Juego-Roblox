@@ -85,6 +85,21 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
     blancos. Los emojis de Unicode 13 o más nuevos (varita, tronco, roca, arándanos, nido) no salen en
     Roblox y se cambiaron por otros.
 
+12. **Combate y movimiento nuevos** — 35 animaciones de cuerpo entero hechas con fotogramas
+    clave en `AnimData.lua` (generado con una herramienta de poses en Python que calcula el giro
+    de muñeca para que la hoja apunte donde toca). Cada arma tiene guardia propia y combo:
+    espada de 4 golpes (tajo horizontal, corte ascendente, tajo vertical con paso y estocada
+    final), hacha y martillo pesados a dos manos, lanza con estocadas, daga rápida, arco y báculo.
+    Cada técnica E tiene su animación con carga brillante del color del arma (la espada gira 360°).
+    El golpe del jugador empieza al hacer clic (sin esperar al servidor), encara al enemigo más
+    cercano, da un pequeño paso y se congela un instante al acertar (parada de impacto). La estela
+    del arma solo sale mientras corta. Al recibir daño el cuerpo se encoge; al correr se inclina.
+    Shift para correr (cámara más abierta). El servidor lleva el paso del combo (atributo `Combo`)
+    y el último golpe hace ×1,5 (`Items.ComboLength`, `ComboWindow`, `ComboFinisher`).
+    Interfaz: barra del objetivo arriba (nombre, nivel y vida que lee el atributo `HpFrac` del
+    enemigo), barra grande de jefe, contador de golpes seguidos, rombos del combo, rastro de daño
+    en tu vida, efecto de subir de nivel, ventanas que entran deslizando y sonidos de interfaz.
+
 ## Mapa del código
 
 | Carpeta / archivo | Qué hace |
@@ -107,7 +122,8 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
 | `src/server/Achievements.lua` | Logros, títulos, cartel sobre la cabeza y recompensa diaria |
 | `src/server/Events.lua` | Lluvia de estrellas |
 | `src/server/Animations.lua` | Animaciones de andar, correr y saltar del personaje |
-| `src/client/CharacterAnimator.lua` | Pose de guardia con el arma y animación de los golpes |
+| `src/client/CharacterAnimator.lua`, `AnimData.lua` | Guardia, combos, técnicas, esquiva y reacción al daño (fotogramas clave) |
+| `src/client/CombatHud.lua`, `Sprint.lua` | Barra del objetivo y del jefe, contador de golpes, subir de nivel; correr con Shift |
 | `src/client/*` | Interfaz (HUD, mochila, tienda, forja, grupo, diálogos, pesca), efectos, ambiente, animación de enemigos y mascotas |
 
 ## Ideas para seguir

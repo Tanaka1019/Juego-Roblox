@@ -307,6 +307,17 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 		Parent = panel,
 	})
 	hpText.Visible = false
+	-- rastro claro que baja con retraso al recibir daño
+	hpFill.ZIndex = 2
+	local hpLag = UI.new("Frame", {
+		Name = "Rastro",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 235, 190),
+		BorderSizePixel = 0,
+		ZIndex = 1,
+		Parent = hpFrame,
+	}, { UI.corner(2) })
+	local hpLagTween: Tween? = nil
 	-- tramos de la barra
 	for i = 1, 19 do
 		UI.new("Frame", {
@@ -604,7 +615,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 	------------------------------------------------------------------
 	notifyList = UI.new("Frame", {
 		Size = UDim2.fromOffset(640, 200),
-		Position = UDim2.fromScale(0.5, 0.1),
+		Position = UDim2.fromScale(0.5, 0.17),
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 1,
 		Parent = gui,
@@ -716,6 +727,15 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 		local function update()
 			local ratio = humanoid.Health / humanoid.MaxHealth
 			UI.setBar(hpFill, ratio)
+			if hpLagTween then
+				hpLagTween:Cancel()
+			end
+			if humanoid.Health < last then
+				hpLagTween = TweenService:Create(hpLag, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.4), { Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1) })
+				hpLagTween:Play()
+			else
+				hpLag.Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1)
+			end
 			hpText.Text = string.format("%d / %d", math.ceil(humanoid.Health), humanoid.MaxHealth)
 			hpNumbers.Text = hpText.Text
 			-- verde, amarillo o rojo según la vida que quede
@@ -794,6 +814,9 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 			end
 		end
 	end)
+
+	-- objetivo, golpes seguidos, combo y subida de nivel
+	require(script.Parent.CombatHud).Start(gui)
 
 	Remotes.Notify.OnClientEvent:Connect(Hud.Notify)
 	Remotes.BossWarning.OnClientEvent:Connect(Hud.BossWarning)

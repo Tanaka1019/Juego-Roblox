@@ -345,6 +345,29 @@ end
 
 -- Ventana centrada: panel blanco translúcido con cabecera, línea naranja,
 -- botón redondo para cerrar y animación al abrirse. Devuelve (ventana, contenido, cerrar)
+-- Sonido corto de interfaz (sonidos que trae Roblox, sin subir nada)
+local SOUNDS = {
+	Abrir = { "rbxasset://sounds/electronicpingshort.wav", 0.35, 1.25 },
+	Cerrar = { "rbxasset://sounds/electronicpingshort.wav", 0.25, 0.85 },
+	Nivel = { "rbxasset://sounds/electronicpingshort.wav", 0.6, 0.7 },
+	Combo = { "rbxasset://sounds/electronicpingshort.wav", 0.18, 1.8 },
+}
+function UI.sound(name: string)
+	local s = SOUNDS[name]
+	if not s then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = s[1]
+	sound.Volume = s[2]
+	sound.PlaybackSpeed = s[3]
+	sound.Parent = game:GetService("SoundService")
+	game:GetService("SoundService"):PlayLocalSound(sound)
+	task.delay(2, function()
+		sound:Destroy()
+	end)
+end
+
 function UI.window(parent: Instance, title: string, size: Vector2, accent: Color3?): (Frame, Frame, () -> ())
 	local window = UI.new("Frame", {
 		Name = title,
@@ -384,13 +407,19 @@ function UI.window(parent: Instance, title: string, size: Vector2, accent: Color
 	if workspace.CurrentCamera then
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	end
-	-- animación al abrirse: se despliega de arriba abajo
+	-- animación al abrirse: entra deslizándose desde la derecha, con un sonido corto
 	window:GetPropertyChangedSignal("Visible"):Connect(function()
 		if window.Visible then
-			scale.Scale = fitScale * 0.92
-			window.BackgroundTransparency = 0.6
-			TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = fitScale }):Play()
-			TweenService:Create(window, TweenInfo.new(0.18), { BackgroundTransparency = 0.08 }):Play()
+			scale.Scale = fitScale * 0.9
+			window.BackgroundTransparency = 0.7
+			window.Position = UDim2.new(0.5, 40, 0.52, 0)
+			local info = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			TweenService:Create(scale, info, { Scale = fitScale }):Play()
+			TweenService:Create(window, info, { Position = UDim2.fromScale(0.5, 0.52) }):Play()
+			TweenService:Create(window, TweenInfo.new(0.2), { BackgroundTransparency = 0.08 }):Play()
+			UI.sound("Abrir")
+		else
+			UI.sound("Cerrar")
 		end
 	end)
 

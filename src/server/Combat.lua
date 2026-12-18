@@ -16,6 +16,7 @@ local Enemies = require(script.Parent.Enemies)
 local Combat = {}
 
 local lastAttack: { [Player]: number } = {}
+local comboStep: { [Player]: number } = {} -- golpe del combo en el que va cada jugador
 local lastAbility: { [Player]: number } = {}
 local lastConsume: { [Player]: number } = {}
 local lastDodge: { [Player]: number } = {}
@@ -101,7 +102,7 @@ local function shootProjectile(player: Player, root: BasePart, item: any, wt: an
 		if splash then
 			local hits = 0
 			for _, enemy in Enemies.GetInRadius(to, splash) do
-				local dmg, crit = rollDamage(player, wt.Mult)
+				local dmg, crit = rollDamage(player, wt.Mult * (if finisher then Items.ComboFinisher else 1))
 				Enemies.Damage(enemy, dmg, player, crit)
 				hits += 1
 				if hits >= wt.Targets then
@@ -118,8 +119,9 @@ end
 
 -- Avisa a los clientes de que este personaje hace un movimiento (golpe,
 -- habilidad o esquiva) para que lo animen
-function Combat.Swing(character: Model, kind: string)
+function Combat.Swing(character: Model, kind: string, combo: number?)
 	character:SetAttribute("SwingType", kind)
+	character:SetAttribute("Combo", combo or 1)
 	character:SetAttribute("Swing", ((character:GetAttribute("Swing") :: number?) or 0) + 1)
 end
 
@@ -135,13 +137,22 @@ local function attack(player: Player, tool: Tool)
 	end
 	local wt = Items.WeaponTypes[item.WeaponType]
 	local now = os.clock()
-	if now - (lastAttack[player] or 0) < wt.Cooldown * 0.95 then
+	local since = now - (lastAttack[player] or 0)
+	if since < wt.Cooldown * 0.95 then
 		return
 	end
 	lastAttack[player] = now
+	-- combo: si encadenas golpes a tiempo, el último hace más daño
+	local length = Items.ComboLength[item.WeaponType] or 1
+	local combo = 1
+	if since < wt.Cooldown + Items.ComboWindow then
+		combo = (comboStep[player] or 0) % length + 1
+	end
+	comboStep[player] = combo
+	local finisher = length > 1 and combo == length
 
-	-- el cliente anima el golpe según el tipo de arma (CharacterAnimator)
-	Combat.Swing(character, item.WeaponType)
+	-- el cliente anima el golpe según el tipo de arma y el paso del combo (CharacterAnimator)
+	Combat.Swing(character, item.WeaponType, combo)
 	local handle = tool:FindFirstChild("Handle")
 	if handle then
 		if wt.Projectile then
@@ -469,7 +480,8 @@ local function buildWeapon(item: any, upgrade: number): Tool
 	trail.Lifetime = 0.16
 	trail.MinLength = 0.05
 	trail.LightEmission = 0.8
-	trail.Enabled = not wt.Projectile
+	-- la enciende el cliente solo mientras dura el golpe (CharacterAnimator)
+	trail.Enabled = false
 	trail.Parent = handle
 	return tool
 end
@@ -904,6 +916,7 @@ function Combat.Start()
 	Remotes.Events.Dodge.OnServerEvent:Connect(dodge)
 	Players.PlayerRemoving:Connect(function(player)
 		lastAttack[player] = nil
+		comboStep[player] = nil
 		lastAbility[player] = nil
 		lastConsume[player] = nil
 		lastDodge[player] = nil

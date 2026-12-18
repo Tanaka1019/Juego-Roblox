@@ -523,6 +523,11 @@ end
 local function setBar(fill: Frame, fraction: number)
 	fraction = math.clamp(fraction, 0, 1)
 	fill.Size = UDim2.fromScale(fraction, 1)
+	-- la barra de objetivo del cliente (Hud) lee la vida de aquí
+	local model = fill:FindFirstAncestorOfClass("Model")
+	if model then
+		model:SetAttribute("HpFrac", fraction)
+	end
 	if fraction > 0.5 then
 		fill.BackgroundColor3 = Color3.fromRGB(120, 220, 60)
 	elseif fraction > 0.2 then
@@ -678,6 +683,11 @@ local function spawnEnemy(kind: string, group: any)
 		sparkle.Parent = root
 	end
 
+	m:SetAttribute("EnemyName", def.Name)
+	m:SetAttribute("EnemyLevel", def.Level)
+	m:SetAttribute("Boss", def.Boss == true)
+	m:SetAttribute("Elite", def.Elite == true)
+	m:SetAttribute("HpFrac", 1)
 	local enemy: Enemy = {
 		Kind = kind,
 		Def = def,

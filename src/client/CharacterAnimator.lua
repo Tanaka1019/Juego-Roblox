@@ -1,33 +1,72 @@
--- CharacterAnimator: posturas y golpes de los personajes con arma.
--- Roblox no deja usar animaciones propias sin subirlas, así que se mueven las
--- articulaciones (Motor6D o AnimationConstraint) a mano: se gira su punto de unión cada fotograma, encima de
--- lo que ya haga la animación normal (andar, correr, saltar...).
+-- CharacterAnimator: posturas de combate, combos y habilidades de los personajes.
 --
---  * Con un arma en la mano el personaje se pone en guardia (brazo bajado y
---    adelantado, el cuerpo un poco girado) en vez de llevar el brazo estirado.
---  * Cada golpe tiene su movimiento según el arma: tajo en diagonal (espada),
---    golpe de arriba abajo (hacha y martillo, con las dos manos), estocada
---    (lanza), dos puñaladas rápidas (daga), tensar y soltar (arco) y conjuro
---    (báculo). La habilidad E es un giro completo y la esquiva, un agachado.
---  * El servidor avisa con los atributos SwingType y Swing del personaje.
+-- Las animaciones (AnimData.lua) son fotogramas clave con el giro de cada
+-- articulación. Cada fotograma se calcula aquí y SUSTITUYE (con mezcla suave) a lo
+-- que pone la animación normal de Roblox en esas articulaciones, así el cuerpo
+-- entero se mueve: cadera, piernas, paso adelante, giro de torso, las dos manos...
+--
+-- Capas, de abajo arriba:
+--   1. La animación de Roblox (andar, correr, saltar).
+--   2. Guardia del arma que llevas (solo torso y brazos; las piernas siguen andando).
+--   3. Golpe, habilidad o esquiva. Si estás quieto usa el cuerpo entero; si te mueves,
+--      solo de cintura para arriba (para que los pies no patinen).
+--   4. Encima, gestos sumados: inclinarse al correr y encogerse al recibir un golpe.
+--
+-- Para el jugador local el golpe empieza al hacer clic (sin esperar al servidor),
+-- encara al enemigo más cercano, da un pequeño paso y se para un instante al
+-- acertar (parada de impacto). Las técnicas (tecla E) cargan con un brillo del
+-- color del arma antes de soltar el golpe.
+-- El servidor avisa a los demás con los atributos SwingType, Swing y Combo.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Items = require(ReplicatedStorage.Shared.Items)
+local AnimData = require(script.Parent.AnimData) :: { [string]: any }
 
 local CharacterAnimator = {}
 
 local WEAPON_TAG = "ArmaAventura"
 local rad = math.rad
+local player = Players.LocalPlayer
 
--- Una articulación: Motor6D (cuerpos clásicos) o AnimationConstraint (las nuevas
--- articulaciones de Roblox). En las dos se gira el punto de unión del lado del cuerpo.
--- Una articulación: Motor6D (cuerpos clásicos) o AnimationConstraint (las nuevas).
--- Las dos tienen Transform, que el Animator de Roblox escribe con la animación de cada
--- fotograma; aquí se le suma nuestro giro justo después (PreSimulation).
-type Joint = { Motor: any, Base: CFrame, Raw: CFrame, Written: CFrame? }
+-- Golpes seguidos de cada arma antes de volver a empezar el combo
+local COMBO = Items.ComboLength
+local COMBO_WINDOW = Items.ComboWindow
+
+-- Color del brillo de las técnicas (tecla E) de cada arma
+local SKILL_COLOR = {
+	Espada = Color3.fromRGB(90, 200, 255),
+	Hacha = Color3.fromRGB(255, 140, 50),
+	Martillo = Color3.fromRGB(255, 80, 60),
+	Lanza = Color3.fromRGB(255, 225, 80),
+	Daga = Color3.fromRGB(150, 255, 120),
+	Arco = Color3.fromRGB(120, 255, 230),
+	Baculo = Color3.fromRGB(190, 120, 255),
+}
+
+-- Articulaciones que se animan
+local IS_JOINT = {}
+for _, n in {
+	"Root", "Waist", "Neck",
+	"RightShoulder", "RightElbow", "RightWrist",
+	"LeftShoulder", "LeftElbow", "LeftWrist",
+	"RightHip", "RightKnee", "RightAnkle",
+	"LeftHip", "LeftKnee", "LeftAnkle",
+} do
+	IS_JOINT[n] = true
+end
+local LEG = { Root = true, RightHip = true, RightKnee = true, RightAnkle = true, LeftHip = true, LeftKnee = true, LeftAnkle = true }
+local MIRROR = { LeftShoulder = true, LeftElbow = true, LeftWrist = true, LeftHip = true, LeftKnee = true, LeftAnkle = true }
+
+----------------------------------------------------------------------
+-- Articulaciones: Motor6D (cuerpos clásicos) o AnimationConstraint (las nuevas).
+-- Las dos tienen Transform, que el Animator escribe en cada fotograma; aquí se
+-- mezcla con el nuestro justo después (PreSimulation).
+----------------------------------------------------------------------
+type Joint = { Motor: any, Rot: CFrame, RotInv: CFrame, Raw: CFrame, Written: CFrame? }
 
 local function makeJoint(d: Instance): Joint?
 	local base: CFrame
@@ -43,201 +82,239 @@ local function makeJoint(d: Instance): Joint?
 		return nil
 	end
 	local m = d :: any
-	return { Motor = m, Base = base, Raw = m.Transform, Written = nil }
+	local r = base.Rotation
+	return { Motor = m, Rot = r, RotInv = r:Inverse(), Raw = m.Transform, Written = nil }
 end
 
--- Aplica el giro (en ejes de la pieza padre) encima de lo que haya puesto la animación
-local function applyJoint(joint: Joint, rot: CFrame)
+-- Lo que ha puesto la animación de Roblox este fotograma
+local function animatorValue(joint: Joint): CFrame
 	local current: CFrame = joint.Motor.Transform
-	-- si el Animator no ha tocado la unión este fotograma, partimos de lo último suyo
 	if joint.Written and current == joint.Written then
-		current = joint.Raw
-	else
-		joint.Raw = current
+		return joint.Raw -- el Animator no la ha tocado: seguimos con su último valor
 	end
-	local r = joint.Base.Rotation
-	local result = r:Inverse() * rot * r * current
-	joint.Motor.Transform = result
-	joint.Written = result
+	joint.Raw = current
+	return current
 end
 
+-- Pasa un giro en ejes del torso (o de la pieza padre) al espacio de la articulación
+local function toJoint(joint: Joint, name: string, v: { number }): CFrame
+	local x, y, z = v[1] or 0, v[2] or 0, v[3] or 0
+	if MIRROR[name] then
+		y, z = -y, -z
+	end
+	local cf = CFrame.Angles(rad(x), rad(y), rad(z))
+	local dx, dy, dz = v[4] or 0, v[5] or 0, v[6] or 0
+	if dx ~= 0 or dy ~= 0 or dz ~= 0 then
+		cf = CFrame.new(dx, dy, dz) * cf
+	end
+	return joint.RotInv * cf * joint.Rot
+end
+
+----------------------------------------------------------------------
+-- Muestreo de animaciones
+----------------------------------------------------------------------
+local function easeValue(style: string, a: number): number
+	a = math.clamp(a, 0, 1)
+	if style == "Out" then
+		return 1 - (1 - a) ^ 3
+	elseif style == "In" then
+		return a ^ 3
+	elseif style == "Linear" then
+		return a
+	end
+	return a * a * (3 - 2 * a)
+end
+
+local ZERO = { 0, 0, 0 }
+
+-- Devuelve { articulación = {x,y,z,dx,dy,dz} } en el instante t
+local function sample(anim: any, t: number): { [string]: { number } }
+	local keys = anim.Keys
+	if anim.Loop then
+		t = t % anim.Length
+	end
+	local i = 1
+	while i < #keys and keys[i + 1].T <= t do
+		i += 1
+	end
+	local a = keys[i]
+	local b = keys[math.min(i + 1, #keys)]
+	local alpha = 0
+	if b ~= a and b.T > a.T then
+		alpha = easeValue(a.Ease, (t - a.T) / (b.T - a.T))
+	end
+	local out = {}
+	for name in anim.Joints do
+		local va = a.Pose[name] or ZERO
+		local vb = b.Pose[name] or ZERO
+		local v = table.create(6, 0)
+		for k = 1, 6 do
+			local p, q = va[k] or 0, vb[k] or 0
+			v[k] = p + (q - p) * alpha
+		end
+		out[name] = v
+	end
+	return out
+end
+
+-- Datos extra de cada animación: articulaciones que usa, cuándo va la estela y cuánto avanza
+for _, anim in AnimData do
+	local joints = {}
+	local minDz = 0
+	for _, k in anim.Keys do
+		for name, v in k.Pose do
+			joints[name] = true
+			if name == "Root" and v[6] then
+				minDz = math.min(minDz, v[6])
+			end
+		end
+	end
+	anim.Joints = joints
+	local n = #anim.Keys
+	anim.TrailFrom = n >= 3 and anim.Keys[2].T * 0.75 or 0
+	anim.TrailTo = n >= 3 and anim.Keys[n - 1].T + 0.06 or anim.Length
+	anim.Advance = -minDz
+end
+
+----------------------------------------------------------------------
+-- Personajes
+----------------------------------------------------------------------
 type Rig = {
 	Character: Model,
+	Humanoid: Humanoid?,
+	Root: BasePart?,
 	Joints: { [string]: Joint },
-	SwingStart: number,
-	SwingType: string,
-	SwingCount: number,
-	Guard: number, -- 0..1, suaviza la entrada en guardia
-	Frozen: string?, -- solo para pruebas: deja quieto un movimiento en un instante
+	Stance: string?,
+	StanceT: number,
+	StanceW: number,
+	Action: string?,
+	ActionT: number,
+	ActionUpper: boolean,
+	ActionW: number,
+	Skill: boolean,
+	Predicted: number,
+	FlinchT: number,
+	SlowUntil: number,
+	Frozen: string?,
 	FrozenT: number,
-	R6: boolean,
+	Glow: Instance?,
+	Lean: number,
+	LastHealth: number,
 }
 
 local rigs: { [Model]: Rig } = {}
 
--- curva suave 0..1
-local function ease(t: number): number
-	t = math.clamp(t, 0, 1)
-	return t * t * (3 - 2 * t)
-end
-
--- interpola entre fotogramas clave { {tiempo, valor}, ... }
-local function keys(t: number, list: { { number } }): number
-	if t <= list[1][1] then
-		return list[1][2]
-	end
-	for i = 1, #list - 1 do
-		local a, b = list[i], list[i + 1]
-		if t <= b[1] then
-			return a[2] + (b[2] - a[2]) * ease((t - a[1]) / (b[1] - a[1]))
-		end
-	end
-	return list[#list][2]
-end
-
--- Duración de cada movimiento (segundos)
-local DURATION = {
-	Espada = 0.42,
-	Hacha = 0.6,
-	Martillo = 0.8,
-	Lanza = 0.45,
-	Daga = 0.3,
-	Arco = 0.55,
-	Baculo = 0.6,
-	Habilidad = 0.7,
-	Esquiva = 0.4,
-}
-
--- Devuelve los giros (en grados) de cada articulación para el instante t (0..1)
--- de un movimiento. Ejes: X = levantar el brazo hacia delante, Y = girar,
--- Z = abrir el brazo hacia fuera.
-local function swingPose(kind: string, t: number, flip: number): { [string]: Vector3 }
-	if kind == "Espada" then
-		-- tajo en diagonal de arriba a la derecha hacia abajo a la izquierda (y al revés el siguiente)
-		local x = keys(t, { { 0, 0 }, { 0.3, 95 }, { 0.6, -35 }, { 1, 0 } })
-		local z = keys(t, { { 0, 0 }, { 0.3, 40 * flip }, { 0.6, -30 * flip }, { 1, 0 } })
-		local waist = keys(t, { { 0, 0 }, { 0.3, 25 * flip }, { 0.6, -30 * flip }, { 1, 0 } })
-		return { RightShoulder = Vector3.new(x, 0, z), Waist = Vector3.new(0, waist, 0), RightElbow = Vector3.new(keys(t, { { 0, 0 }, { 0.3, 30 }, { 0.6, 0 } }), 0, 0) }
-	elseif kind == "Hacha" or kind == "Martillo" then
-		-- golpe con las dos manos de arriba abajo
-		local x = keys(t, { { 0, 0 }, { 0.45, 120 }, { 0.65, -40 }, { 1, 0 } })
-		local lean = keys(t, { { 0, 0 }, { 0.45, 8 }, { 0.65, -18 }, { 1, 0 } })
-		return {
-			RightShoulder = Vector3.new(x, 0, 0),
-			LeftShoulder = Vector3.new(x + keys(t, { { 0, 0 }, { 0.2, 70 }, { 0.8, 70 }, { 1, 0 } }), 0, keys(t, { { 0, 0 }, { 0.3, -25 }, { 0.8, -25 }, { 1, 0 } })),
-			Waist = Vector3.new(lean, 0, 0),
-			Root = Vector3.new(lean * 0.5, 0, 0),
-		}
-	elseif kind == "Lanza" then
-		-- estocada: el cuerpo se echa hacia delante y el brazo empuja
-		local push = keys(t, { { 0, 0 }, { 0.25, -15 }, { 0.5, 12 }, { 1, 0 } })
-		return {
-			RightShoulder = Vector3.new(keys(t, { { 0, 0 }, { 0.25, 25 }, { 0.5, 45 }, { 1, 0 } }), 0, 0),
-			LeftShoulder = Vector3.new(keys(t, { { 0, 0 }, { 0.25, 60 }, { 0.5, 80 }, { 1, 0 } }), 0, -20),
-			Waist = Vector3.new(-push, keys(t, { { 0, 0 }, { 0.25, 25 }, { 0.5, -10 }, { 1, 0 } }), 0),
-			Root = Vector3.new(-push * 0.6, 0, 0),
-		}
-	elseif kind == "Daga" then
-		-- dos puñaladas rápidas
-		local stab = keys(t, { { 0, 0 }, { 0.2, 50 }, { 0.35, 10 }, { 0.55, 55 }, { 1, 0 } })
-		return {
-			RightShoulder = Vector3.new(stab, 0, keys(t, { { 0, 0 }, { 0.2, -15 }, { 0.55, 15 }, { 1, 0 } })),
-			Waist = Vector3.new(0, keys(t, { { 0, 0 }, { 0.2, -15 }, { 0.55, 15 }, { 1, 0 } }), 0),
-		}
-	elseif kind == "Arco" then
-		-- tensar la cuerda con la otra mano y soltar
-		local draw = keys(t, { { 0, 0 }, { 0.5, 1 }, { 0.6, 0.3 }, { 1, 0 } })
-		return {
-			RightShoulder = Vector3.new(35 * keys(t, { { 0, 0 }, { 0.2, 1 }, { 0.8, 1 }, { 1, 0 } }), 0, 0),
-			LeftShoulder = Vector3.new(85 * draw, -35 * draw, 0),
-			LeftElbow = Vector3.new(70 * draw, 0, 0),
-			Waist = Vector3.new(0, 20 * draw, 0),
-		}
-	elseif kind == "Baculo" then
-		-- levantar el báculo y apuntar
-		return {
-			RightShoulder = Vector3.new(keys(t, { { 0, 0 }, { 0.35, 80 }, { 0.6, 30 }, { 1, 0 } }), 0, 0),
-			LeftShoulder = Vector3.new(keys(t, { { 0, 0 }, { 0.4, 70 }, { 0.7, 70 }, { 1, 0 } }), 0, keys(t, { { 0, 0 }, { 0.4, -20 }, { 1, 0 } })),
-			Waist = Vector3.new(keys(t, { { 0, 0 }, { 0.35, 8 }, { 0.6, -8 }, { 1, 0 } }), 0, 0),
-		}
-	elseif kind == "Habilidad" then
-		-- giro completo con el arma extendida
-		return {
-			Root = Vector3.new(0, -360 * ease(t), 0),
-			RightShoulder = Vector3.new(keys(t, { { 0, 0 }, { 0.2, 20 }, { 0.8, 20 }, { 1, 0 } }), 0, keys(t, { { 0, 0 }, { 0.2, 60 }, { 0.8, 60 }, { 1, 0 } })),
-			LeftShoulder = Vector3.new(0, 0, keys(t, { { 0, 0 }, { 0.2, -50 }, { 0.8, -50 }, { 1, 0 } })),
-		}
-	elseif kind == "Esquiva" then
-		-- agacharse e inclinarse para rodar
-		local crouch = keys(t, { { 0, 0 }, { 0.3, 1 }, { 0.7, 1 }, { 1, 0 } })
-		return {
-			Root = Vector3.new(-35 * crouch, 0, 0),
-			Waist = Vector3.new(-20 * crouch, 0, 0),
-			RightShoulder = Vector3.new(40 * crouch, 0, 0),
-			LeftShoulder = Vector3.new(40 * crouch, 0, 0),
-		}
-	end
-	return {}
-end
-
--- Postura de guardia con cada tipo de arma (encima de la animación de "llevar herramienta")
-local function guardPose(weaponType: string): { [string]: Vector3 }
-	if weaponType == "Arco" then
-		return { RightShoulder = Vector3.new(10, 0, 8), Waist = Vector3.new(0, 10, 0) }
-	elseif weaponType == "Martillo" or weaponType == "Hacha" or weaponType == "Lanza" or weaponType == "Baculo" then
-		return {
-			RightShoulder = Vector3.new(-35, 0, 18),
-			RightElbow = Vector3.new(30, 0, 0),
-			LeftShoulder = Vector3.new(25, 0, -10),
-			Waist = Vector3.new(0, 15, 0),
-		}
-	end
-	-- espada y daga: punta hacia delante y algo arriba, brazo un poco bajado
-	return {
-		RightShoulder = Vector3.new(-45, 0, 22),
-		RightElbow = Vector3.new(40, 0, 0),
-		LeftShoulder = Vector3.new(15, 0, -8),
-		Waist = Vector3.new(0, 12, 0),
-	}
-end
-
-local JOINTS = {
-	RightShoulder = "RightUpperArm",
-	RightElbow = "RightLowerArm",
-	LeftShoulder = "LeftUpperArm",
-	LeftElbow = "LeftLowerArm",
-	Waist = "UpperTorso",
-	Root = "LowerTorso",
-}
-
-local JOINTS_R6 = {
-	RightShoulder = { "Torso", "Right Shoulder" },
-	LeftShoulder = { "Torso", "Left Shoulder" },
-	Root = { "HumanoidRootPart", "RootJoint" },
-}
-
--- Giro de una articulación (X = levantar hacia delante, Y = girar, Z = abrir hacia fuera)
--- El giro se da en los ejes de la pieza padre (el torso), no en los del punto
--- de unión, que en algunos cuerpos vienen girados.
-local function jointRotation(name: string, o: Vector3, _r6: boolean): CFrame
-	-- los brazos izquierdos giran al revés en Z e Y
-	local sign = (name == "LeftShoulder" or name == "LeftElbow") and -1 or 1
-	return CFrame.Angles(rad(o.X), rad(o.Y) * sign, rad(o.Z) * sign)
-end
-
--- Busca las articulaciones del personaje (R15 o R6). Se repite hasta encontrarlas,
--- porque el cuerpo puede tardar en cargarse.
-local R6_NAMES = { ["Right Shoulder"] = "RightShoulder", ["Left Shoulder"] = "LeftShoulder", RootJoint = "Root" }
 local function findJoints(rig: Rig)
 	for _, d in rig.Character:GetDescendants() do
-		if d:IsA("Motor6D") or d:IsA("AnimationConstraint") then
-			if JOINTS[d.Name] and not rig.Joints[d.Name] then
-				rig.Joints[d.Name] = makeJoint(d)
-			elseif R6_NAMES[d.Name] and not rig.Joints[R6_NAMES[d.Name]] then
-				rig.R6 = true
-				rig.Joints[R6_NAMES[d.Name]] = makeJoint(d)
+		if (d:IsA("Motor6D") or d:IsA("AnimationConstraint")) and IS_JOINT[d.Name] and not rig.Joints[d.Name] then
+			-- solo las del cuerpo (no las de herramientas ni accesorios)
+			local p = d.Parent
+			if p and p.Parent == rig.Character then
+				local j = makeJoint(d)
+				if j then
+					rig.Joints[d.Name] = j
+				end
 			end
 		end
+	end
+end
+
+local function heldTool(character: Model): (Tool?, string?)
+	for _, child in character:GetChildren() do
+		if child:IsA("Tool") then
+			local id = child:GetAttribute(WEAPON_TAG)
+			local item = id and Items.Get(id)
+			if item then
+				return child, item.WeaponType
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- Estela del arma: solo mientras corta (con el color de la técnica si la hay)
+local function setTrail(tool: Tool?, on: boolean, color: Color3?)
+	local handle = tool and tool:FindFirstChild("Handle")
+	local trail = handle and handle:FindFirstChildOfClass("Trail")
+	if not trail then
+		return
+	end
+	if trail:GetAttribute("ColorBase") == nil then
+		trail:SetAttribute("ColorBase", trail.Color)
+	end
+	if on then
+		if color then
+			trail.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+			trail.Lifetime = 0.24
+		else
+			trail.Color = trail:GetAttribute("ColorBase") :: ColorSequence
+			trail.Lifetime = 0.16
+		end
+	end
+	trail.Enabled = on
+end
+
+-- Brillo de técnica: el arma se ilumina del color del arma mientras carga
+local function setGlow(rig: Rig, color: Color3?)
+	if rig.Glow then
+		rig.Glow:Destroy()
+		rig.Glow = nil
+	end
+	local tool = color and heldTool(rig.Character)
+	if not color or not tool then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "BrilloTecnica"
+	local h = Instance.new("Highlight")
+	h.FillColor = color
+	h.OutlineColor = Color3.new(1, 1, 1)
+	h.FillTransparency = 0.2
+	h.OutlineTransparency = 0.1
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.Adornee = tool
+	h.Parent = folder
+	local handle = tool:FindFirstChild("Handle")
+	if handle then
+		local att = Instance.new("Attachment")
+		att.Name = "BrilloTecnica"
+		att.Parent = handle
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = 12
+		light.Brightness = 3
+		light.Parent = att
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+		sparks.LightEmission = 1
+		sparks.Size = NumberSequence.new(0.35, 0)
+		sparks.Lifetime = NumberRange.new(0.25, 0.5)
+		sparks.Rate = 70
+		sparks.Speed = NumberRange.new(2, 5)
+		sparks.SpreadAngle = Vector2.new(180, 180)
+		sparks.Parent = att
+		folder.Destroying:Connect(function()
+			att:Destroy()
+		end)
+	end
+	folder.Parent = tool
+	rig.Glow = folder
+end
+
+local function play(rig: Rig, name: string, isSkill: boolean?)
+	if not AnimData[name] then
+		return
+	end
+	local humanoid = rig.Humanoid
+	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	rig.Action = name
+	rig.ActionT = 0
+	-- las técnicas y la esquiva siempre con el cuerpo entero
+	rig.ActionUpper = moving and not isSkill and name ~= "Esquiva"
+	rig.Skill = isSkill == true
+	if isSkill then
+		local _, weaponType = heldTool(rig.Character)
+		setGlow(rig, SKILL_COLOR[weaponType or "Espada"])
 	end
 end
 
@@ -245,122 +322,350 @@ local function track(character: Model)
 	if rigs[character] then
 		return
 	end
-	local rig: Rig = { Character = character, Joints = {}, SwingStart = -10, SwingType = "", SwingCount = 0, Guard = 0, FrozenT = 0, R6 = false }
+	local rig: Rig = {
+		Character = character,
+		Humanoid = nil,
+		Root = nil,
+		Joints = {},
+		Stance = nil,
+		StanceT = 0,
+		StanceW = 0,
+		Action = nil,
+		ActionT = 0,
+		ActionUpper = false,
+		ActionW = 0,
+		Skill = false,
+		Predicted = -10,
+		FlinchT = 10,
+		SlowUntil = 0,
+		Frozen = nil,
+		FrozenT = 0,
+		Glow = nil,
+		Lean = 0,
+		LastHealth = 0,
+	}
 	rigs[character] = rig
+	task.spawn(function()
+		local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+		rig.Humanoid = humanoid
+		rig.Root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+		if humanoid then
+			rig.LastHealth = humanoid.Health
+			humanoid.HealthChanged:Connect(function(h)
+				if h < rig.LastHealth - 0.5 and h > 0 then
+					rig.FlinchT = 0
+				end
+				rig.LastHealth = h
+			end)
+		end
+	end)
 	character:GetAttributeChangedSignal("Swing"):Connect(function()
-		rig.SwingType = character:GetAttribute("SwingType") or "Espada"
-		rig.SwingStart = os.clock()
-		rig.SwingCount += 1
+		local kind = (character:GetAttribute("SwingType") :: string?) or "Espada"
+		-- el jugador local ya empezó su golpe al hacer clic
+		if character == player.Character and os.clock() - rig.Predicted < 0.5 and COMBO[kind] then
+			return
+		end
+		if kind == "Esquiva" then
+			play(rig, "Esquiva")
+		elseif kind == "Habilidad" then
+			local _, weaponType = heldTool(character)
+			play(rig, (weaponType or "Espada") .. "_Habilidad", true)
+		else
+			local combo = (character:GetAttribute("Combo") :: number?) or 1
+			local name = kind .. "_" .. combo
+			play(rig, if AnimData[name] then name else kind .. "_1")
+		end
 	end)
 	character.AncestryChanged:Connect(function(_, parent)
 		if not parent then
+			setGlow(rig, nil)
 			rigs[character] = nil
 		end
 	end)
 end
 
--- Para probar en Studio (DevTools): hace un movimiento sin pasar por el servidor
-function CharacterAnimator.PlayLocal(character: Model, kind: string)
-	track(character)
-	local rig = rigs[character]
-	rig.SwingType = kind
-	rig.SwingStart = os.clock()
-	rig.SwingCount += 1
+----------------------------------------------------------------------
+-- Jugador local: golpe inmediato, encarar, paso adelante y parada de impacto
+----------------------------------------------------------------------
+local localCombo = 0
+local lastLocalAttack = -10
+
+local function nearestEnemy(root: BasePart, range: number): BasePart?
+	local folder = Workspace:FindFirstChild("Enemigos")
+	if not folder then
+		return nil
+	end
+	local best, bestScore = nil, range
+	local lv = root.CFrame.LookVector
+	local look = Vector3.new(lv.X, 0, lv.Z).Unit
+	for _, m in folder:GetChildren() do
+		local p = m:IsA("Model") and m.PrimaryPart
+		if p and not m:GetAttribute("Dead") then
+			local off = Vector3.new(p.Position.X - root.Position.X, 0, p.Position.Z - root.Position.Z)
+			local d = off.Magnitude
+			-- prioriza lo que tienes delante
+			local score = d - (if d > 0.1 then off.Unit:Dot(look) * 3 else 0)
+			if score < bestScore then
+				best, bestScore = p, score
+			end
+		end
+	end
+	return best
 end
 
--- Para capturas en Studio: congela un movimiento en el instante t (0..1); nil lo quita
-function CharacterAnimator.Freeze(character: Model, kind: string?, t: number)
+local function face(root: BasePart, target: Vector3)
+	local flat = Vector3.new(target.X, root.Position.Y, target.Z)
+	if (flat - root.Position).Magnitude > 0.2 then
+		root.CFrame = CFrame.lookAt(root.Position, flat)
+	end
+end
+
+-- Pequeño paso hacia delante durante el golpe
+local function step(root: BasePart, distance: number)
+	if distance <= 0.05 then
+		return
+	end
+	local att = Instance.new("Attachment")
+	att.Parent = root
+	local push = Instance.new("LinearVelocity")
+	push.Attachment0 = att
+	push.RelativeTo = Enum.ActuatorRelativeTo.World
+	push.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	push.PrimaryTangentAxis = Vector3.xAxis
+	push.SecondaryTangentAxis = Vector3.zAxis
+	local look = root.CFrame.LookVector
+	push.PlaneVelocity = Vector2.new(look.X, look.Z).Unit * (distance / 0.12)
+	push.MaxForce = 60000
+	push.Parent = root
+	task.delay(0.12, function()
+		push:Destroy()
+		att:Destroy()
+	end)
+end
+
+local function onLocalActivate()
+	local character = player.Character
+	local rig = character and rigs[character]
+	if not character or not rig or not rig.Root then
+		return
+	end
+	local _, weaponType = heldTool(character)
+	if not weaponType then
+		return
+	end
+	local wt = Items.WeaponTypes[weaponType]
+	local now = os.clock()
+	if now - lastLocalAttack < wt.Cooldown * 0.95 then
+		return
+	end
+	if rig.Action and rig.Skill then
+		return -- no se corta una técnica
+	end
+	local n = COMBO[weaponType] or 1
+	if now - lastLocalAttack < wt.Cooldown + COMBO_WINDOW then
+		localCombo = localCombo % n + 1
+	else
+		localCombo = 1
+	end
+	lastLocalAttack = now
+	rig.Predicted = now
+	local root = rig.Root :: BasePart
+	-- encarar al enemigo cercano (o hacia donde mira la cámara)
+	local target = nearestEnemy(root, wt.Range + 6)
+	if target then
+		face(root, target.Position)
+	else
+		local cam = Workspace.CurrentCamera
+		if cam then
+			face(root, root.Position + cam.CFrame.LookVector * 10)
+		end
+	end
+	local name = weaponType .. "_" .. localCombo
+	if not AnimData[name] then
+		name = weaponType .. "_1"
+	end
+	play(rig, name)
+	-- paso adelante en los golpes que avanzan, salvo que ya estés encima del enemigo
+	local anim = AnimData[name]
+	local close = target ~= nil and (target.Position - root.Position).Magnitude < 4.5
+	if anim and not close and not wt.Projectile then
+		task.delay(anim.TrailFrom, function()
+			step(root, math.min(anim.Advance * 1.2, 2.2))
+		end)
+	end
+end
+
+-- Parada de impacto: al acertar, el golpe se queda casi quieto una fracción de segundo
+function CharacterAnimator.HitStop(seconds: number?)
+	local character = player.Character
+	local rig = character and rigs[character]
+	if rig and rig.Action then
+		rig.SlowUntil = os.clock() + (seconds or 0.07)
+	end
+end
+
+-- Combo actual del jugador local (para la interfaz)
+function CharacterAnimator.LocalCombo(): (number, number)
+	local character = player.Character
+	local _, weaponType = if character then heldTool(character) else nil
+	return localCombo, if weaponType then COMBO[weaponType] or 1 else 1
+end
+
+-- Para capturas en Studio: deja quieta una animación en el instante t; nil lo quita
+function CharacterAnimator.Freeze(character: Model, name: string?, t: number)
 	track(character)
 	local rig = rigs[character]
-	rig.Frozen = kind
+	rig.Frozen = name
 	rig.FrozenT = t
 end
 
--- Texto de diagnóstico para DevTools
 function CharacterAnimator.Debug(character: Model): string
 	local rig = rigs[character]
 	if not rig then
 		return "sin rig"
 	end
 	local n = 0
-	local c0 = ""
-	for name, joint in rig.Joints do
+	for _ in rig.Joints do
 		n += 1
-		if name == "RightShoulder" then
-			local x = joint.Base:ToEulerAnglesXYZ()
-			c0 = string.format("%.0f %s", math.deg(x), joint.Motor.ClassName)
-		end
 	end
-	return string.format("juntas %d · guardia %.2f · congelado %s · hombro %s", n, rig.Guard, tostring(rig.Frozen), c0)
+	return string.format("juntas %d · %s %.2f · %s", n, tostring(rig.Stance), rig.StanceW, tostring(rig.Frozen or rig.Action))
 end
 
-local function heldWeaponType(character: Model): string?
-	for _, child in character:GetChildren() do
-		if child:IsA("Tool") then
-			local id = child:GetAttribute(WEAPON_TAG)
-			local item = id and Items.Get(id)
-			if item then
-				return item.WeaponType
-			end
-		end
-	end
-	return nil
-end
-
+----------------------------------------------------------------------
+-- Cada fotograma
+----------------------------------------------------------------------
 local function update(dt: number)
 	local now = os.clock()
 	for character, rig in rigs do
-		if next(rig.Joints) == nil or (rig.R6 == false and not rig.Joints.RightShoulder) then
+		if not rig.Joints.RightShoulder or not rig.Joints.Root then
 			findJoints(rig)
 		end
-		local weaponType = heldWeaponType(character)
-		rig.Guard += ((weaponType and 1 or 0) - rig.Guard) * math.min(1, dt * 8)
-		local offsets: { [string]: Vector3 } = {}
-		if weaponType and rig.Guard > 0.01 then
-			for name, v in guardPose(weaponType) do
-				offsets[name] = v * rig.Guard
+		local tool, weaponType = heldTool(character)
+		-- guardia según el arma
+		if weaponType then
+			local want = weaponType .. "_Guardia"
+			if AnimData[want] then
+				rig.Stance = want
 			end
 		end
-		local duration = DURATION[rig.SwingType] or 0.45
-		local t = (now - rig.SwingStart) / duration
-		local kind = rig.SwingType
+		local alive = rig.Humanoid ~= nil and rig.Humanoid.Health > 0
+		local targetW = (weaponType and alive) and 1 or 0
+		rig.StanceW += (targetW - rig.StanceW) * math.min(1, dt * 10)
+		rig.StanceT += dt
+
+		-- golpe, técnica o esquiva
+		local actionName, actionT, upper = rig.Action, rig.ActionT, rig.ActionUpper
 		if rig.Frozen then
-			kind, t = rig.Frozen, rig.FrozenT
-		end
-		if t >= 0 and t <= 1 then
-			local flip = rig.SwingCount % 2 == 0 and -1 or 1
-			for name, v in swingPose(kind, t, flip) do
-				offsets[name] = (offsets[name] or Vector3.zero) + v
+			actionName, actionT, upper = rig.Frozen, rig.FrozenT, false
+		elseif rig.Action then
+			rig.ActionT += dt * (if now < rig.SlowUntil then 0.06 else 1)
+			actionT = rig.ActionT
+			local anim = AnimData[rig.Action]
+			if not anim or actionT >= anim.Length then
+				rig.Action = nil
+				actionName = nil
+				if rig.Skill then
+					setGlow(rig, nil)
+					rig.Skill = false
+				end
+				setTrail(tool, false)
+			else
+				-- la técnica deja de brillar cuando suelta el golpe
+				if rig.Skill and rig.Glow and actionT > anim.Keys[2].T + 0.15 then
+					setGlow(rig, nil)
+				end
+				local inTrail = actionT >= anim.TrailFrom and actionT <= anim.TrailTo
+				setTrail(tool, inTrail, if rig.Skill then SKILL_COLOR[weaponType or "Espada"] else nil)
 			end
 		end
-		if rig.R6 and offsets.Waist then
-			-- sin cintura en R6: la mitad del giro va a la cadera
-			offsets.Root = (offsets.Root or Vector3.zero) + offsets.Waist * 0.6
+		rig.ActionW += ((actionName and 1 or 0) - rig.ActionW) * math.min(1, dt * 30)
+
+		local stancePose = if rig.Stance and rig.StanceW > 0.01 then sample(AnimData[rig.Stance], rig.StanceT) else nil
+		if stancePose then
+			-- la guardia nunca toca las piernas: siguen andando y corriendo
+			for name in LEG do
+				stancePose[name] = nil
+			end
 		end
+		local actionPose = if actionName and AnimData[actionName] then sample(AnimData[actionName], actionT) else nil
+		if actionPose and upper then
+			-- en movimiento: sin piernas; el giro de cadera pasa a la cintura
+			local rootV = actionPose.Root
+			if rootV and actionPose.Waist then
+				actionPose.Waist[2] += rootV[2]
+			end
+			for name in LEG do
+				actionPose[name] = nil
+			end
+		end
+
+		-- gestos sumados: inclinarse al correr y encogerse al recibir un golpe
+		local root = rig.Root
+		local speed = 0
+		if root then
+			local v = root.AssemblyLinearVelocity
+			speed = Vector3.new(v.X, 0, v.Z).Magnitude
+		end
+		local leanTarget = math.clamp((speed - 8) / 14, 0, 1) * 10
+		rig.Lean += (leanTarget - rig.Lean) * math.min(1, dt * 6)
+		rig.FlinchT += dt
+		local dolor = AnimData.Dolor
+		local flinch = if dolor and rig.FlinchT < dolor.Length then sample(dolor, rig.FlinchT) else nil
+		local fullBody = actionPose ~= nil and not upper
+
 		for name, joint in rig.Joints do
-			local o = offsets[name]
 			if joint.Motor.Parent then
-				applyJoint(joint, if o then jointRotation(name, o, rig.R6) else CFrame.identity)
+				local cf = animatorValue(joint)
+				if stancePose and stancePose[name] then
+					cf = cf:Lerp(toJoint(joint, name, stancePose[name]), rig.StanceW)
+				end
+				if actionPose and actionPose[name] then
+					cf = cf:Lerp(toJoint(joint, name, actionPose[name]), math.clamp(rig.ActionW, 0, 1))
+				end
+				if name == "Waist" and rig.Lean > 0.1 and not fullBody then
+					cf = cf * toJoint(joint, name, { -rig.Lean, 0, 0 })
+				end
+				if flinch and flinch[name] then
+					cf = cf * toJoint(joint, name, flinch[name])
+				end
+				joint.Motor.Transform = cf
+				joint.Written = cf
 			end
 		end
 	end
 end
 
 function CharacterAnimator.Start()
-	local function onPlayer(player: Player)
-		player.CharacterAdded:Connect(track)
-		if player.Character then
-			track(player.Character)
+	local function onPlayer(p: Player)
+		p.CharacterAdded:Connect(track)
+		if p.Character then
+			track(p.Character)
 		end
 	end
 	Players.PlayerAdded:Connect(onPlayer)
-	for _, player in Players:GetPlayers() do
-		onPlayer(player)
+	for _, p in Players:GetPlayers() do
+		onPlayer(p)
+	end
+	-- golpe inmediato del jugador local al hacer clic con el arma
+	local hooked: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	local function hookTool(child: Instance)
+		if child:IsA("Tool") and child:GetAttribute(WEAPON_TAG) and not hooked[child] then
+			hooked[child] = true
+			child.Activated:Connect(onLocalActivate)
+		end
+	end
+	local function hookCharacter(character: Model)
+		character.ChildAdded:Connect(hookTool)
+		for _, child in character:GetChildren() do
+			hookTool(child)
+		end
+	end
+	player.CharacterAdded:Connect(hookCharacter)
+	if player.Character then
+		hookCharacter(player.Character)
 	end
 	-- después de las animaciones de Roblox y antes de la física
-	RunService.PreSimulation:Connect(function(dt)
-		update(dt)
-	end)
+	RunService.PreSimulation:Connect(update)
 end
 
 return CharacterAnimator

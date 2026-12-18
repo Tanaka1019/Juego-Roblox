@@ -124,6 +124,7 @@ Effects.Start()
 Ambience.Start()
 task.spawn(EnemyAnimator.Start)
 require(script.CharacterAnimator).Start()
+require(script.Sprint).Start()
 
 -- Sin la barra de objetos de Roblox: el arma se lleva siempre en la mano
 game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)

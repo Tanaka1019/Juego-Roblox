@@ -38,13 +38,16 @@ local VIEWS = {
 	{ Vector3.new(222, 410, 30), Vector3.new(222, 405, 0), "Esqueleto y Golem" },
 	-- vistas que siguen al jugador (animaciones)
 	{ nil, nil, "Jugador en guardia", "guardia" },
-	{ nil, nil, "Golpe de espada: preparar", "espada1" },
-	{ nil, nil, "Golpe de espada: tajo", "espada2" },
-	{ nil, nil, "Golpe de martillo", "martillo" },
-	{ nil, nil, "Estocada de lanza", "lanza" },
-	{ nil, nil, "Tensar el arco", "arco" },
-	{ nil, nil, "Lanzar hechizo", "baculo" },
-	{ nil, nil, "Esquiva", "esquiva" },
+	{ nil, nil, "Combo 1: preparar tajo", "anim:Espada_1@0.12" },
+	{ nil, nil, "Combo 1: tajo horizontal", "anim:Espada_1@0.24" },
+	{ nil, nil, "Combo 2: corte ascendente", "anim:Espada_2@0.23" },
+	{ nil, nil, "Combo 3: espada en alto", "anim:Espada_3@0.15" },
+	{ nil, nil, "Combo 3: tajo vertical", "anim:Espada_3@0.28" },
+	{ nil, nil, "Combo 4: estocada final", "anim:Espada_4@0.32" },
+	{ nil, nil, "Técnica: carga", "anim:Espada_Habilidad@0.25" },
+	{ nil, nil, "Técnica: giro", "anim:Espada_Habilidad@0.46" },
+	{ nil, nil, "Esquiva", "anim:Esquiva@0.15" },
+	{ nil, nil, "Recibir golpe", "anim:Dolor@0.08" },
 	{ nil, nil, "Ventana: mochila", "ui:mochila" },
 	{ nil, nil, "Ventana: tienda", "ui:tienda" },
 	{ nil, nil, "Ventana: forja", "ui:forja" },
@@ -154,20 +157,10 @@ local function runDynamic(mode: string)
 				camera.CFrame = CFrame.lookAt(root.Position + side * 9 + Vector3.new(0, 2, 0), root.Position + Vector3.new(0, 0.5, 0))
 			else
 				camera.CFrame = CFrame.lookAt((cf * CFrame.new(3.5, 1.5, -8)).Position, (cf * CFrame.new(0, 0.5, 0)).Position)
-				if mode == "espada1" then
-					CharacterAnimator.Freeze(character, "Espada", 0.3)
-				elseif mode == "espada2" then
-					CharacterAnimator.Freeze(character, "Espada", 0.55)
-				elseif mode == "lanza" then
-					CharacterAnimator.Freeze(character, "Lanza", 0.5)
-				elseif mode == "arco" then
-					CharacterAnimator.Freeze(character, "Arco", 0.5)
-				elseif mode == "baculo" then
-					CharacterAnimator.Freeze(character, "Baculo", 0.45)
-				elseif mode == "esquiva" then
-					CharacterAnimator.Freeze(character, "Esquiva", 0.35)
-				elseif mode == "martillo" then
-					CharacterAnimator.Freeze(character, "Martillo", 0.45)
+				-- "anim:Nombre@t": deja quieta esa animación en ese instante
+				local name, at = string.match(mode, "^anim:([%w_]+)@([%d%.]+)$")
+				if name then
+					CharacterAnimator.Freeze(character, name, tonumber(at) or 0)
 				end
 			end
 			label.Text = "Vista: " .. mode .. " · " .. CharacterAnimator.Debug(character)

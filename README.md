@@ -31,7 +31,8 @@ Capitana Elara, mejora tu equipo en la tienda de Bruno el Herrero y derrota al *
 
 | Tecla | Acción |
 | --- | --- |
-| Clic izquierdo | Atacar con el arma que lleves |
+| Clic izquierdo | Atacar con el arma que lleves. Pulsando a buen ritmo encadenas un combo (la espada tiene 4 golpes) y el último hace un 50 % más de daño |
+| **Shift** (mantener) | Correr más rápido |
 | **E** | Habilidad especial de tu arma (se desbloquea en el nivel 3; cada tipo de arma tiene la suya) |
 | **R** | Beber la mejor poción de vida que tengas |
 | **Q** | Esquivar (un salto rápido; durante un instante no te hacen daño) |

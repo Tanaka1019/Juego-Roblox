@@ -61,6 +61,12 @@ Items.StatFormat = {
 ----------------------------------------------------------------------
 -- Tipos de arma: cómo se comporta cada uno en combate
 ----------------------------------------------------------------------
+-- Combos: golpes seguidos de cada arma, segundos de margen entre golpes y
+-- multiplicador de daño del último golpe del combo
+Items.ComboLength = { Espada = 4, Hacha = 3, Martillo = 3, Lanza = 3, Daga = 3, Arco = 1, Baculo = 2 }
+Items.ComboWindow = 0.75
+Items.ComboFinisher = 1.5
+
 Items.WeaponTypes = {
 	Espada = { Name = "Espada", Icon = "⚔️", Cooldown = 0.45, Range = 9, Arc = 0.1, Targets = 3, Mult = 1.0, Anim = "Slash", Desc = "Equilibrada. Golpea a varios enemigos delante de ti." },
 	Hacha = { Name = "Hacha", Icon = "🪓", Cooldown = 0.75, Range = 9, Arc = 0.0, Targets = 4, Mult = 1.45, Anim = "Slash", Desc = "Lenta pero fuerte. Barre todo lo que tienes delante." },
