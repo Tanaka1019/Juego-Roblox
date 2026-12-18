@@ -369,7 +369,7 @@ Config.Achievements = {
 	{ Id = "Caza3", Name = "Leyenda viva", Icon = "👑", Counter = "Kills", Goal = 1000, Title = "Leyenda de Aurora", Gold = 2000, Item = "HuevoDragon" },
 	{ Id = "Elite1", Name = "Brillo dorado", Icon = "⭐", Counter = "Elites", Goal = 5, Title = "Cazaélites", Gold = 300, Item = "HuevoRaro" },
 	{ Id = "Jefe1", Name = "Matagolems", Icon = "🗿", Counter = "Jefes", Goal = 1, Title = "Matagolems", Gold = 500 },
-	{ Id = "Jefe2", Name = "Rompepiedras", Icon = "🪨", Counter = "Jefes", Goal = 10, Title = "Rompepiedras", Gold = 1500, Item = "HuevoDragon" },
+	{ Id = "Jefe2", Name = "Rompepiedras", Icon = "🗿", Counter = "Jefes", Goal = 10, Title = "Rompepiedras", Gold = 1500, Item = "HuevoDragon" },
 	{ Id = "Nivel5", Name = "Aventurero", Icon = "🎒", Counter = "Nivel", Goal = 5, Title = "Aventurero", Gold = 150 },
 	{ Id = "Nivel10", Name = "Veterano", Icon = "🛡️", Counter = "Nivel", Goal = 10, Title = "Veterano", Gold = 600 },
 	{ Id = "Nivel15", Name = "Héroe", Icon = "🌟", Counter = "Nivel", Goal = 15, Title = "Héroe de Aurora", Gold = 1500, Item = "HuevoRaro" },

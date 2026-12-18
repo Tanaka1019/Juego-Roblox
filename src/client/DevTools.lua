@@ -45,6 +45,11 @@ local VIEWS = {
 	{ nil, nil, "Tensar el arco", "arco" },
 	{ nil, nil, "Lanzar hechizo", "baculo" },
 	{ nil, nil, "Esquiva", "esquiva" },
+	{ nil, nil, "Ventana: mochila", "ui:mochila" },
+	{ nil, nil, "Ventana: tienda", "ui:tienda" },
+	{ nil, nil, "Ventana: forja", "ui:forja" },
+	{ nil, nil, "Ventana: grupo", "ui:grupo" },
+	{ nil, nil, "Ventana: diálogo", "ui:dialogo" },
 	{ nil, nil, "Corriendo", "correr" },
 	{ nil, nil, "Saltando", "saltar" },
 	{ Vector3.new(16.2, 6.6, 1), Vector3.new(18, 5, -6), "Capitana Elara de cerca" },
@@ -86,6 +91,49 @@ local function runDynamic(mode: string)
 		return
 	end
 	local start = os.clock()
+	-- ventanas de la interfaz: se abren, se dejan unos segundos y se cierran
+	if string.sub(mode, 1, 3) == "ui:" then
+		local which = string.sub(mode, 4)
+		local folder = script.Parent
+		local closeFn: (() -> ())?
+		local ok, err = pcall(function()
+			if which == "mochila" then
+				local m = require(folder.InventoryUI) :: any
+				m.Toggle()
+				closeFn = m.Close
+			elseif which == "tienda" then
+				local m = require(folder.ShopUI) :: any
+				m.Open()
+				closeFn = m.Close
+			elseif which == "forja" then
+				local m = require(folder.CraftUI) :: any
+				m.Open("Forja")
+				closeFn = m.Close
+			elseif which == "grupo" then
+				local m = require(folder.PartyUI) :: any
+				m.Toggle()
+				closeFn = m.Close
+			elseif which == "dialogo" then
+				local m = require(folder.DialogUI) :: any
+				m.Show({ Speaker = "Capitana Elara", Text = "Los slimes están invadiendo la pradera. ¿Nos ayudarás a limpiarla?", ActionText = "Aceptar misión", Action = "prueba" })
+				closeFn = m.Close
+			end
+		end)
+		if not ok then
+			warn("[DevTools] " .. which .. ": " .. tostring(err))
+		end
+		task.spawn(function()
+			while dynamicId == myId and touringOrView() do
+				local cf = root.CFrame
+				camera.CFrame = CFrame.lookAt((cf * CFrame.new(3, 3, 9)).Position, (cf * CFrame.new(0, 1, -4)).Position)
+				task.wait()
+			end
+			if closeFn then
+				pcall(closeFn)
+			end
+		end)
+		return
+	end
 	-- a un sitio despejado de la plaza (lejos de la fuente) para verlo bien
 	if mode == "guardia" then
 		root.CFrame = CFrame.new(Vector3.new(8, root.Position.Y + 1, 26)) * CFrame.Angles(0, math.rad(200), 0)

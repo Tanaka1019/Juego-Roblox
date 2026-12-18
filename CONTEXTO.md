@@ -80,6 +80,10 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
     de bloque del R15 y llevan encima elipsoides soldados que siguen a la animación; Elara tiene
     melena larga propia, falda y peto. Los NPC se colocan sobre el terreno real con un rayo (la plaza
     está más alta que y=0 y antes quedaban enterrados hasta la cintura).
+11. **Ventanas revisadas** — DevTools abre mochila, tienda, forja, grupo y diálogo (vistas "Ventana:"
+    con F4). `UI.onLight` oscurece los colores de rareza claros para que se lean en los paneles
+    blancos. Los emojis de Unicode 13 o más nuevos (varita, tronco, roca, arándanos, nido) no salen en
+    Roblox y se cambiaron por otros.
 
 ## Mapa del código
 

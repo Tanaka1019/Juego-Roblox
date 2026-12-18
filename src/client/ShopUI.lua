@@ -49,7 +49,7 @@ local function row(order: number, item: any, subtitle: string, buttons: { { Text
 		Size = UDim2.new(1, -(70 + width), 0, 24),
 		Position = UDim2.fromOffset(66, 6),
 		Text = item.Name,
-		TextColor3 = rarity.Color,
+		TextColor3 = UI.onLight(rarity.Color),
 		Font = UI.Fonts.Heading,
 		Parent = frame,
 	})

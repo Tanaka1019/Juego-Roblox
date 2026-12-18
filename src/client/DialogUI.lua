@@ -97,9 +97,10 @@ function DialogUI.Start(gui: ScreenGui)
 
 	-- cinta con el nombre de quien habla
 	local plate = UI.new("Frame", {
-		Size = UDim2.fromOffset(0, 34),
+		Size = UDim2.fromOffset(0, 30),
 		AutomaticSize = Enum.AutomaticSize.X,
-		Position = UDim2.fromOffset(130, -14),
+		-- dentro de la ventana (la ventana recorta lo que sale de ella)
+		Position = UDim2.fromOffset(130, 10),
 		BackgroundColor3 = UI.Colors.Ribbon,
 		Parent = window,
 	}, {
@@ -108,7 +109,7 @@ function DialogUI.Start(gui: ScreenGui)
 		UI.new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }),
 	})
 	speakerLabel = UI.label({
-		Size = UDim2.fromOffset(0, 34),
+		Size = UDim2.fromOffset(0, 30),
 		AutomaticSize = Enum.AutomaticSize.X,
 		TextScaled = false,
 		TextSize = 17,
@@ -118,8 +119,8 @@ function DialogUI.Start(gui: ScreenGui)
 		Parent = plate,
 	})
 	textLabel = UI.label({
-		Size = UDim2.new(1, -150, 1, -86),
-		Position = UDim2.fromOffset(132, 28),
+		Size = UDim2.new(1, -150, 1, -100),
+		Position = UDim2.fromOffset(132, 48),
 		TextScaled = false,
 		TextSize = 18,
 		TextWrapped = true,

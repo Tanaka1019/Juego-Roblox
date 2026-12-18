@@ -69,7 +69,7 @@ local function showDetails()
 	UI.label({
 		Size = UDim2.new(1, 0, 0, 26),
 		Text = item.Name .. (up > 0 and (" +" .. up) or ""),
-		TextColor3 = rarity.Color,
+		TextColor3 = UI.onLight(rarity.Color),
 		Font = UI.Fonts.Heading,
 		LayoutOrder = 2,
 		Parent = details,

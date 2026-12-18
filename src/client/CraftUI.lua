@@ -101,7 +101,7 @@ local function matsList(parent: Instance, mats: { [string]: number }, gold: numb
 			Size = UDim2.new(1, -90, 1, -6),
 			Position = UDim2.fromOffset(6, 3),
 			Text = (item and item.Icon or "❔") .. " " .. (item and item.Name or id),
-			TextColor3 = item and Items.RarityColor(item) or UI.Colors.Text,
+			TextColor3 = UI.onLight(item and Items.RarityColor(item) or UI.Colors.Text),
 			Font = UI.Fonts.Body,
 			Parent = rowFrame,
 		})
@@ -157,7 +157,7 @@ local function showRecipe()
 	UI.label({
 		Size = UDim2.new(1, 0, 0, 24),
 		Text = item.Name .. (recipe.Amount > 1 and (" ×" .. recipe.Amount) or ""),
-		TextColor3 = rarity.Color,
+		TextColor3 = UI.onLight(rarity.Color),
 		Font = UI.Fonts.Heading,
 		LayoutOrder = 2,
 		Parent = details,
@@ -212,7 +212,7 @@ local function refreshList()
 				Size = UDim2.new(1, -12, 0, 22),
 				Position = UDim2.fromOffset(6, 3),
 				Text = item.Icon .. " " .. item.Name,
-				TextColor3 = rarity.Color,
+				TextColor3 = UI.onLight(rarity.Color),
 				Parent = b,
 			})
 			UI.label({
@@ -261,7 +261,7 @@ local function showUpgrades()
 				Size = UDim2.new(1, -12, 0, 24),
 				Position = UDim2.fromOffset(6, 3),
 				Text = item.Icon .. " " .. item.Name .. (level > 0 and (" +" .. level) or ""),
-				TextColor3 = Items.RarityColor(item),
+				TextColor3 = UI.onLight(Items.RarityColor(item)),
 				Parent = b,
 			})
 			UI.label({
@@ -297,7 +297,7 @@ local function showUpgrades()
 	UI.label({
 		Size = UDim2.new(1, 0, 0, 24),
 		Text = item.Name .. (level > 0 and (" +" .. level) or ""),
-		TextColor3 = rarity.Color,
+		TextColor3 = UI.onLight(rarity.Color),
 		Font = UI.Fonts.Heading,
 		LayoutOrder = 2,
 		Parent = details,

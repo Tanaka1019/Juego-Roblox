@@ -95,6 +95,16 @@ function UI.label(props: { [string]: any }): TextLabel
 	return UI.new("TextLabel", base)
 end
 
+-- Color de texto legible sobre los paneles claros: oscurece los colores muy claros
+-- (rarezas, avisos) manteniendo el tono
+function UI.onLight(color: Color3): Color3
+	local l = 0.299 * color.R + 0.587 * color.G + 0.114 * color.B
+	if l > 0.55 then
+		return color:Lerp(UI.Colors.Ink, math.clamp((l - 0.45) * 1.3, 0.2, 0.6))
+	end
+	return color
+end
+
 -- Brillo suave de arriba abajo (cristal esmerilado)
 function UI.panelGradient(): UIGradient
 	return UI.new("UIGradient", {

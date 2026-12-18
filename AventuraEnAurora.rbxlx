@@ -8605,6 +8605,11 @@ local VIEWS = {
 	{ nil, nil, "Tensar el arco", "arco" },
 	{ nil, nil, "Lanzar hechizo", "baculo" },
 	{ nil, nil, "Esquiva", "esquiva" },
+	{ nil, nil, "Ventana: mochila", "ui:mochila" },
+	{ nil, nil, "Ventana: tienda", "ui:tienda" },
+	{ nil, nil, "Ventana: forja", "ui:forja" },
+	{ nil, nil, "Ventana: grupo", "ui:grupo" },
+	{ nil, nil, "Ventana: diálogo", "ui:dialogo" },
 	{ nil, nil, "Corriendo", "correr" },
 	{ nil, nil, "Saltando", "saltar" },
 	{ Vector3.new(16.2, 6.6, 1), Vector3.new(18, 5, -6), "Capitana Elara de cerca" },
@@ -8646,6 +8651,49 @@ local function runDynamic(mode: string)
 		return
 	end
 	local start = os.clock()
+	-- ventanas de la interfaz: se abren, se dejan unos segundos y se cierran
+	if string.sub(mode, 1, 3) == "ui:" then
+		local which = string.sub(mode, 4)
+		local folder = script.Parent
+		local closeFn: (() -> ())?
+		local ok, err = pcall(function()
+			if which == "mochila" then
+				local m = require(folder.InventoryUI) :: any
+				m.Toggle()
+				closeFn = m.Close
+			elseif which == "tienda" then
+				local m = require(folder.ShopUI) :: any
+				m.Open()
+				closeFn = m.Close
+			elseif which == "forja" then
+				local m = require(folder.CraftUI) :: any
+				m.Open("Forja")
+				closeFn = m.Close
+			elseif which == "grupo" then
+				local m = require(folder.PartyUI) :: any
+				m.Toggle()
+				closeFn = m.Close
+			elseif which == "dialogo" then
+				local m = require(folder.DialogUI) :: any
+				m.Show({ Speaker = "Capitana Elara", Text = "Los slimes están invadiendo la pradera. ¿Nos ayudarás a limpiarla?", ActionText = "Aceptar misión", Action = "prueba" })
+				closeFn = m.Close
+			end
+		end)
+		if not ok then
+			warn("[DevTools] " .. which .. ": " .. tostring(err))
+		end
+		task.spawn(function()
+			while dynamicId == myId and touringOrView() do
+				local cf = root.CFrame
+				camera.CFrame = CFrame.lookAt((cf * CFrame.new(3, 3, 9)).Position, (cf * CFrame.new(0, 1, -4)).Position)
+				task.wait()
+			end
+			if closeFn then
+				pcall(closeFn)
+			end
+		end)
+		return
+	end
 	-- a un sitio despejado de la plaza (lejos de la fuente) para verlo bien
 	if mode == "guardia" then
 		root.CFrame = CFrame.new(Vector3.new(8, root.Position.Y + 1, 26)) * CFrame.Angles(0, math.rad(200), 0)
@@ -9239,7 +9287,7 @@ local function matsList(parent: Instance, mats: { [string]: number }, gold: numb
 			Size = UDim2.new(1, -90, 1, -6),
 			Position = UDim2.fromOffset(6, 3),
 			Text = (item and item.Icon or "❔") .. " " .. (item and item.Name or id),
-			TextColor3 = item and Items.RarityColor(item) or UI.Colors.Text,
+			TextColor3 = UI.onLight(item and Items.RarityColor(item) or UI.Colors.Text),
 			Font = UI.Fonts.Body,
 			Parent = rowFrame,
 		})
@@ -9295,7 +9343,7 @@ local function showRecipe()
 	UI.label({
 		Size = UDim2.new(1, 0, 0, 24),
 		Text = item.Name .. (recipe.Amount > 1 and (" ×" .. recipe.Amount) or ""),
-		TextColor3 = rarity.Color,
+		TextColor3 = UI.onLight(rarity.Color),
 		Font = UI.Fonts.Heading,
 		LayoutOrder = 2,
 		Parent = details,
@@ -9350,7 +9398,7 @@ local function refreshList()
 				Size = UDim2.new(1, -12, 0, 22),
 				Position = UDim2.fromOffset(6, 3),
 				Text = item.Icon .. " " .. item.Name,
-				TextColor3 = rarity.Color,
+				TextColor3 = UI.onLight(rarity.Color),
 				Parent = b,
 			})
 			UI.label({
@@ -9399,7 +9447,7 @@ local function showUpgrades()
 				Size = UDim2.new(1, -12, 0, 24),
 				Position = UDim2.fromOffset(6, 3),
 				Text = item.Icon .. " " .. item.Name .. (level > 0 and (" +" .. level) or ""),
-				TextColor3 = Items.RarityColor(item),
+				TextColor3 = UI.onLight(Items.RarityColor(item)),
 				Parent = b,
 			})
 			UI.label({
@@ -9435,7 +9483,7 @@ local function showUpgrades()
 	UI.label({
 		Size = UDim2.new(1, 0, 0, 24),
 		Text = item.Name .. (level > 0 and (" +" .. level) or ""),
-		TextColor3 = rarity.Color,
+		TextColor3 = UI.onLight(rarity.Color),
 		Font = UI.Fonts.Heading,
 		LayoutOrder = 2,
 		Parent = details,
@@ -9693,9 +9741,10 @@ function DialogUI.Start(gui: ScreenGui)
 
 	-- cinta con el nombre de quien habla
 	local plate = UI.new("Frame", {
-		Size = UDim2.fromOffset(0, 34),
+		Size = UDim2.fromOffset(0, 30),
 		AutomaticSize = Enum.AutomaticSize.X,
-		Position = UDim2.fromOffset(130, -14),
+		-- dentro de la ventana (la ventana recorta lo que sale de ella)
+		Position = UDim2.fromOffset(130, 10),
 		BackgroundColor3 = UI.Colors.Ribbon,
 		Parent = window,
 	}, {
@@ -9704,7 +9753,7 @@ function DialogUI.Start(gui: ScreenGui)
 		UI.new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }),
 	})
 	speakerLabel = UI.label({
-		Size = UDim2.fromOffset(0, 34),
+		Size = UDim2.fromOffset(0, 30),
 		AutomaticSize = Enum.AutomaticSize.X,
 		TextScaled = false,
 		TextSize = 17,
@@ -9714,8 +9763,8 @@ function DialogUI.Start(gui: ScreenGui)
 		Parent = plate,
 	})
 	textLabel = UI.label({
-		Size = UDim2.new(1, -150, 1, -86),
-		Position = UDim2.fromOffset(132, 28),
+		Size = UDim2.new(1, -150, 1, -100),
+		Position = UDim2.fromOffset(132, 48),
 		TextScaled = false,
 		TextSize = 18,
 		TextWrapped = true,
@@ -11284,7 +11333,7 @@ local function showDetails()
 	UI.label({
 		Size = UDim2.new(1, 0, 0, 26),
 		Text = item.Name .. (up > 0 and (" +" .. up) or ""),
-		TextColor3 = rarity.Color,
+		TextColor3 = UI.onLight(rarity.Color),
 		Font = UI.Fonts.Heading,
 		LayoutOrder = 2,
 		Parent = details,
@@ -12503,7 +12552,7 @@ local function row(order: number, item: any, subtitle: string, buttons: { { Text
 		Size = UDim2.new(1, -(70 + width), 0, 24),
 		Position = UDim2.fromOffset(66, 6),
 		Text = item.Name,
-		TextColor3 = rarity.Color,
+		TextColor3 = UI.onLight(rarity.Color),
 		Font = UI.Fonts.Heading,
 		Parent = frame,
 	})
@@ -12793,6 +12842,16 @@ function UI.label(props: { [string]: any }): TextLabel
 		base.TextStrokeColor3 = Color3.fromRGB(40, 42, 50)
 	end
 	return UI.new("TextLabel", base)
+end
+
+-- Color de texto legible sobre los paneles claros: oscurece los colores muy claros
+-- (rarezas, avisos) manteniendo el tono
+function UI.onLight(color: Color3): Color3
+	local l = 0.299 * color.R + 0.587 * color.G + 0.114 * color.B
+	if l > 0.55 then
+		return color:Lerp(UI.Colors.Ink, math.clamp((l - 0.45) * 1.3, 0.2, 0.6))
+	end
+	return color
 end
 
 -- Brillo suave de arriba abajo (cristal esmerilado)
