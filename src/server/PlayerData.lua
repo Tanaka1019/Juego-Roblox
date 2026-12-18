@@ -131,6 +131,26 @@ local function levelUpEffect(player: Player)
 	particles.Rate = 0
 	particles.Parent = attachment
 	particles:Emit(60)
+	-- columna de luz dorada
+	local pillar = Instance.new("Part")
+	pillar.Anchored = true
+	pillar.CanCollide = false
+	pillar.CanQuery = false
+	pillar.Shape = Enum.PartType.Cylinder
+	pillar.Material = Enum.Material.Neon
+	pillar.Color = Color3.fromRGB(255, 220, 90)
+	pillar.Transparency = 0.3
+	pillar.Size = Vector3.new(40, 4, 4)
+	pillar.CFrame = CFrame.new(root.Position + Vector3.new(0, 17, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	pillar.Parent = workspace
+	task.spawn(function()
+		for i = 1, 20 do
+			pillar.Size = Vector3.new(40, 4 + i * 0.3, 4 + i * 0.3)
+			pillar.Transparency = 0.3 + i * 0.035
+			task.wait(1 / 30)
+		end
+		pillar:Destroy()
+	end)
 	task.delay(2, function()
 		attachment:Destroy()
 	end)

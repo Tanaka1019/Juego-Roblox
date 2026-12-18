@@ -16,6 +16,7 @@ local NAMES = {
 	"QuestAction", -- cliente -> servidor: aceptar / entregar misión
 	"DamagePopup", -- servidor -> todos: número de daño flotante
 	"BossWarning", -- servidor -> todos: aviso de ataque del jefe
+	"CameraShake", -- servidor -> todos: temblor de cámara (posición, fuerza)
 }
 
 local folder = Instance.new("Folder")

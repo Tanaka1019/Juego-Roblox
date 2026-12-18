@@ -49,7 +49,7 @@ local CREDIT_TIME = 30 -- segundos que dura el "he ayudado a matarlo"
 ----------------------------------------------------------------------
 -- Construcción de modelos
 ----------------------------------------------------------------------
-local function weldPart(root: BasePart, props: { [string]: any }, offset: CFrame): BasePart
+local function weldPart(root: BasePart, props: { [string]: any }, offset: CFrame, attachTo: BasePart?, anim: string?): BasePart
 	local p = Instance.new(props.ClassName or "Part") :: BasePart
 	p.Anchored = false
 	p.CanCollide = false
@@ -59,17 +59,49 @@ local function weldPart(root: BasePart, props: { [string]: any }, offset: CFrame
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	for k, v in props do
-		if k ~= "ClassName" then
+		if k ~= "ClassName" and k ~= "Mesh" and k ~= "Pivot" then
 			(p :: any)[k] = v
 		end
 	end
 	p.CFrame = root.CFrame * offset
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
+	-- Weld (y no WeldConstraint) para que el cliente pueda animar la unión
+	local base = attachTo or root
+	local weld = Instance.new("Weld")
+	weld.Name = "Union"
+	weld.Part0 = base
 	weld.Part1 = p
+	weld.C0 = base.CFrame:Inverse() * p.CFrame
 	weld.Parent = p
+	if props.Mesh then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = props.Mesh
+		mesh.Parent = p
+	end
+	if anim then
+		p:SetAttribute("Anim", anim)
+		-- punto de giro (por defecto, la parte de arriba de la pieza)
+		p:SetAttribute("Pivot", props.Pivot or Vector3.new(0, p.Size.Y / 2, 0))
+	end
 	p.Parent = root.Parent
 	return p
+end
+
+local function addLight(part: BasePart, color: Color3, range: number, brightness: number)
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = range
+	light.Brightness = brightness
+	light.Shadows = false
+	light.Parent = part
+end
+
+local function addParticles(part: BasePart, props: { [string]: any }): ParticleEmitter
+	local emitter = Instance.new("ParticleEmitter")
+	for k, v in props do
+		(emitter :: any)[k] = v
+	end
+	emitter.Parent = part
+	return emitter
 end
 
 -- Cada constructor devuelve: altura del centro sobre el suelo y radio de golpe
@@ -77,87 +109,179 @@ local Builders = {}
 
 function Builders.Slime(root: BasePart, big: boolean): (number, number)
 	local s = big and 6 or 3
-	local color = big and Color3.fromRGB(60, 200, 90) or Color3.fromRGB(110, 230, 110)
+	local color = big and Color3.fromRGB(40, 190, 110) or Color3.fromRGB(120, 235, 120)
+	local dark = big and Color3.fromRGB(20, 110, 60) or Color3.fromRGB(60, 150, 60)
 	root.Size = Vector3.new(s, s, s)
-	weldPart(root, { Name = "Cuerpo", Shape = Enum.PartType.Ball, Size = Vector3.new(s, s, s), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.15 }, CFrame.new())
-	for _, x in { -0.22, 0.22 } do
-		weldPart(root, { Name = "Ojo", Shape = Enum.PartType.Ball, Size = Vector3.one * s * 0.18, Color = Color3.new(0.05, 0.05, 0.05) }, CFrame.new(x * s, s * 0.12, -s * 0.44))
+	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(s * 1.1, s, s * 1.1), Mesh = Enum.MeshType.Sphere, Color = color, Material = Enum.Material.Glass, Transparency = 0.35, Reflectance = 0.1 }, CFrame.new(), nil, "Squash")
+	weldPart(root, { Name = "Nucleo", Size = Vector3.one * s * 0.45, Mesh = Enum.MeshType.Sphere, Color = dark, Material = Enum.Material.SmoothPlastic }, CFrame.new(0, -s * 0.1, 0.1 * s), body)
+	weldPart(root, { Name = "Brillo", Size = Vector3.new(s * 0.25, s * 0.12, s * 0.25), Mesh = Enum.MeshType.Sphere, Color = Color3.new(1, 1, 1), Material = Enum.Material.Neon, Transparency = 0.4 }, CFrame.new(-s * 0.22, s * 0.36, -s * 0.2), body)
+	for _, x in { -0.2, 0.2 } do
+		local eye = weldPart(root, { Name = "Ojo", Size = Vector3.one * s * 0.2, Mesh = Enum.MeshType.Sphere, Color = Color3.new(1, 1, 1), Material = Enum.Material.SmoothPlastic }, CFrame.new(x * s, s * 0.12, -s * 0.46), body)
+		weldPart(root, { Name = "Pupila", Size = Vector3.one * s * 0.11, Mesh = Enum.MeshType.Sphere, Color = Color3.fromRGB(15, 15, 20) }, CFrame.new(x * s, s * 0.11, -s * 0.54), eye)
+		weldPart(root, { Name = "Reflejo", Size = Vector3.one * s * 0.04, Mesh = Enum.MeshType.Sphere, Color = Color3.new(1, 1, 1), Material = Enum.Material.Neon }, CFrame.new(x * s + s * 0.03, s * 0.15, -s * 0.585), eye)
 	end
+	weldPart(root, { Name = "Boca", Size = Vector3.new(s * 0.18, s * 0.06, s * 0.05), Color = Color3.fromRGB(30, 60, 30) }, CFrame.new(0, -s * 0.04, -s * 0.53), body)
+	addParticles(body, {
+		Color = ColorSequence.new(color),
+		Size = NumberSequence.new(s * 0.08, 0),
+		Transparency = NumberSequence.new(0.3, 1),
+		Lifetime = NumberRange.new(0.6, 1),
+		Rate = 3,
+		Speed = NumberRange.new(0),
+		Acceleration = Vector3.new(0, -8, 0),
+		LightEmission = 0.3,
+	})
 	if big then
-		weldPart(root, { Name = "Corona", Size = Vector3.new(3, 1, 3), Color = Color3.fromRGB(255, 210, 50), Material = Enum.Material.Neon }, CFrame.new(0, s * 0.5 + 0.3, 0))
-		for i = 0, 3 do
-			local a = i / 4 * math.pi * 2
-			weldPart(root, { Name = "Pico", Size = Vector3.new(0.6, 1, 0.6), Color = Color3.fromRGB(255, 210, 50), Material = Enum.Material.Neon }, CFrame.new(math.cos(a) * 1.2, s * 0.5 + 1.2, math.sin(a) * 1.2))
+		local crown = weldPart(root, { Name = "Corona", Size = Vector3.new(2.6, 0.8, 2.6), Color = Color3.fromRGB(255, 200, 60), Material = Enum.Material.Metal, Reflectance = 0.3 }, CFrame.new(0, s * 0.5 + 0.2, 0), body)
+		for i = 0, 4 do
+			local a = i / 5 * math.pi * 2
+			weldPart(root, { ClassName = "WedgePart", Name = "Pico", Size = Vector3.new(0.4, 1.2, 0.8), Color = Color3.fromRGB(255, 200, 60), Material = Enum.Material.Metal, Reflectance = 0.3 }, CFrame.new(math.cos(a) * 1.05, s * 0.5 + 1.2, math.sin(a) * 1.05) * CFrame.Angles(0, -a + math.pi / 2, 0), crown)
+			weldPart(root, { Name = "Gema", Size = Vector3.new(0.35, 0.35, 0.35), Color = Color3.fromRGB(255, 50, 90), Material = Enum.Material.Neon }, CFrame.new(math.cos(a) * 1.32, s * 0.5 + 0.2, math.sin(a) * 1.32), crown)
 		end
+		addLight(crown, Color3.fromRGB(255, 220, 120), 14, 1)
 	end
 	return s / 2, s / 2
 end
 
 function Builders.Lobo(root: BasePart): (number, number)
-	local fur = Color3.fromRGB(70, 70, 85)
-	local dark = Color3.fromRGB(45, 45, 55)
+	local fur = Color3.fromRGB(62, 64, 80)
+	local dark = Color3.fromRGB(35, 36, 46)
+	local light = Color3.fromRGB(120, 122, 140)
+	local eyeColor = Color3.fromRGB(255, 70, 50)
 	root.Size = Vector3.new(2, 2, 4.5)
-	weldPart(root, { Name = "Cuerpo", Size = Vector3.new(2, 2, 4.5), Color = fur, Material = Enum.Material.Fabric }, CFrame.new())
-	weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.8, 1.7, 1.8), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(0, 0.7, -2.8))
-	weldPart(root, { Name = "Hocico", Size = Vector3.new(1, 0.8, 1.2), Color = dark }, CFrame.new(0, 0.35, -4.1))
-	for _, x in { -0.55, 0.55 } do
-		weldPart(root, { Name = "Oreja", Size = Vector3.new(0.45, 0.8, 0.3), Color = dark }, CFrame.new(x, 1.85, -2.6))
-		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.3, 0.25, 0.1), Color = Color3.fromRGB(255, 60, 60), Material = Enum.Material.Neon }, CFrame.new(x * 0.8, 0.95, -3.72))
+	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(2, 1.9, 4.2), Color = fur, Material = Enum.Material.Fabric }, CFrame.new())
+	weldPart(root, { Name = "Pecho", Size = Vector3.new(2.3, 2.3, 1.8), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(0, 0.15, -1.6), body)
+	weldPart(root, { Name = "Vientre", Size = Vector3.new(1.6, 0.4, 3.4), Color = light, Material = Enum.Material.Fabric }, CFrame.new(0, -0.9, 0), body)
+	for i = 0, 4 do
+		weldPart(root, { ClassName = "WedgePart", Name = "Melena", Size = Vector3.new(0.5, 0.7, 1), Color = dark, Material = Enum.Material.Fabric }, CFrame.new(0, 1.25, -1.8 + i * 0.8) * CFrame.Angles(0, math.pi, 0), body)
 	end
-	for _, x in { -0.7, 0.7 } do
-		for _, z in { -1.6, 1.6 } do
-			weldPart(root, { Name = "Pata", Size = Vector3.new(0.6, 1.6, 0.6), Color = dark }, CFrame.new(x, -1.6, z))
+	local head = weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.7, 1.6, 1.7), Color = fur, Material = Enum.Material.Fabric, Pivot = Vector3.new(0, -0.3, 0.8) }, CFrame.new(0, 0.8, -2.9), body, "Head")
+	weldPart(root, { Name = "Hocico", Size = Vector3.new(0.95, 0.75, 1.3), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(0, 0.45, -4.2), head)
+	weldPart(root, { Name = "Nariz", Size = Vector3.new(0.4, 0.3, 0.2), Color = Color3.fromRGB(15, 15, 18) }, CFrame.new(0, 0.7, -4.85), head)
+	weldPart(root, { Name = "Mandibula", Size = Vector3.new(0.8, 0.25, 1.1), Color = dark }, CFrame.new(0, 0.05, -4.1), head)
+	for _, x in { -0.3, 0.3 } do
+		weldPart(root, { ClassName = "WedgePart", Name = "Colmillo", Size = Vector3.new(0.12, 0.3, 0.12), Color = Color3.new(1, 1, 1) }, CFrame.new(x, 0.15, -4.7) * CFrame.Angles(math.pi, 0, 0), head)
+	end
+	for _, x in { -0.55, 0.55 } do
+		weldPart(root, { ClassName = "WedgePart", Name = "Oreja", Size = Vector3.new(0.35, 0.9, 0.5), Color = dark, Material = Enum.Material.Fabric }, CFrame.new(x, 1.95, -2.6), head)
+		local eye = weldPart(root, { Name = "Ojo", Size = Vector3.new(0.32, 0.2, 0.1), Color = eyeColor, Material = Enum.Material.Neon }, CFrame.new(x * 0.75, 1.05, -3.76), head)
+		if x > 0 then
+			addLight(eye, eyeColor, 6, 1.5)
 		end
 	end
-	weldPart(root, { Name = "Cola", Size = Vector3.new(0.4, 0.4, 2), Color = fur }, CFrame.new(0, 0.6, 2.9) * CFrame.Angles(math.rad(25), 0, 0))
+	for _, leg in { { -0.7, -1.6, "LegA" }, { 0.7, -1.6, "LegB" }, { -0.7, 1.5, "LegB" }, { 0.7, 1.5, "LegA" } } do
+		local l = weldPart(root, { Name = "Pata", Size = Vector3.new(0.6, 1.7, 0.7), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(leg[1], -1.45, leg[2]), body, leg[3])
+		weldPart(root, { Name = "Zarpa", Size = Vector3.new(0.7, 0.3, 0.9), Color = dark }, CFrame.new(leg[1], -2.25, leg[2] - 0.1), l)
+	end
+	local tail = weldPart(root, { Name = "Cola", Size = Vector3.new(0.5, 0.5, 1.6), Color = fur, Material = Enum.Material.Fabric, Pivot = Vector3.new(0, 0, -0.8) }, CFrame.new(0, 0.6, 2.7) * CFrame.Angles(math.rad(30), 0, 0), body, "Tail")
+	weldPart(root, { Name = "PuntaCola", Size = Vector3.new(0.4, 0.4, 1), Color = light, Material = Enum.Material.Fabric }, CFrame.new(0, 1.25, 3.85) * CFrame.Angles(math.rad(30), 0, 0), tail)
 	return 2.4, 2.4
 end
 
 function Builders.Esqueleto(root: BasePart): (number, number)
-	local bone = Color3.fromRGB(230, 225, 210)
+	local bone = Color3.fromRGB(225, 218, 195)
+	local boneDark = Color3.fromRGB(160, 150, 125)
+	local eyeColor = Color3.fromRGB(170, 90, 255)
 	root.Size = Vector3.new(2, 2, 1)
-	weldPart(root, { Name = "Costillas", Size = Vector3.new(2, 2, 1), Color = bone }, CFrame.new())
-	weldPart(root, { Name = "Pelvis", Size = Vector3.new(1.6, 0.5, 0.8), Color = bone }, CFrame.new(0, -1.2, 0))
-	weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.4, 1.4, 1.4), Color = bone }, CFrame.new(0, 1.8, 0))
+	local torso = weldPart(root, { Name = "Columna", Size = Vector3.new(0.4, 2.2, 0.4), Color = boneDark }, CFrame.new(0, 0, 0.2))
+	for i = 0, 3 do
+		weldPart(root, { Name = "Costilla", Size = Vector3.new(1.9 - i * 0.2, 0.22, 0.9), Color = bone }, CFrame.new(0, 0.8 - i * 0.45, 0), torso)
+	end
+	weldPart(root, { Name = "Pelvis", Size = Vector3.new(1.5, 0.45, 0.8), Color = bone }, CFrame.new(0, -1.2, 0), torso)
+	local head = weldPart(root, { Name = "Craneo", Size = Vector3.new(1.3, 1.3, 1.4), Color = bone, Pivot = Vector3.new(0, -0.65, 0) }, CFrame.new(0, 1.85, 0), torso, "Head")
+	weldPart(root, { Name = "Mandibula", Size = Vector3.new(1, 0.35, 0.9), Color = boneDark }, CFrame.new(0, 1.1, -0.2), head)
 	for _, x in { -0.3, 0.3 } do
-		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.3, 0.3, 0.1), Color = Color3.fromRGB(255, 50, 50), Material = Enum.Material.Neon }, CFrame.new(x, 1.9, -0.71))
+		weldPart(root, { Name = "Cuenca", Size = Vector3.new(0.4, 0.4, 0.1), Color = Color3.fromRGB(20, 15, 25) }, CFrame.new(x, 1.95, -0.71), head)
+		local eye = weldPart(root, { Name = "Ojo", Size = Vector3.new(0.18, 0.18, 0.1), Color = eyeColor, Material = Enum.Material.Neon }, CFrame.new(x, 1.95, -0.76), head)
+		if x > 0 then
+			addLight(eye, eyeColor, 8, 2)
+		end
 	end
-	for _, x in { -0.5, 0.5 } do
-		weldPart(root, { Name = "Pierna", Size = Vector3.new(0.5, 2.4, 0.5), Color = bone }, CFrame.new(x, -2.6, 0))
+	-- Casco con cuernos
+	weldPart(root, { Name = "Casco", Size = Vector3.new(1.5, 0.7, 1.6), Color = Color3.fromRGB(70, 70, 80), Material = Enum.Material.CorrodedMetal }, CFrame.new(0, 2.45, 0), head)
+	for _, x in { -1, 1 } do
+		weldPart(root, { ClassName = "WedgePart", Name = "Cuerno", Size = Vector3.new(0.3, 1.2, 0.5), Color = boneDark }, CFrame.new(x * 0.9, 2.9, 0) * CFrame.Angles(0, 0, math.rad(-x * 30)), head)
 	end
-	weldPart(root, { Name = "BrazoI", Size = Vector3.new(0.45, 2.2, 0.45), Color = bone }, CFrame.new(-1.3, -0.1, 0))
-	weldPart(root, { Name = "BrazoD", Size = Vector3.new(0.45, 2.2, 0.45), Color = bone }, CFrame.new(1.3, -0.1, -0.4) * CFrame.Angles(math.rad(30), 0, 0))
-	weldPart(root, { Name = "Espada", Size = Vector3.new(0.2, 3.2, 0.5), Color = Color3.fromRGB(110, 110, 120), Material = Enum.Material.Metal }, CFrame.new(1.3, -0.4, -2.2) * CFrame.Angles(math.rad(-70), 0, 0))
-	weldPart(root, { Name = "Escudo", Size = Vector3.new(0.3, 2, 1.8), Color = Color3.fromRGB(100, 70, 50), Material = Enum.Material.Wood }, CFrame.new(-1.6, 0, -0.3))
-	return 3.8, 1.6
+	-- Capa rasgada
+	weldPart(root, { Name = "Capa", Size = Vector3.new(1.8, 2.8, 0.1), Color = Color3.fromRGB(70, 30, 90), Material = Enum.Material.Fabric, Pivot = Vector3.new(0, 1.4, 0) }, CFrame.new(0, -0.3, 0.55) * CFrame.Angles(math.rad(8), 0, 0), torso, "Cape")
+	for _, leg in { { -0.45, "LegA" }, { 0.45, "LegB" } } do
+		local l = weldPart(root, { Name = "Pierna", Size = Vector3.new(0.4, 2.4, 0.4), Color = bone }, CFrame.new(leg[1], -2.6, 0), torso, leg[2])
+		weldPart(root, { Name = "Pie", Size = Vector3.new(0.5, 0.25, 0.8), Color = boneDark }, CFrame.new(leg[1], -3.75, -0.15), l)
+	end
+	local armL = weldPart(root, { Name = "BrazoI", Size = Vector3.new(0.4, 2.2, 0.4), Color = bone }, CFrame.new(-1.2, -0.1, 0), torso, "ArmB")
+	weldPart(root, { Name = "Hombrera", Size = Vector3.new(0.8, 0.4, 0.8), Color = Color3.fromRGB(70, 70, 80), Material = Enum.Material.CorrodedMetal }, CFrame.new(-1.2, 0.95, 0), armL)
+	local shield = weldPart(root, { Name = "Escudo", Size = Vector3.new(0.3, 2.2, 1.9), Color = Color3.fromRGB(90, 60, 45), Material = Enum.Material.WoodPlanks }, CFrame.new(-1.55, -0.6, -0.2), armL)
+	weldPart(root, { Name = "Tachon", Size = Vector3.new(0.2, 0.6, 0.6), Color = Color3.fromRGB(150, 150, 160), Material = Enum.Material.Metal }, CFrame.new(-1.75, -0.6, -0.2), shield)
+	local armR = weldPart(root, { Name = "BrazoD", Size = Vector3.new(0.4, 2.2, 0.4), Color = bone }, CFrame.new(1.2, -0.1, 0), torso, "ArmAttack")
+	weldPart(root, { Name = "Hombrera", Size = Vector3.new(0.8, 0.4, 0.8), Color = Color3.fromRGB(70, 70, 80), Material = Enum.Material.CorrodedMetal }, CFrame.new(1.2, 0.95, 0), armR)
+	local sword = weldPart(root, { Name = "Espada", Size = Vector3.new(0.15, 0.45, 3.4), Color = Color3.fromRGB(120, 125, 135), Material = Enum.Material.CorrodedMetal }, CFrame.new(1.2, -1.15, -1.7), armR)
+	weldPart(root, { Name = "Guarda", Size = Vector3.new(0.25, 1.1, 0.25), Color = Color3.fromRGB(60, 60, 70), Material = Enum.Material.Metal }, CFrame.new(1.2, -1.15, -0.05), sword)
+	addParticles(torso, {
+		Color = ColorSequence.new(Color3.fromRGB(120, 60, 200)),
+		Size = NumberSequence.new(1.2, 2.5),
+		Transparency = NumberSequence.new(0.7, 1),
+		Lifetime = NumberRange.new(1, 1.6),
+		Rate = 6,
+		Speed = NumberRange.new(0.5, 1.5),
+		SpreadAngle = Vector2.new(180, 180),
+		LightEmission = 0.5,
+	})
+	return 3.85, 1.6
 end
 
 function Builders.Golem(root: BasePart): (number, number)
-	local stone = Color3.fromRGB(110, 105, 100)
+	local stone = Color3.fromRGB(105, 100, 96)
+	local stoneDark = Color3.fromRGB(70, 66, 64)
 	local glow = Color3.fromRGB(255, 120, 30)
 	root.Size = Vector3.new(8, 9, 6)
-	weldPart(root, { Name = "Cuerpo", Size = Vector3.new(8, 9, 6), Color = stone, Material = Enum.Material.Slate }, CFrame.new())
-	weldPart(root, { Name = "Cabeza", Size = Vector3.new(4, 3.5, 4), Color = stone, Material = Enum.Material.Slate }, CFrame.new(0, 6.3, -0.5))
-	for _, x in { -0.9, 0.9 } do
-		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.9, 0.5, 0.2), Color = glow, Material = Enum.Material.Neon }, CFrame.new(x, 6.5, -2.55))
+	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(8, 8, 6), Color = stone, Material = Enum.Material.Slate }, CFrame.new())
+	weldPart(root, { Name = "Pecho", Size = Vector3.new(9, 3.5, 6.6), Color = stoneDark, Material = Enum.Material.Basalt }, CFrame.new(0, 3, 0), body)
+	weldPart(root, { Name = "Cintura", Size = Vector3.new(6.5, 2, 5), Color = stoneDark, Material = Enum.Material.Basalt }, CFrame.new(0, -4.2, 0), body)
+	-- Runas brillantes
+	for _, r in { { -2.5, 0.5 }, { 2.5, 0.5 }, { -2.5, -2 }, { 2.5, -2 } } do
+		weldPart(root, { Name = "Runa", Size = Vector3.new(0.4, 2, 0.2), Color = glow, Material = Enum.Material.Neon }, CFrame.new(r[1], r[2], -3.05), body, "Pulse")
 	end
-	local core = weldPart(root, { Name = "Nucleo", Size = Vector3.new(2.5, 2.5, 0.5), Color = glow, Material = Enum.Material.Neon }, CFrame.new(0, 1, -3.1))
-	local light = Instance.new("PointLight")
-	light.Color = glow
-	light.Range = 25
-	light.Brightness = 3
-	light.Parent = core
-	for _, x in { -5.8, 5.8 } do
-		weldPart(root, { Name = "Brazo", Size = Vector3.new(3, 8, 3), Color = stone, Material = Enum.Material.Slate }, CFrame.new(x, -1, 0))
-		weldPart(root, { Name = "Puno", Size = Vector3.new(3.6, 3, 3.6), Color = Color3.fromRGB(90, 85, 80), Material = Enum.Material.Basalt }, CFrame.new(x, -6, 0))
+	local core = weldPart(root, { Name = "Nucleo", Size = Vector3.new(2.6, 2.6, 2.6), Mesh = Enum.MeshType.Sphere, Color = glow, Material = Enum.Material.Neon }, CFrame.new(0, 0.6, -2.8), body, "Pulse")
+	addLight(core, glow, 30, 4)
+	addParticles(core, {
+		Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 60, 20)),
+		Size = NumberSequence.new(0.5, 0),
+		Lifetime = NumberRange.new(1, 2),
+		Rate = 25,
+		Speed = NumberRange.new(2, 5),
+		SpreadAngle = Vector2.new(50, 50),
+		Acceleration = Vector3.new(0, 6, 0),
+		LightEmission = 1,
+	})
+	local head = weldPart(root, { Name = "Cabeza", Size = Vector3.new(4, 3.4, 4), Color = stone, Material = Enum.Material.Slate, Pivot = Vector3.new(0, -1.7, 0) }, CFrame.new(0, 6.4, -0.8), body, "Head")
+	weldPart(root, { Name = "Ceja", Size = Vector3.new(4.4, 0.8, 1.2), Color = stoneDark, Material = Enum.Material.Basalt }, CFrame.new(0, 7.2, -2.6) * CFrame.Angles(math.rad(-10), 0, 0), head)
+	for _, x in { -0.95, 0.95 } do
+		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.9, 0.45, 0.2), Color = glow, Material = Enum.Material.Neon }, CFrame.new(x, 6.6, -2.85), head)
 	end
-	for _, x in { -2.2, 2.2 } do
-		weldPart(root, { Name = "Pierna", Size = Vector3.new(3.2, 5, 3.2), Color = stone, Material = Enum.Material.Slate }, CFrame.new(x, -7, 0))
+	-- Cristales en los hombros
+	for _, x in { -1, 1 } do
+		for i = 0, 2 do
+			local c = weldPart(root, { Name = "Cristal", Size = Vector3.new(0.9, 2.6 - i * 0.6, 0.9), Color = Color3.fromRGB(255, 150, 60), Material = Enum.Material.Neon, Transparency = 0.15 }, CFrame.new(x * (4.8 + i * 0.5), 5.6 + (2 - i) * 0.3, -0.5 + i * 0.9) * CFrame.Angles(math.rad(-15 + i * 15), 0, math.rad(-x * (15 + i * 12))), body)
+			if i == 0 then
+				addLight(c, glow, 12, 1.5)
+			end
+		end
 	end
-	for i = 1, 5 do
-		weldPart(root, { Name = "Musgo", Size = Vector3.new(rng:NextNumber(1, 3), 0.4, rng:NextNumber(1, 3)), Color = Color3.fromRGB(70, 120, 60), Material = Enum.Material.Grass }, CFrame.new(rng:NextNumber(-3, 3), 4.6, rng:NextNumber(-2, 2)) * CFrame.Angles(0, i, 0))
+	for _, arm in { { -6, "ArmA" }, { 6, "ArmB" } } do
+		local x = arm[1]
+		local shoulder = weldPart(root, { Name = "Hombro", Size = Vector3.new(3.8, 3.2, 3.8), Color = stoneDark, Material = Enum.Material.Basalt, Pivot = Vector3.new(0, 0, 0) }, CFrame.new(x, 3.6, 0), body, arm[2])
+		weldPart(root, { Name = "Brazo", Size = Vector3.new(3, 6.5, 3), Color = stone, Material = Enum.Material.Slate }, CFrame.new(x, -0.6, 0), shoulder)
+		weldPart(root, { Name = "Puno", Size = Vector3.new(3.8, 3.2, 3.8), Color = stoneDark, Material = Enum.Material.Basalt }, CFrame.new(x, -5.2, 0), shoulder)
+		weldPart(root, { Name = "RunaBrazo", Size = Vector3.new(0.3, 3.5, 0.2), Color = glow, Material = Enum.Material.Neon }, CFrame.new(x, -0.6, -1.55), shoulder, "Pulse")
 	end
-	return 9.5, 6
+	for _, leg in { { -2.2, "LegA" }, { 2.2, "LegB" } } do
+		local l = weldPart(root, { Name = "Pierna", Size = Vector3.new(3.2, 5, 3.2), Color = stone, Material = Enum.Material.Slate }, CFrame.new(leg[1], -7, 0), body, leg[2])
+		weldPart(root, { Name = "Pie", Size = Vector3.new(3.8, 1.2, 4.4), Color = stoneDark, Material = Enum.Material.Basalt }, CFrame.new(leg[1], -9, -0.4), l)
+	end
+	for i = 1, 8 do
+		weldPart(root, { Name = "Musgo", Size = Vector3.new(rng:NextNumber(1, 3), 0.35, rng:NextNumber(1, 2.5)), Color = Color3.fromRGB(70, 125, 60), Material = Enum.Material.Grass }, CFrame.new(rng:NextNumber(-3.5, 3.5), 4.85, rng:NextNumber(-2.5, 2.5)) * CFrame.Angles(0, i, 0), body)
+	end
+	return 9.6, 6
 end
 
 ----------------------------------------------------------------------
@@ -260,6 +384,19 @@ end
 ----------------------------------------------------------------------
 -- Aparecer / morir
 ----------------------------------------------------------------------
+-- Altura del terreno en un punto (por si hay colinas)
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+local function groundHeight(pos: Vector3): number
+	local terrain = workspace:FindFirstChildOfClass("Terrain")
+	if not terrain then
+		return 0
+	end
+	groundParams.FilterDescendantsInstances = { terrain }
+	local hit = workspace:Raycast(Vector3.new(pos.X, pos.Y + 40, pos.Z), Vector3.new(0, -100, 0), groundParams)
+	return hit and hit.Position.Y or pos.Y
+end
+
 local function setPose(enemy: Enemy, extraY: number, forward: number?)
 	local pos = enemy.Position + Vector3.new(0, enemy.GroundOffset + extraY, 0) + enemy.Facing * (forward or 0)
 	enemy.Root.CFrame = CFrame.lookAt(pos, pos + enemy.Facing)
@@ -280,6 +417,7 @@ local function spawnEnemy(kind: string, group: any)
 	m:SetAttribute("EnemyKind", kind)
 
 	local home = randomSpawnPoint(group)
+	home = Vector3.new(home.X, groundHeight(home), home.Z)
 	local facing = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1))
 	if facing.Magnitude < 0.1 then
 		facing = Vector3.new(0, 0, -1)
@@ -354,6 +492,7 @@ local function kill(enemy: Enemy)
 		return
 	end
 	enemy.Dead = true
+	enemy.Model:SetAttribute("Dead", true) -- el cliente hace la explosión de partículas
 	local index = table.find(alive, enemy)
 	if index then
 		table.remove(alive, index)
@@ -414,7 +553,7 @@ function Enemies.Damage(enemy: Enemy, amount: number, attacker: Player?, crit: b
 	enemy.Health = math.max(0, enemy.Health - amount)
 	enemy.Bar.Size = UDim2.fromScale(enemy.Health / enemy.MaxHealth, 1)
 
-	Remotes.Events.DamagePopup:FireAllClients(enemy.Root.Position + Vector3.new(0, enemy.Root.Size.Y / 2 + 1, 0), amount, crit == true, false)
+	Remotes.Events.DamagePopup:FireAllClients(enemy.Root.Position + Vector3.new(0, enemy.Root.Size.Y / 2 + 1, 0), amount, crit == true, false, attacker and attacker.UserId or 0)
 
 	-- destello blanco al recibir el golpe
 	local hl = Instance.new("Highlight")
@@ -457,6 +596,7 @@ local function bossSlam(enemy: Enemy)
 	marker.Transparency = 0.6
 	marker.Parent = workspace
 	Remotes.Events.BossWarning:FireAllClients("¡El Golem va a golpear el suelo! ¡Aléjate del círculo rojo!")
+	enemy.Model:SetAttribute("SlamAt", workspace:GetServerTimeNow())
 
 	-- salta
 	for i = 1, 12 do
@@ -490,6 +630,7 @@ local function bossSlam(enemy: Enemy)
 		shock:Destroy()
 	end)
 
+	Remotes.Events.CameraShake:FireAllClients(center, 1.2)
 	for _, player in Players:GetPlayers() do
 		local root, humanoid = getRoot(player)
 		if root and humanoid and (flat(root.Position) - flat(center)).Magnitude <= radius then
@@ -528,7 +669,8 @@ local function moveToward(enemy: Enemy, goal: Vector3, speed: number, dt: number
 		return true
 	end
 	local step = math.min(speed * dt, dist - stopDist)
-	enemy.Position += delta.Unit * step
+	local nextPos = enemy.Position + delta.Unit * step
+	enemy.Position = Vector3.new(nextPos.X, groundHeight(nextPos), nextPos.Z)
 	enemy.Moving = true
 	return false
 end
@@ -574,6 +716,7 @@ local function update(enemy: Enemy, dt: number, now: number)
 			if dist <= reach + 1 then
 				damagePlayer(enemy, targetHumanoid, target, def.Damage)
 				enemy.AttackAnim = now -- pequeño salto hacia delante al atacar
+				enemy.Model:SetAttribute("AttackAt", workspace:GetServerTimeNow())
 			end
 		end
 	else

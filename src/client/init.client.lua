@@ -10,6 +10,8 @@ local Hud = require(script.Hud)
 local ShopUI = require(script.ShopUI)
 local DialogUI = require(script.DialogUI)
 local Effects = require(script.Effects)
+local Ambience = require(script.Ambience)
+local EnemyAnimator = require(script.EnemyAnimator)
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -38,6 +40,8 @@ menus.Parent = player:WaitForChild("PlayerGui")
 ShopUI.Start(menus)
 DialogUI.Start(menus)
 Effects.Start()
+Ambience.Start()
+task.spawn(EnemyAnimator.Start)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then

@@ -77,7 +77,18 @@ function UI.bar(color: Color3, props: { [string]: any }): (Frame, Frame, TextLab
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = color,
 		BorderSizePixel = 0,
-	}, { UI.corner(6) })
+	}, {
+		UI.corner(6),
+		-- brillo arriba y sombra abajo para que parezca una barra "de cristal"
+		UI.new("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+				ColorSequenceKeypoint.new(0.45, Color3.fromRGB(230, 230, 230)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)),
+			}),
+		}),
+	})
 	local text = UI.label({
 		Size = UDim2.fromScale(1, 1),
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -92,8 +103,23 @@ function UI.bar(color: Color3, props: { [string]: any }): (Frame, Frame, TextLab
 	for k, v in props do
 		base[k] = v
 	end
-	local frame = UI.new("Frame", base, { UI.corner(6), fill, text })
+	local frame = UI.new("Frame", base, { UI.corner(6), UI.stroke(Color3.fromRGB(10, 10, 15), 1.5), fill, text })
 	return frame, fill, text
+end
+
+-- Cambia el tamaño de una barra con una animación suave
+function UI.setBar(fill: Frame, ratio: number)
+	game:GetService("TweenService"):Create(fill, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {
+		Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1),
+	}):Play()
+end
+
+-- Fondo de panel con degradado
+function UI.panelGradient(): UIGradient
+	return UI.new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 170, 190)),
+	})
 end
 
 function UI.button(props: { [string]: any }): TextButton
@@ -108,7 +134,15 @@ function UI.button(props: { [string]: any }): TextButton
 	for k, v in props do
 		base[k] = v
 	end
-	return UI.new("TextButton", base, { UI.corner(8), UI.padding(6) })
+	return UI.new("TextButton", base, {
+		UI.corner(8),
+		UI.padding(6),
+		UI.new("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(185, 185, 185)),
+		}),
+		UI.stroke(Color3.fromRGB(15, 15, 20), 1.5),
+	})
 end
 
 return UI

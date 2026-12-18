@@ -131,6 +131,48 @@ local function buildSword(item: any): Tool
 	handle.Massless = true
 	handle.Parent = tool
 
+	-- Estela de la espada al moverla
+	local a0 = Instance.new("Attachment")
+	a0.Name = "EstelaBase"
+	a0.Position = Vector3.new(0, 0, -0.9)
+	a0.Parent = handle
+	local a1 = Instance.new("Attachment")
+	a1.Name = "EstelaPunta"
+	a1.Position = Vector3.new(0, 0, 2.3)
+	a1.Parent = handle
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Color = ColorSequence.new(Color3.new(1, 1, 1), item.Color)
+	trail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	trail.Lifetime = 0.16
+	trail.MinLength = 0.05
+	trail.LightEmission = 0.8
+	trail.Parent = handle
+
+	if item.Id ~= "EspadaMadera" then
+		handle.Reflectance = 0.25
+	end
+
+	if item.Id == "EspadaCristal" or item.Id == "EspadaDragon" then
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Color = ColorSequence.new(item.Color)
+		sparkle.LightEmission = 1
+		sparkle.Size = NumberSequence.new(0.25, 0)
+		sparkle.Lifetime = NumberRange.new(0.4, 0.8)
+		sparkle.Rate = item.Id == "EspadaDragon" and 25 or 12
+		sparkle.Speed = NumberRange.new(0.5, 1.5)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Parent = handle
+		if item.Id == "EspadaDragon" then
+			sparkle.Acceleration = Vector3.new(0, 4, 0)
+			sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 220, 90), Color3.fromRGB(255, 50, 20))
+		end
+	end
+
 	if item.Id == "EspadaCristal" or item.Id == "EspadaDragon" then
 		handle.Material = Enum.Material.Neon
 		local light = Instance.new("PointLight")

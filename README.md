@@ -50,6 +50,21 @@ En móvil hay botones en pantalla para la habilidad y la poción.
 Hay 5 misiones de historia y, al terminarlas, cacerías que se repiten. En la tienda hay 4 espadas,
 3 armaduras y pociones.
 
+## Gráficos y efectos
+
+- **Iluminación "Future"** de Roblox (sombras y luces reales), nubes, rayos de sol, estrellas de noche
+  y ciclo de día y noche de 20 minutos.
+- **Cada zona tiene su ambiente**: niebla verde y hojas que caen en el bosque, polvo violeta en las
+  ruinas, ascuas y luz roja en la guarida del Golem, polen en la pradera.
+- **Mundo detallado**: colinas, lago con muelle, molino que gira, mercado, herrería con forja,
+  fuente con chorro de agua, templo en ruinas con estatua, cristales mágicos y grietas de lava.
+- **Enemigos animados**: andan moviendo las patas, mueven la cola, respiran, atacan con la espada
+  y explotan en partículas al morir. El Golem levanta los brazos antes de golpear el suelo.
+- **Combate con efectos**: estela en la espada, chispas al golpear, críticos dorados y temblor de cámara.
+
+> Para que se vea lo mejor posible, en Roblox pon **Calidad gráfica** al máximo
+> (menú de Roblox → Configuración → Modo gráfico: Manual → barra al máximo).
+
 ## Cambiar cosas del juego
 
 Casi todos los números (vida y daño de los enemigos, precios, XP, misiones, zonas) están en
@@ -69,7 +84,11 @@ src/
     Quests.lua            misiones
     Shop.lua              tienda
     Remotes.lua           comunicación servidor ↔ cliente
-  client/                 interfaz (StarterPlayerScripts.Client)
+  client/                 interfaz y efectos (StarterPlayerScripts.Client)
+    Hud.lua, ShopUI.lua, DialogUI.lua   interfaz
+    Ambience.lua          ambiente por zona, partículas, temblor de cámara
+    EnemyAnimator.lua     animaciones de los enemigos
+    Effects.lua           números de daño y chispas
 ```
 
 Para volver a generar `AventuraEnAurora.rbxlx` después de cambiar el código, instala

@@ -3,6 +3,11 @@
     <Properties>
       <string name="Name">Lighting</string>
       <float name="ClockTime">9</float>
+      <float name="EnvironmentDiffuseScale">1</float>
+      <float name="EnvironmentSpecularScale">1</float>
+      <bool name="GlobalShadows">true</bool>
+      <float name="ShadowSoftness">0.15</float>
+      <token name="Technology">4</token>
     </Properties>
   </Item>
   <Item class="ReplicatedStorage" referent="1">
@@ -461,6 +466,48 @@ local function buildSword(item: any): Tool
 	handle.Massless = true
 	handle.Parent = tool
 
+	-- Estela de la espada al moverla
+	local a0 = Instance.new("Attachment")
+	a0.Name = "EstelaBase"
+	a0.Position = Vector3.new(0, 0, -0.9)
+	a0.Parent = handle
+	local a1 = Instance.new("Attachment")
+	a1.Name = "EstelaPunta"
+	a1.Position = Vector3.new(0, 0, 2.3)
+	a1.Parent = handle
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Color = ColorSequence.new(Color3.new(1, 1, 1), item.Color)
+	trail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	trail.Lifetime = 0.16
+	trail.MinLength = 0.05
+	trail.LightEmission = 0.8
+	trail.Parent = handle
+
+	if item.Id ~= "EspadaMadera" then
+		handle.Reflectance = 0.25
+	end
+
+	if item.Id == "EspadaCristal" or item.Id == "EspadaDragon" then
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Color = ColorSequence.new(item.Color)
+		sparkle.LightEmission = 1
+		sparkle.Size = NumberSequence.new(0.25, 0)
+		sparkle.Lifetime = NumberRange.new(0.4, 0.8)
+		sparkle.Rate = item.Id == "EspadaDragon" and 25 or 12
+		sparkle.Speed = NumberRange.new(0.5, 1.5)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Parent = handle
+		if item.Id == "EspadaDragon" then
+			sparkle.Acceleration = Vector3.new(0, 4, 0)
+			sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 220, 90), Color3.fromRGB(255, 50, 20))
+		end
+	end
+
 	if item.Id == "EspadaCristal" or item.Id == "EspadaDragon" then
 		handle.Material = Enum.Material.Neon
 		local light = Instance.new("PointLight")
@@ -691,7 +738,7 @@ local CREDIT_TIME = 30 -- segundos que dura el "he ayudado a matarlo"
 ----------------------------------------------------------------------
 -- Construcción de modelos
 ----------------------------------------------------------------------
-local function weldPart(root: BasePart, props: { [string]: any }, offset: CFrame): BasePart
+local function weldPart(root: BasePart, props: { [string]: any }, offset: CFrame, attachTo: BasePart?, anim: string?): BasePart
 	local p = Instance.new(props.ClassName or "Part") :: BasePart
 	p.Anchored = false
 	p.CanCollide = false
@@ -701,17 +748,49 @@ local function weldPart(root: BasePart, props: { [string]: any }, offset: CFrame
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	for k, v in props do
-		if k ~= "ClassName" then
+		if k ~= "ClassName" and k ~= "Mesh" and k ~= "Pivot" then
 			(p :: any)[k] = v
 		end
 	end
 	p.CFrame = root.CFrame * offset
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
+	-- Weld (y no WeldConstraint) para que el cliente pueda animar la unión
+	local base = attachTo or root
+	local weld = Instance.new("Weld")
+	weld.Name = "Union"
+	weld.Part0 = base
 	weld.Part1 = p
+	weld.C0 = base.CFrame:Inverse() * p.CFrame
 	weld.Parent = p
+	if props.Mesh then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = props.Mesh
+		mesh.Parent = p
+	end
+	if anim then
+		p:SetAttribute("Anim", anim)
+		-- punto de giro (por defecto, la parte de arriba de la pieza)
+		p:SetAttribute("Pivot", props.Pivot or Vector3.new(0, p.Size.Y / 2, 0))
+	end
 	p.Parent = root.Parent
 	return p
+end
+
+local function addLight(part: BasePart, color: Color3, range: number, brightness: number)
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = range
+	light.Brightness = brightness
+	light.Shadows = false
+	light.Parent = part
+end
+
+local function addParticles(part: BasePart, props: { [string]: any }): ParticleEmitter
+	local emitter = Instance.new("ParticleEmitter")
+	for k, v in props do
+		(emitter :: any)[k] = v
+	end
+	emitter.Parent = part
+	return emitter
 end
 
 -- Cada constructor devuelve: altura del centro sobre el suelo y radio de golpe
@@ -719,87 +798,179 @@ local Builders = {}
 
 function Builders.Slime(root: BasePart, big: boolean): (number, number)
 	local s = big and 6 or 3
-	local color = big and Color3.fromRGB(60, 200, 90) or Color3.fromRGB(110, 230, 110)
+	local color = big and Color3.fromRGB(40, 190, 110) or Color3.fromRGB(120, 235, 120)
+	local dark = big and Color3.fromRGB(20, 110, 60) or Color3.fromRGB(60, 150, 60)
 	root.Size = Vector3.new(s, s, s)
-	weldPart(root, { Name = "Cuerpo", Shape = Enum.PartType.Ball, Size = Vector3.new(s, s, s), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.15 }, CFrame.new())
-	for _, x in { -0.22, 0.22 } do
-		weldPart(root, { Name = "Ojo", Shape = Enum.PartType.Ball, Size = Vector3.one * s * 0.18, Color = Color3.new(0.05, 0.05, 0.05) }, CFrame.new(x * s, s * 0.12, -s * 0.44))
+	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(s * 1.1, s, s * 1.1), Mesh = Enum.MeshType.Sphere, Color = color, Material = Enum.Material.Glass, Transparency = 0.35, Reflectance = 0.1 }, CFrame.new(), nil, "Squash")
+	weldPart(root, { Name = "Nucleo", Size = Vector3.one * s * 0.45, Mesh = Enum.MeshType.Sphere, Color = dark, Material = Enum.Material.SmoothPlastic }, CFrame.new(0, -s * 0.1, 0.1 * s), body)
+	weldPart(root, { Name = "Brillo", Size = Vector3.new(s * 0.25, s * 0.12, s * 0.25), Mesh = Enum.MeshType.Sphere, Color = Color3.new(1, 1, 1), Material = Enum.Material.Neon, Transparency = 0.4 }, CFrame.new(-s * 0.22, s * 0.36, -s * 0.2), body)
+	for _, x in { -0.2, 0.2 } do
+		local eye = weldPart(root, { Name = "Ojo", Size = Vector3.one * s * 0.2, Mesh = Enum.MeshType.Sphere, Color = Color3.new(1, 1, 1), Material = Enum.Material.SmoothPlastic }, CFrame.new(x * s, s * 0.12, -s * 0.46), body)
+		weldPart(root, { Name = "Pupila", Size = Vector3.one * s * 0.11, Mesh = Enum.MeshType.Sphere, Color = Color3.fromRGB(15, 15, 20) }, CFrame.new(x * s, s * 0.11, -s * 0.54), eye)
+		weldPart(root, { Name = "Reflejo", Size = Vector3.one * s * 0.04, Mesh = Enum.MeshType.Sphere, Color = Color3.new(1, 1, 1), Material = Enum.Material.Neon }, CFrame.new(x * s + s * 0.03, s * 0.15, -s * 0.585), eye)
 	end
+	weldPart(root, { Name = "Boca", Size = Vector3.new(s * 0.18, s * 0.06, s * 0.05), Color = Color3.fromRGB(30, 60, 30) }, CFrame.new(0, -s * 0.04, -s * 0.53), body)
+	addParticles(body, {
+		Color = ColorSequence.new(color),
+		Size = NumberSequence.new(s * 0.08, 0),
+		Transparency = NumberSequence.new(0.3, 1),
+		Lifetime = NumberRange.new(0.6, 1),
+		Rate = 3,
+		Speed = NumberRange.new(0),
+		Acceleration = Vector3.new(0, -8, 0),
+		LightEmission = 0.3,
+	})
 	if big then
-		weldPart(root, { Name = "Corona", Size = Vector3.new(3, 1, 3), Color = Color3.fromRGB(255, 210, 50), Material = Enum.Material.Neon }, CFrame.new(0, s * 0.5 + 0.3, 0))
-		for i = 0, 3 do
-			local a = i / 4 * math.pi * 2
-			weldPart(root, { Name = "Pico", Size = Vector3.new(0.6, 1, 0.6), Color = Color3.fromRGB(255, 210, 50), Material = Enum.Material.Neon }, CFrame.new(math.cos(a) * 1.2, s * 0.5 + 1.2, math.sin(a) * 1.2))
+		local crown = weldPart(root, { Name = "Corona", Size = Vector3.new(2.6, 0.8, 2.6), Color = Color3.fromRGB(255, 200, 60), Material = Enum.Material.Metal, Reflectance = 0.3 }, CFrame.new(0, s * 0.5 + 0.2, 0), body)
+		for i = 0, 4 do
+			local a = i / 5 * math.pi * 2
+			weldPart(root, { ClassName = "WedgePart", Name = "Pico", Size = Vector3.new(0.4, 1.2, 0.8), Color = Color3.fromRGB(255, 200, 60), Material = Enum.Material.Metal, Reflectance = 0.3 }, CFrame.new(math.cos(a) * 1.05, s * 0.5 + 1.2, math.sin(a) * 1.05) * CFrame.Angles(0, -a + math.pi / 2, 0), crown)
+			weldPart(root, { Name = "Gema", Size = Vector3.new(0.35, 0.35, 0.35), Color = Color3.fromRGB(255, 50, 90), Material = Enum.Material.Neon }, CFrame.new(math.cos(a) * 1.32, s * 0.5 + 0.2, math.sin(a) * 1.32), crown)
 		end
+		addLight(crown, Color3.fromRGB(255, 220, 120), 14, 1)
 	end
 	return s / 2, s / 2
 end
 
 function Builders.Lobo(root: BasePart): (number, number)
-	local fur = Color3.fromRGB(70, 70, 85)
-	local dark = Color3.fromRGB(45, 45, 55)
+	local fur = Color3.fromRGB(62, 64, 80)
+	local dark = Color3.fromRGB(35, 36, 46)
+	local light = Color3.fromRGB(120, 122, 140)
+	local eyeColor = Color3.fromRGB(255, 70, 50)
 	root.Size = Vector3.new(2, 2, 4.5)
-	weldPart(root, { Name = "Cuerpo", Size = Vector3.new(2, 2, 4.5), Color = fur, Material = Enum.Material.Fabric }, CFrame.new())
-	weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.8, 1.7, 1.8), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(0, 0.7, -2.8))
-	weldPart(root, { Name = "Hocico", Size = Vector3.new(1, 0.8, 1.2), Color = dark }, CFrame.new(0, 0.35, -4.1))
-	for _, x in { -0.55, 0.55 } do
-		weldPart(root, { Name = "Oreja", Size = Vector3.new(0.45, 0.8, 0.3), Color = dark }, CFrame.new(x, 1.85, -2.6))
-		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.3, 0.25, 0.1), Color = Color3.fromRGB(255, 60, 60), Material = Enum.Material.Neon }, CFrame.new(x * 0.8, 0.95, -3.72))
+	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(2, 1.9, 4.2), Color = fur, Material = Enum.Material.Fabric }, CFrame.new())
+	weldPart(root, { Name = "Pecho", Size = Vector3.new(2.3, 2.3, 1.8), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(0, 0.15, -1.6), body)
+	weldPart(root, { Name = "Vientre", Size = Vector3.new(1.6, 0.4, 3.4), Color = light, Material = Enum.Material.Fabric }, CFrame.new(0, -0.9, 0), body)
+	for i = 0, 4 do
+		weldPart(root, { ClassName = "WedgePart", Name = "Melena", Size = Vector3.new(0.5, 0.7, 1), Color = dark, Material = Enum.Material.Fabric }, CFrame.new(0, 1.25, -1.8 + i * 0.8) * CFrame.Angles(0, math.pi, 0), body)
 	end
-	for _, x in { -0.7, 0.7 } do
-		for _, z in { -1.6, 1.6 } do
-			weldPart(root, { Name = "Pata", Size = Vector3.new(0.6, 1.6, 0.6), Color = dark }, CFrame.new(x, -1.6, z))
+	local head = weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.7, 1.6, 1.7), Color = fur, Material = Enum.Material.Fabric, Pivot = Vector3.new(0, -0.3, 0.8) }, CFrame.new(0, 0.8, -2.9), body, "Head")
+	weldPart(root, { Name = "Hocico", Size = Vector3.new(0.95, 0.75, 1.3), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(0, 0.45, -4.2), head)
+	weldPart(root, { Name = "Nariz", Size = Vector3.new(0.4, 0.3, 0.2), Color = Color3.fromRGB(15, 15, 18) }, CFrame.new(0, 0.7, -4.85), head)
+	weldPart(root, { Name = "Mandibula", Size = Vector3.new(0.8, 0.25, 1.1), Color = dark }, CFrame.new(0, 0.05, -4.1), head)
+	for _, x in { -0.3, 0.3 } do
+		weldPart(root, { ClassName = "WedgePart", Name = "Colmillo", Size = Vector3.new(0.12, 0.3, 0.12), Color = Color3.new(1, 1, 1) }, CFrame.new(x, 0.15, -4.7) * CFrame.Angles(math.pi, 0, 0), head)
+	end
+	for _, x in { -0.55, 0.55 } do
+		weldPart(root, { ClassName = "WedgePart", Name = "Oreja", Size = Vector3.new(0.35, 0.9, 0.5), Color = dark, Material = Enum.Material.Fabric }, CFrame.new(x, 1.95, -2.6), head)
+		local eye = weldPart(root, { Name = "Ojo", Size = Vector3.new(0.32, 0.2, 0.1), Color = eyeColor, Material = Enum.Material.Neon }, CFrame.new(x * 0.75, 1.05, -3.76), head)
+		if x > 0 then
+			addLight(eye, eyeColor, 6, 1.5)
 		end
 	end
-	weldPart(root, { Name = "Cola", Size = Vector3.new(0.4, 0.4, 2), Color = fur }, CFrame.new(0, 0.6, 2.9) * CFrame.Angles(math.rad(25), 0, 0))
+	for _, leg in { { -0.7, -1.6, "LegA" }, { 0.7, -1.6, "LegB" }, { -0.7, 1.5, "LegB" }, { 0.7, 1.5, "LegA" } } do
+		local l = weldPart(root, { Name = "Pata", Size = Vector3.new(0.6, 1.7, 0.7), Color = fur, Material = Enum.Material.Fabric }, CFrame.new(leg[1], -1.45, leg[2]), body, leg[3])
+		weldPart(root, { Name = "Zarpa", Size = Vector3.new(0.7, 0.3, 0.9), Color = dark }, CFrame.new(leg[1], -2.25, leg[2] - 0.1), l)
+	end
+	local tail = weldPart(root, { Name = "Cola", Size = Vector3.new(0.5, 0.5, 1.6), Color = fur, Material = Enum.Material.Fabric, Pivot = Vector3.new(0, 0, -0.8) }, CFrame.new(0, 0.6, 2.7) * CFrame.Angles(math.rad(30), 0, 0), body, "Tail")
+	weldPart(root, { Name = "PuntaCola", Size = Vector3.new(0.4, 0.4, 1), Color = light, Material = Enum.Material.Fabric }, CFrame.new(0, 1.25, 3.85) * CFrame.Angles(math.rad(30), 0, 0), tail)
 	return 2.4, 2.4
 end
 
 function Builders.Esqueleto(root: BasePart): (number, number)
-	local bone = Color3.fromRGB(230, 225, 210)
+	local bone = Color3.fromRGB(225, 218, 195)
+	local boneDark = Color3.fromRGB(160, 150, 125)
+	local eyeColor = Color3.fromRGB(170, 90, 255)
 	root.Size = Vector3.new(2, 2, 1)
-	weldPart(root, { Name = "Costillas", Size = Vector3.new(2, 2, 1), Color = bone }, CFrame.new())
-	weldPart(root, { Name = "Pelvis", Size = Vector3.new(1.6, 0.5, 0.8), Color = bone }, CFrame.new(0, -1.2, 0))
-	weldPart(root, { Name = "Cabeza", Size = Vector3.new(1.4, 1.4, 1.4), Color = bone }, CFrame.new(0, 1.8, 0))
+	local torso = weldPart(root, { Name = "Columna", Size = Vector3.new(0.4, 2.2, 0.4), Color = boneDark }, CFrame.new(0, 0, 0.2))
+	for i = 0, 3 do
+		weldPart(root, { Name = "Costilla", Size = Vector3.new(1.9 - i * 0.2, 0.22, 0.9), Color = bone }, CFrame.new(0, 0.8 - i * 0.45, 0), torso)
+	end
+	weldPart(root, { Name = "Pelvis", Size = Vector3.new(1.5, 0.45, 0.8), Color = bone }, CFrame.new(0, -1.2, 0), torso)
+	local head = weldPart(root, { Name = "Craneo", Size = Vector3.new(1.3, 1.3, 1.4), Color = bone, Pivot = Vector3.new(0, -0.65, 0) }, CFrame.new(0, 1.85, 0), torso, "Head")
+	weldPart(root, { Name = "Mandibula", Size = Vector3.new(1, 0.35, 0.9), Color = boneDark }, CFrame.new(0, 1.1, -0.2), head)
 	for _, x in { -0.3, 0.3 } do
-		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.3, 0.3, 0.1), Color = Color3.fromRGB(255, 50, 50), Material = Enum.Material.Neon }, CFrame.new(x, 1.9, -0.71))
+		weldPart(root, { Name = "Cuenca", Size = Vector3.new(0.4, 0.4, 0.1), Color = Color3.fromRGB(20, 15, 25) }, CFrame.new(x, 1.95, -0.71), head)
+		local eye = weldPart(root, { Name = "Ojo", Size = Vector3.new(0.18, 0.18, 0.1), Color = eyeColor, Material = Enum.Material.Neon }, CFrame.new(x, 1.95, -0.76), head)
+		if x > 0 then
+			addLight(eye, eyeColor, 8, 2)
+		end
 	end
-	for _, x in { -0.5, 0.5 } do
-		weldPart(root, { Name = "Pierna", Size = Vector3.new(0.5, 2.4, 0.5), Color = bone }, CFrame.new(x, -2.6, 0))
+	-- Casco con cuernos
+	weldPart(root, { Name = "Casco", Size = Vector3.new(1.5, 0.7, 1.6), Color = Color3.fromRGB(70, 70, 80), Material = Enum.Material.CorrodedMetal }, CFrame.new(0, 2.45, 0), head)
+	for _, x in { -1, 1 } do
+		weldPart(root, { ClassName = "WedgePart", Name = "Cuerno", Size = Vector3.new(0.3, 1.2, 0.5), Color = boneDark }, CFrame.new(x * 0.9, 2.9, 0) * CFrame.Angles(0, 0, math.rad(-x * 30)), head)
 	end
-	weldPart(root, { Name = "BrazoI", Size = Vector3.new(0.45, 2.2, 0.45), Color = bone }, CFrame.new(-1.3, -0.1, 0))
-	weldPart(root, { Name = "BrazoD", Size = Vector3.new(0.45, 2.2, 0.45), Color = bone }, CFrame.new(1.3, -0.1, -0.4) * CFrame.Angles(math.rad(30), 0, 0))
-	weldPart(root, { Name = "Espada", Size = Vector3.new(0.2, 3.2, 0.5), Color = Color3.fromRGB(110, 110, 120), Material = Enum.Material.Metal }, CFrame.new(1.3, -0.4, -2.2) * CFrame.Angles(math.rad(-70), 0, 0))
-	weldPart(root, { Name = "Escudo", Size = Vector3.new(0.3, 2, 1.8), Color = Color3.fromRGB(100, 70, 50), Material = Enum.Material.Wood }, CFrame.new(-1.6, 0, -0.3))
-	return 3.8, 1.6
+	-- Capa rasgada
+	weldPart(root, { Name = "Capa", Size = Vector3.new(1.8, 2.8, 0.1), Color = Color3.fromRGB(70, 30, 90), Material = Enum.Material.Fabric, Pivot = Vector3.new(0, 1.4, 0) }, CFrame.new(0, -0.3, 0.55) * CFrame.Angles(math.rad(8), 0, 0), torso, "Cape")
+	for _, leg in { { -0.45, "LegA" }, { 0.45, "LegB" } } do
+		local l = weldPart(root, { Name = "Pierna", Size = Vector3.new(0.4, 2.4, 0.4), Color = bone }, CFrame.new(leg[1], -2.6, 0), torso, leg[2])
+		weldPart(root, { Name = "Pie", Size = Vector3.new(0.5, 0.25, 0.8), Color = boneDark }, CFrame.new(leg[1], -3.75, -0.15), l)
+	end
+	local armL = weldPart(root, { Name = "BrazoI", Size = Vector3.new(0.4, 2.2, 0.4), Color = bone }, CFrame.new(-1.2, -0.1, 0), torso, "ArmB")
+	weldPart(root, { Name = "Hombrera", Size = Vector3.new(0.8, 0.4, 0.8), Color = Color3.fromRGB(70, 70, 80), Material = Enum.Material.CorrodedMetal }, CFrame.new(-1.2, 0.95, 0), armL)
+	local shield = weldPart(root, { Name = "Escudo", Size = Vector3.new(0.3, 2.2, 1.9), Color = Color3.fromRGB(90, 60, 45), Material = Enum.Material.WoodPlanks }, CFrame.new(-1.55, -0.6, -0.2), armL)
+	weldPart(root, { Name = "Tachon", Size = Vector3.new(0.2, 0.6, 0.6), Color = Color3.fromRGB(150, 150, 160), Material = Enum.Material.Metal }, CFrame.new(-1.75, -0.6, -0.2), shield)
+	local armR = weldPart(root, { Name = "BrazoD", Size = Vector3.new(0.4, 2.2, 0.4), Color = bone }, CFrame.new(1.2, -0.1, 0), torso, "ArmAttack")
+	weldPart(root, { Name = "Hombrera", Size = Vector3.new(0.8, 0.4, 0.8), Color = Color3.fromRGB(70, 70, 80), Material = Enum.Material.CorrodedMetal }, CFrame.new(1.2, 0.95, 0), armR)
+	local sword = weldPart(root, { Name = "Espada", Size = Vector3.new(0.15, 0.45, 3.4), Color = Color3.fromRGB(120, 125, 135), Material = Enum.Material.CorrodedMetal }, CFrame.new(1.2, -1.15, -1.7), armR)
+	weldPart(root, { Name = "Guarda", Size = Vector3.new(0.25, 1.1, 0.25), Color = Color3.fromRGB(60, 60, 70), Material = Enum.Material.Metal }, CFrame.new(1.2, -1.15, -0.05), sword)
+	addParticles(torso, {
+		Color = ColorSequence.new(Color3.fromRGB(120, 60, 200)),
+		Size = NumberSequence.new(1.2, 2.5),
+		Transparency = NumberSequence.new(0.7, 1),
+		Lifetime = NumberRange.new(1, 1.6),
+		Rate = 6,
+		Speed = NumberRange.new(0.5, 1.5),
+		SpreadAngle = Vector2.new(180, 180),
+		LightEmission = 0.5,
+	})
+	return 3.85, 1.6
 end
 
 function Builders.Golem(root: BasePart): (number, number)
-	local stone = Color3.fromRGB(110, 105, 100)
+	local stone = Color3.fromRGB(105, 100, 96)
+	local stoneDark = Color3.fromRGB(70, 66, 64)
 	local glow = Color3.fromRGB(255, 120, 30)
 	root.Size = Vector3.new(8, 9, 6)
-	weldPart(root, { Name = "Cuerpo", Size = Vector3.new(8, 9, 6), Color = stone, Material = Enum.Material.Slate }, CFrame.new())
-	weldPart(root, { Name = "Cabeza", Size = Vector3.new(4, 3.5, 4), Color = stone, Material = Enum.Material.Slate }, CFrame.new(0, 6.3, -0.5))
-	for _, x in { -0.9, 0.9 } do
-		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.9, 0.5, 0.2), Color = glow, Material = Enum.Material.Neon }, CFrame.new(x, 6.5, -2.55))
+	local body = weldPart(root, { Name = "Cuerpo", Size = Vector3.new(8, 8, 6), Color = stone, Material = Enum.Material.Slate }, CFrame.new())
+	weldPart(root, { Name = "Pecho", Size = Vector3.new(9, 3.5, 6.6), Color = stoneDark, Material = Enum.Material.Basalt }, CFrame.new(0, 3, 0), body)
+	weldPart(root, { Name = "Cintura", Size = Vector3.new(6.5, 2, 5), Color = stoneDark, Material = Enum.Material.Basalt }, CFrame.new(0, -4.2, 0), body)
+	-- Runas brillantes
+	for _, r in { { -2.5, 0.5 }, { 2.5, 0.5 }, { -2.5, -2 }, { 2.5, -2 } } do
+		weldPart(root, { Name = "Runa", Size = Vector3.new(0.4, 2, 0.2), Color = glow, Material = Enum.Material.Neon }, CFrame.new(r[1], r[2], -3.05), body, "Pulse")
 	end
-	local core = weldPart(root, { Name = "Nucleo", Size = Vector3.new(2.5, 2.5, 0.5), Color = glow, Material = Enum.Material.Neon }, CFrame.new(0, 1, -3.1))
-	local light = Instance.new("PointLight")
-	light.Color = glow
-	light.Range = 25
-	light.Brightness = 3
-	light.Parent = core
-	for _, x in { -5.8, 5.8 } do
-		weldPart(root, { Name = "Brazo", Size = Vector3.new(3, 8, 3), Color = stone, Material = Enum.Material.Slate }, CFrame.new(x, -1, 0))
-		weldPart(root, { Name = "Puno", Size = Vector3.new(3.6, 3, 3.6), Color = Color3.fromRGB(90, 85, 80), Material = Enum.Material.Basalt }, CFrame.new(x, -6, 0))
+	local core = weldPart(root, { Name = "Nucleo", Size = Vector3.new(2.6, 2.6, 2.6), Mesh = Enum.MeshType.Sphere, Color = glow, Material = Enum.Material.Neon }, CFrame.new(0, 0.6, -2.8), body, "Pulse")
+	addLight(core, glow, 30, 4)
+	addParticles(core, {
+		Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 60, 20)),
+		Size = NumberSequence.new(0.5, 0),
+		Lifetime = NumberRange.new(1, 2),
+		Rate = 25,
+		Speed = NumberRange.new(2, 5),
+		SpreadAngle = Vector2.new(50, 50),
+		Acceleration = Vector3.new(0, 6, 0),
+		LightEmission = 1,
+	})
+	local head = weldPart(root, { Name = "Cabeza", Size = Vector3.new(4, 3.4, 4), Color = stone, Material = Enum.Material.Slate, Pivot = Vector3.new(0, -1.7, 0) }, CFrame.new(0, 6.4, -0.8), body, "Head")
+	weldPart(root, { Name = "Ceja", Size = Vector3.new(4.4, 0.8, 1.2), Color = stoneDark, Material = Enum.Material.Basalt }, CFrame.new(0, 7.2, -2.6) * CFrame.Angles(math.rad(-10), 0, 0), head)
+	for _, x in { -0.95, 0.95 } do
+		weldPart(root, { Name = "Ojo", Size = Vector3.new(0.9, 0.45, 0.2), Color = glow, Material = Enum.Material.Neon }, CFrame.new(x, 6.6, -2.85), head)
 	end
-	for _, x in { -2.2, 2.2 } do
-		weldPart(root, { Name = "Pierna", Size = Vector3.new(3.2, 5, 3.2), Color = stone, Material = Enum.Material.Slate }, CFrame.new(x, -7, 0))
+	-- Cristales en los hombros
+	for _, x in { -1, 1 } do
+		for i = 0, 2 do
+			local c = weldPart(root, { Name = "Cristal", Size = Vector3.new(0.9, 2.6 - i * 0.6, 0.9), Color = Color3.fromRGB(255, 150, 60), Material = Enum.Material.Neon, Transparency = 0.15 }, CFrame.new(x * (4.8 + i * 0.5), 5.6 + (2 - i) * 0.3, -0.5 + i * 0.9) * CFrame.Angles(math.rad(-15 + i * 15), 0, math.rad(-x * (15 + i * 12))), body)
+			if i == 0 then
+				addLight(c, glow, 12, 1.5)
+			end
+		end
 	end
-	for i = 1, 5 do
-		weldPart(root, { Name = "Musgo", Size = Vector3.new(rng:NextNumber(1, 3), 0.4, rng:NextNumber(1, 3)), Color = Color3.fromRGB(70, 120, 60), Material = Enum.Material.Grass }, CFrame.new(rng:NextNumber(-3, 3), 4.6, rng:NextNumber(-2, 2)) * CFrame.Angles(0, i, 0))
+	for _, arm in { { -6, "ArmA" }, { 6, "ArmB" } } do
+		local x = arm[1]
+		local shoulder = weldPart(root, { Name = "Hombro", Size = Vector3.new(3.8, 3.2, 3.8), Color = stoneDark, Material = Enum.Material.Basalt, Pivot = Vector3.new(0, 0, 0) }, CFrame.new(x, 3.6, 0), body, arm[2])
+		weldPart(root, { Name = "Brazo", Size = Vector3.new(3, 6.5, 3), Color = stone, Material = Enum.Material.Slate }, CFrame.new(x, -0.6, 0), shoulder)
+		weldPart(root, { Name = "Puno", Size = Vector3.new(3.8, 3.2, 3.8), Color = stoneDark, Material = Enum.Material.Basalt }, CFrame.new(x, -5.2, 0), shoulder)
+		weldPart(root, { Name = "RunaBrazo", Size = Vector3.new(0.3, 3.5, 0.2), Color = glow, Material = Enum.Material.Neon }, CFrame.new(x, -0.6, -1.55), shoulder, "Pulse")
 	end
-	return 9.5, 6
+	for _, leg in { { -2.2, "LegA" }, { 2.2, "LegB" } } do
+		local l = weldPart(root, { Name = "Pierna", Size = Vector3.new(3.2, 5, 3.2), Color = stone, Material = Enum.Material.Slate }, CFrame.new(leg[1], -7, 0), body, leg[2])
+		weldPart(root, { Name = "Pie", Size = Vector3.new(3.8, 1.2, 4.4), Color = stoneDark, Material = Enum.Material.Basalt }, CFrame.new(leg[1], -9, -0.4), l)
+	end
+	for i = 1, 8 do
+		weldPart(root, { Name = "Musgo", Size = Vector3.new(rng:NextNumber(1, 3), 0.35, rng:NextNumber(1, 2.5)), Color = Color3.fromRGB(70, 125, 60), Material = Enum.Material.Grass }, CFrame.new(rng:NextNumber(-3.5, 3.5), 4.85, rng:NextNumber(-2.5, 2.5)) * CFrame.Angles(0, i, 0), body)
+	end
+	return 9.6, 6
 end
 
 ----------------------------------------------------------------------
@@ -902,6 +1073,19 @@ end
 ----------------------------------------------------------------------
 -- Aparecer / morir
 ----------------------------------------------------------------------
+-- Altura del terreno en un punto (por si hay colinas)
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+local function groundHeight(pos: Vector3): number
+	local terrain = workspace:FindFirstChildOfClass("Terrain")
+	if not terrain then
+		return 0
+	end
+	groundParams.FilterDescendantsInstances = { terrain }
+	local hit = workspace:Raycast(Vector3.new(pos.X, pos.Y + 40, pos.Z), Vector3.new(0, -100, 0), groundParams)
+	return hit and hit.Position.Y or pos.Y
+end
+
 local function setPose(enemy: Enemy, extraY: number, forward: number?)
 	local pos = enemy.Position + Vector3.new(0, enemy.GroundOffset + extraY, 0) + enemy.Facing * (forward or 0)
 	enemy.Root.CFrame = CFrame.lookAt(pos, pos + enemy.Facing)
@@ -922,6 +1106,7 @@ local function spawnEnemy(kind: string, group: any)
 	m:SetAttribute("EnemyKind", kind)
 
 	local home = randomSpawnPoint(group)
+	home = Vector3.new(home.X, groundHeight(home), home.Z)
 	local facing = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1))
 	if facing.Magnitude < 0.1 then
 		facing = Vector3.new(0, 0, -1)
@@ -996,6 +1181,7 @@ local function kill(enemy: Enemy)
 		return
 	end
 	enemy.Dead = true
+	enemy.Model:SetAttribute("Dead", true) -- el cliente hace la explosión de partículas
 	local index = table.find(alive, enemy)
 	if index then
 		table.remove(alive, index)
@@ -1056,7 +1242,7 @@ function Enemies.Damage(enemy: Enemy, amount: number, attacker: Player?, crit: b
 	enemy.Health = math.max(0, enemy.Health - amount)
 	enemy.Bar.Size = UDim2.fromScale(enemy.Health / enemy.MaxHealth, 1)
 
-	Remotes.Events.DamagePopup:FireAllClients(enemy.Root.Position + Vector3.new(0, enemy.Root.Size.Y / 2 + 1, 0), amount, crit == true, false)
+	Remotes.Events.DamagePopup:FireAllClients(enemy.Root.Position + Vector3.new(0, enemy.Root.Size.Y / 2 + 1, 0), amount, crit == true, false, attacker and attacker.UserId or 0)
 
 	-- destello blanco al recibir el golpe
 	local hl = Instance.new("Highlight")
@@ -1099,6 +1285,7 @@ local function bossSlam(enemy: Enemy)
 	marker.Transparency = 0.6
 	marker.Parent = workspace
 	Remotes.Events.BossWarning:FireAllClients("¡El Golem va a golpear el suelo! ¡Aléjate del círculo rojo!")
+	enemy.Model:SetAttribute("SlamAt", workspace:GetServerTimeNow())
 
 	-- salta
 	for i = 1, 12 do
@@ -1132,6 +1319,7 @@ local function bossSlam(enemy: Enemy)
 		shock:Destroy()
 	end)
 
+	Remotes.Events.CameraShake:FireAllClients(center, 1.2)
 	for _, player in Players:GetPlayers() do
 		local root, humanoid = getRoot(player)
 		if root and humanoid and (flat(root.Position) - flat(center)).Magnitude <= radius then
@@ -1170,7 +1358,8 @@ local function moveToward(enemy: Enemy, goal: Vector3, speed: number, dt: number
 		return true
 	end
 	local step = math.min(speed * dt, dist - stopDist)
-	enemy.Position += delta.Unit * step
+	local nextPos = enemy.Position + delta.Unit * step
+	enemy.Position = Vector3.new(nextPos.X, groundHeight(nextPos), nextPos.Z)
 	enemy.Moving = true
 	return false
 end
@@ -1216,6 +1405,7 @@ local function update(enemy: Enemy, dt: number, now: number)
 			if dist <= reach + 1 then
 				damagePlayer(enemy, targetHumanoid, target, def.Damage)
 				enemy.AttackAnim = now -- pequeño salto hacia delante al atacar
+				enemy.Model:SetAttribute("AttackAt", workspace:GetServerTimeNow())
 			end
 		end
 	else
@@ -1435,6 +1625,26 @@ local function levelUpEffect(player: Player)
 	particles.Rate = 0
 	particles.Parent = attachment
 	particles:Emit(60)
+	-- columna de luz dorada
+	local pillar = Instance.new("Part")
+	pillar.Anchored = true
+	pillar.CanCollide = false
+	pillar.CanQuery = false
+	pillar.Shape = Enum.PartType.Cylinder
+	pillar.Material = Enum.Material.Neon
+	pillar.Color = Color3.fromRGB(255, 220, 90)
+	pillar.Transparency = 0.3
+	pillar.Size = Vector3.new(40, 4, 4)
+	pillar.CFrame = CFrame.new(root.Position + Vector3.new(0, 17, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	pillar.Parent = workspace
+	task.spawn(function()
+		for i = 1, 20 do
+			pillar.Size = Vector3.new(40, 4 + i * 0.3, 4 + i * 0.3)
+			pillar.Transparency = 0.3 + i * 0.035
+			task.wait(1 / 30)
+		end
+		pillar:Destroy()
+	end)
 	task.delay(2, function()
 		attachment:Destroy()
 	end)
@@ -1750,6 +1960,7 @@ local NAMES = {
 	"QuestAction", -- cliente -> servidor: aceptar / entregar misión
 	"DamagePopup", -- servidor -> todos: número de daño flotante
 	"BossWarning", -- servidor -> todos: aviso de ataque del jefe
+	"CameraShake", -- servidor -> todos: temblor de cámara (posición, fuerza)
 }
 
 local folder = Instance.new("Folder")
@@ -1855,19 +2066,42 @@ return Shop
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[-- World: construye el mapa al arrancar el servidor (terreno, villa,
--- bosque, ruinas, guarida del jefe, NPCs y luces). Así el juego entero
--- vive en código y se puede abrir desde un archivo vacío.
+-- pradera, bosque, ruinas, guarida del jefe, NPCs y luces). Así el juego
+-- entero vive en código y se puede abrir desde un archivo vacío.
+--
+-- Las piezas con la etiqueta "Girar" o "Flotar" (CollectionService) las
+-- anima el cliente en Ambience.lua, para que se muevan suaves sin gastar red.
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local World = {}
 
 local mapFolder: Folder
-
 local rng = Random.new(2026) -- semilla fija: el mapa siempre sale igual
 
 ----------------------------------------------------------------------
--- Ayudas para crear piezas
+-- Paleta
+----------------------------------------------------------------------
+local C = {
+	Wood = Color3.fromRGB(105, 70, 45),
+	WoodDark = Color3.fromRGB(70, 45, 30),
+	WoodLight = Color3.fromRGB(150, 110, 70),
+	Stone = Color3.fromRGB(150, 145, 135),
+	StoneDark = Color3.fromRGB(95, 92, 90),
+	Marble = Color3.fromRGB(225, 220, 210),
+	Leaf = Color3.fromRGB(80, 160, 65),
+	LeafLight = Color3.fromRGB(120, 190, 80),
+	LeafDark = Color3.fromRGB(35, 85, 45),
+	Pine = Color3.fromRGB(30, 75, 50),
+	Blossom = Color3.fromRGB(255, 170, 200),
+	WarmLight = Color3.fromRGB(255, 200, 130),
+	Lava = Color3.fromRGB(255, 110, 30),
+	Arcane = Color3.fromRGB(160, 110, 255),
+}
+
+----------------------------------------------------------------------
+-- Ayudas
 ----------------------------------------------------------------------
 local function part(props: { [string]: any }, parent: Instance?): BasePart
 	local className = props.ClassName or "Part"
@@ -1884,6 +2118,26 @@ local function part(props: { [string]: any }, parent: Instance?): BasePart
 	return p
 end
 
+-- Pieza decorativa que no estorba (sin colisión ni consultas)
+local function deco(props: { [string]: any }, parent: Instance?): BasePart
+	props.CanCollide = false
+	props.CanQuery = false
+	props.CanTouch = false
+	return part(props, parent)
+end
+
+local function cylinder(props: { [string]: any }, parent: Instance?): BasePart
+	-- props.Height / props.Diameter, eje vertical
+	local h, d = props.Height, props.Diameter
+	props.Height = nil
+	props.Diameter = nil
+	props.Shape = Enum.PartType.Cylinder
+	props.Size = Vector3.new(h, d, d)
+	props.CFrame = (props.CFrame or CFrame.new(props.Position)) * CFrame.Angles(0, 0, math.rad(90))
+	props.Position = nil
+	return part(props, parent)
+end
+
 local function model(name: string, parent: Instance?): Model
 	local m = Instance.new("Model")
 	m.Name = name
@@ -1891,11 +2145,43 @@ local function model(name: string, parent: Instance?): Model
 	return m
 end
 
+local function light(parentPart: BasePart, color: Color3, range: number, brightness: number, shadows: boolean?)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range
+	l.Brightness = brightness
+	l.Shadows = shadows == true
+	l.Parent = parentPart
+	return l
+end
+
+local function emitter(parentPart: BasePart, props: { [string]: any }): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	for k, v in props do
+		(e :: any)[k] = v
+	end
+	e.Parent = parentPart
+	return e
+end
+
+local function tagSpin(p: BasePart, degPerSecond: number, axis: string?)
+	p:SetAttribute("Speed", degPerSecond)
+	p:SetAttribute("Axis", axis or "Y")
+	CollectionService:AddTag(p, "Girar")
+end
+
+local function tagFloat(p: BasePart, amplitude: number, speed: number)
+	p:SetAttribute("Amplitude", amplitude)
+	p:SetAttribute("FloatSpeed", speed)
+	CollectionService:AddTag(p, "Flotar")
+end
+
 local function signText(parentPart: BasePart, face: Enum.NormalId, text: string, color: Color3?)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
+	gui.LightInfluence = 1
 	gui.Parent = parentPart
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -1907,165 +2193,482 @@ local function signText(parentPart: BasePart, face: Enum.NormalId, text: string,
 	label.Parent = gui
 end
 
+-- Altura del terreno en (x, z)
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Include
+local function groundAt(x: number, z: number): number
+	local terrain = workspace:FindFirstChildOfClass("Terrain")
+	if not terrain then
+		return 0
+	end
+	rayParams.FilterDescendantsInstances = { terrain }
+	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -200, 0), rayParams)
+	if hit and hit.Material ~= Enum.Material.Water then
+		return hit.Position.Y
+	end
+	return 0
+end
+
+local function onGround(x: number, z: number): Vector3
+	return Vector3.new(x, groundAt(x, z), z)
+end
+
+-- Zonas donde no se ponen árboles ni rocas (villa, caminos, lago, arena)
+local function isClear(pos: Vector3): boolean
+	if Vector3.new(pos.X, 0, pos.Z).Magnitude < 72 then
+		return false
+	end
+	if math.abs(pos.Z) < 12 and pos.X > 0 then
+		return false -- camino este
+	end
+	if math.abs(pos.X) < 12 and pos.Z < 0 then
+		return false -- camino norte
+	end
+	if math.abs(pos.Z) < 12 and pos.X < 0 then
+		return false -- camino oeste
+	end
+	if math.abs(pos.X + 230) < 14 and pos.Z < -60 and pos.Z > -190 then
+		return false -- camino a la guarida
+	end
+	if (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(150, 0, -170)).Magnitude < 52 then
+		return false -- lago
+	end
+	if (Vector3.new(pos.X, 0, pos.Z) - Vector3.new(-230, 0, -235)).Magnitude < 60 then
+		return false -- arena del jefe
+	end
+	return true
+end
+
 ----------------------------------------------------------------------
 -- Terreno
 ----------------------------------------------------------------------
 local function buildTerrain()
 	local terrain = workspace:FindFirstChildOfClass("Terrain")
 	if not terrain then
-		-- Plan B por si el lugar no tiene Terrain: un suelo de piezas
 		part({ Name = "Suelo", Size = Vector3.new(900, 4, 900), Position = Vector3.new(0, -2, 0), Color = Color3.fromRGB(90, 160, 70), Material = Enum.Material.Grass })
 		return
 	end
 	terrain:Clear()
 
+	-- Colores de los materiales del terreno
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(95, 165, 70))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(55, 105, 55))
+	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(120, 95, 70))
+	terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(85, 70, 55))
+	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(150, 140, 130))
+	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(110, 105, 100))
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(60, 55, 58))
+	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(40, 36, 38))
+	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(215, 195, 150))
+
 	-- Suelo base: la superficie queda a altura 0
 	terrain:FillBlock(CFrame.new(0, -8, 0), Vector3.new(960, 16, 960), Enum.Material.Grass)
 
-	-- Villa (empedrado)
-	terrain:FillCylinder(CFrame.new(0, -2, 0), 4, 58, Enum.Material.Cobblestone)
-	-- Bosque (hierba oscura)
-	terrain:FillBlock(CFrame.new(0, -2, -230), Vector3.new(240, 4, 220), Enum.Material.LeafyGrass)
-	-- Ruinas (tierra) y guarida (pizarra)
-	terrain:FillBlock(CFrame.new(-220, -2, 0), Vector3.new(200, 4, 200), Enum.Material.Ground)
-	terrain:FillCylinder(CFrame.new(-230, -2, -235), 4, 56, Enum.Material.Slate)
+	-- Colinas suaves (fuera de la villa y los caminos)
+	for _, hill in {
+		{ Vector3.new(320, -30, 100), 42 },
+		{ Vector3.new(120, -32, 110), 40 },
+		{ Vector3.new(330, -30, -90), 40 },
+		{ Vector3.new(100, -34, -90), 42 },
+		{ Vector3.new(-110, -30, -320), 45 },
+		{ Vector3.new(110, -30, -330), 44 },
+		{ Vector3.new(-320, -30, 110), 44 },
+		{ Vector3.new(-120, -32, 120), 40 },
+		{ Vector3.new(-330, -30, -100), 40 },
+		{ Vector3.new(60, -34, 150), 42 },
+		{ Vector3.new(-60, -34, 150), 42 },
+	} do
+		terrain:FillBall(hill[1], hill[2], Enum.Material.Grass)
+	end
+	-- Hierba más oscura en el bosque y tierra en las ruinas (encima de las colinas)
+	terrain:ReplaceMaterial(Region3.new(Vector3.new(-125, -20, -345), Vector3.new(125, 30, -115)):ExpandToGrid(4), 4, Enum.Material.Grass, Enum.Material.LeafyGrass)
+	terrain:ReplaceMaterial(Region3.new(Vector3.new(-340, -20, -110), Vector3.new(-120, 30, 110)):ExpandToGrid(4), 4, Enum.Material.Grass, Enum.Material.Ground)
+
+	-- Villa (empedrado) y plaza
+	terrain:FillCylinder(CFrame.new(0, -2, 0), 4, 62, Enum.Material.Cobblestone)
+	-- Guarida (roca oscura con zonas de basalto)
+	terrain:FillCylinder(CFrame.new(-230, -2, -235), 4, 58, Enum.Material.Slate)
+	terrain:FillCylinder(CFrame.new(-230, -2, -235), 4, 24, Enum.Material.Basalt)
 
 	-- Caminos desde la villa
-	terrain:FillBlock(CFrame.new(100, -2, 0), Vector3.new(100, 4, 12), Enum.Material.Ground)
-	terrain:FillBlock(CFrame.new(0, -2, -95), Vector3.new(12, 4, 80), Enum.Material.Ground)
-	terrain:FillBlock(CFrame.new(-95, -2, 0), Vector3.new(80, 4, 12), Enum.Material.Ground)
-	terrain:FillBlock(CFrame.new(-230, -2, -125), Vector3.new(12, 4, 120), Enum.Material.Ground)
+	terrain:FillBlock(CFrame.new(130, -2, 0), Vector3.new(150, 4, 10), Enum.Material.Ground)
+	terrain:FillBlock(CFrame.new(0, -2, -120), Vector3.new(10, 4, 130), Enum.Material.Ground)
+	terrain:FillBlock(CFrame.new(-130, -2, 0), Vector3.new(150, 4, 10), Enum.Material.Ground)
+	terrain:FillBlock(CFrame.new(-230, -2, -125), Vector3.new(10, 4, 120), Enum.Material.Ground)
+	-- Bordes de barro para que los caminos se vean gastados
+	for _, b in {
+		{ CFrame.new(130, -2, 6), Vector3.new(150, 4, 3) },
+		{ CFrame.new(130, -2, -6), Vector3.new(150, 4, 3) },
+		{ CFrame.new(6, -2, -120), Vector3.new(3, 4, 130) },
+		{ CFrame.new(-6, -2, -120), Vector3.new(3, 4, 130) },
+		{ CFrame.new(-130, -2, 6), Vector3.new(150, 4, 3) },
+		{ CFrame.new(-130, -2, -6), Vector3.new(150, 4, 3) },
+	} do
+		terrain:FillBlock(b[1], b[2], Enum.Material.Mud)
+	end
 
-	-- Lago
-	terrain:FillBlock(CFrame.new(150, -6, -170), Vector3.new(80, 12, 70), Enum.Material.Air)
-	terrain:FillBlock(CFrame.new(150, -7, -170), Vector3.new(80, 10, 70), Enum.Material.Water)
-	terrain:FillBlock(CFrame.new(150, -13, -170), Vector3.new(80, 2, 70), Enum.Material.Sand)
+	-- Lago con playa
+	terrain:FillCylinder(CFrame.new(150, -2, -170), 4, 50, Enum.Material.Sand)
+	terrain:FillCylinder(CFrame.new(150, -8, -170), 16, 42, Enum.Material.Air)
+	terrain:FillCylinder(CFrame.new(150, -9, -170), 14, 42, Enum.Material.Water)
+	terrain:FillCylinder(CFrame.new(150, -17, -170), 2, 42, Enum.Material.Sand)
 
-	-- Montañas alrededor del mapa
-	for i = -440, 440, 55 do
+	-- Montañas alrededor del mapa con nieve
+	for i = -440, 440, 45 do
 		for _, pos in { Vector3.new(i, 0, -440), Vector3.new(i, 0, 440), Vector3.new(-440, 0, i), Vector3.new(440, 0, i) } do
-			local r = rng:NextNumber(35, 60)
-			terrain:FillBall(pos + Vector3.new(0, rng:NextNumber(-10, 10), 0), r, Enum.Material.Rock)
-			terrain:FillBall(pos + Vector3.new(0, r * 0.6, 0), r * 0.45, Enum.Material.Snow)
+			local r = rng:NextNumber(40, 70)
+			local center = pos + Vector3.new(rng:NextNumber(-15, 15), rng:NextNumber(-12, 6), rng:NextNumber(-15, 15))
+			terrain:FillBall(center, r, Enum.Material.Rock)
+			terrain:FillBall(center + Vector3.new(0, r * 0.62, 0), r * 0.42, Enum.Material.Snow)
+			terrain:FillBall(center + Vector3.new(0, -r * 0.3, 0), r * 1.05, Enum.Material.Ground)
 		end
 	end
 
 	-- Muros invisibles para no salir del mapa
 	for _, data in {
-		{ Vector3.new(0, 50, -420), Vector3.new(900, 120, 4) },
-		{ Vector3.new(0, 50, 420), Vector3.new(900, 120, 4) },
-		{ Vector3.new(-420, 50, 0), Vector3.new(4, 120, 900) },
-		{ Vector3.new(420, 50, 0), Vector3.new(4, 120, 900) },
+		{ Vector3.new(0, 50, -415), Vector3.new(900, 140, 4) },
+		{ Vector3.new(0, 50, 415), Vector3.new(900, 140, 4) },
+		{ Vector3.new(-415, 50, 0), Vector3.new(4, 140, 900) },
+		{ Vector3.new(415, 50, 0), Vector3.new(4, 140, 900) },
 	} do
 		part({ Name = "Limite", Position = data[1], Size = data[2], Transparency = 1, CanQuery = false })
 	end
 end
 
 ----------------------------------------------------------------------
--- Decoración
+-- Vegetación y rocas
 ----------------------------------------------------------------------
-local function tree(pos: Vector3, scale: number, leafColor: Color3, parent: Instance)
+local function oak(pos: Vector3, scale: number, leafColor: Color3, parent: Instance)
 	local m = model("Arbol", parent)
-	local h = 10 * scale
-	part({ Name = "Tronco", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 1.8 * scale, 1.8 * scale), CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(105, 70, 45), Material = Enum.Material.Wood }, m)
-	for _ = 1, 3 do
-		local offset = Vector3.new(rng:NextNumber(-2, 2), h + rng:NextNumber(-1, 2), rng:NextNumber(-2, 2)) * Vector3.new(scale, 1, scale)
-		part({ Name = "Hojas", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(6, 8.5) * scale, Position = pos + offset, Color = leafColor, Material = Enum.Material.Grass }, m)
+	local h = 11 * scale
+	local lean = CFrame.Angles(rng:NextNumber(-0.06, 0.06), rng:NextNumber(0, 6.28), rng:NextNumber(-0.06, 0.06))
+	local base = CFrame.new(pos) * lean
+	cylinder({ Name = "Tronco", Height = h, Diameter = 2 * scale, CFrame = base * CFrame.new(0, h / 2, 0), Color = C.Wood, Material = Enum.Material.Wood }, m)
+	cylinder({ Name = "Raiz", Height = 1.2 * scale, Diameter = 3.2 * scale, CFrame = base * CFrame.new(0, 0.4, 0), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	-- ramas
+	for i = 1, 3 do
+		local a = i * 2.1
+		part({ Name = "Rama", Size = Vector3.new(0.7 * scale, 4 * scale, 0.7 * scale), CFrame = base * CFrame.new(0, h * 0.7, 0) * CFrame.Angles(0, a, math.rad(40)) * CFrame.new(0, 2 * scale, 0), Color = C.Wood, Material = Enum.Material.Wood, CanCollide = false }, m)
 	end
+	local top = (base * CFrame.new(0, h, 0)).Position
+	local darker = leafColor:Lerp(Color3.new(0, 0, 0), 0.25)
+	local lighter = leafColor:Lerp(Color3.new(1, 1, 0.6), 0.15)
+	for i = 1, 6 do
+		local offset = Vector3.new(rng:NextNumber(-3.5, 3.5), rng:NextNumber(-1.5, 2.5), rng:NextNumber(-3.5, 3.5)) * scale
+		local size = rng:NextNumber(5.5, 8) * scale
+		local color = i % 3 == 0 and lighter or (i % 3 == 1 and leafColor or darker)
+		deco({ Name = "Hojas", Shape = Enum.PartType.Ball, Size = Vector3.one * size, Position = top + offset, Color = color, Material = Enum.Material.LeafyGrass }, m)
+	end
+	return m
 end
 
-local function pineTree(pos: Vector3, scale: number, parent: Instance)
+local function blossom(pos: Vector3, scale: number, parent: Instance)
+	local m = oak(pos, scale, C.Blossom, parent)
+	local holder = deco({ Name = "Petalos", Size = Vector3.new(8, 1, 8) * scale, Position = pos + Vector3.new(0, 11 * scale, 0), Transparency = 1 }, m)
+	emitter(holder, {
+		Color = ColorSequence.new(Color3.fromRGB(255, 190, 215), Color3.fromRGB(255, 150, 190)),
+		Size = NumberSequence.new(0.25),
+		Lifetime = NumberRange.new(5, 8),
+		Rate = 3,
+		Speed = NumberRange.new(0.5, 1),
+		Acceleration = Vector3.new(0.6, -1.2, 0.3),
+		RotSpeed = NumberRange.new(-90, 90),
+		Rotation = NumberRange.new(0, 360),
+		EmissionDirection = Enum.NormalId.Bottom,
+		Shape = Enum.ParticleEmitterShape.Box,
+	})
+end
+
+local function pine(pos: Vector3, scale: number, parent: Instance)
 	local m = model("Pino", parent)
-	local h = 14 * scale
-	part({ Name = "Tronco", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 1.6 * scale, 1.6 * scale), CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(80, 55, 40), Material = Enum.Material.Wood }, m)
-	for i = 0, 2 do
-		local size = (9 - i * 2.5) * scale
-		part({ Name = "Copa", Size = Vector3.new(size, 4 * scale, size), CFrame = CFrame.new(pos + Vector3.new(0, h * 0.45 + i * 3.5 * scale, 0)) * CFrame.Angles(0, math.rad(45 * i), 0), Color = Color3.fromRGB(30, 75, 45), Material = Enum.Material.Grass }, m)
+	local h = 16 * scale
+	cylinder({ Name = "Tronco", Height = h, Diameter = 1.7 * scale, Position = pos + Vector3.new(0, h / 2, 0), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	local spin = rng:NextNumber(0, 6.28)
+	for i = 0, 4 do
+		local size = (11 - i * 2.1) * scale
+		local y = h * 0.3 + i * 3.2 * scale
+		local color = i % 2 == 0 and C.Pine or C.Pine:Lerp(Color3.new(0, 0.2, 0.1), 0.2)
+		-- dos bloques girados dan forma de estrella
+		for _, a in { 0, 45 } do
+			deco({ Name = "Copa", Size = Vector3.new(size, 3.2 * scale, size), CFrame = CFrame.new(pos + Vector3.new(0, y, 0)) * CFrame.Angles(0, spin + math.rad(a + i * 20), 0), Color = color, Material = Enum.Material.LeafyGrass }, m)
+		end
+	end
+	deco({ Name = "Punta", Size = Vector3.new(1.4, 3, 1.4) * scale, CFrame = CFrame.new(pos + Vector3.new(0, h * 0.3 + 15.5 * scale, 0)) * CFrame.Angles(0, spin, 0), Color = C.Pine, Material = Enum.Material.LeafyGrass }, m)
+end
+
+local function bush(pos: Vector3, scale: number, color: Color3, berries: Color3?, parent: Instance)
+	local m = model("Arbusto", parent)
+	for _ = 1, 4 do
+		deco({ Name = "Hoja", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(2.5, 3.8) * scale, Position = pos + Vector3.new(rng:NextNumber(-1.4, 1.4), 1 * scale, rng:NextNumber(-1.4, 1.4)) * Vector3.new(1, 1, 1), Color = color:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.2)), Material = Enum.Material.LeafyGrass }, m)
+	end
+	if berries then
+		for _ = 1, 6 do
+			deco({ Name = "Baya", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.45, Position = pos + Vector3.new(rng:NextNumber(-1.8, 1.8), rng:NextNumber(1, 2.6) * scale, rng:NextNumber(-1.8, 1.8)), Color = berries, Material = Enum.Material.SmoothPlastic }, m)
+		end
 	end
 end
 
-local function rock(pos: Vector3, size: number, parent: Instance)
-	part({ Name = "Roca", Size = Vector3.new(size, size * 0.7, size * 0.9), CFrame = CFrame.new(pos + Vector3.new(0, size * 0.25, 0)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6.28), rng:NextNumber(-0.3, 0.3)), Color = Color3.fromRGB(120, 120, 125), Material = Enum.Material.Slate }, parent)
+local function rock(pos: Vector3, size: number, mossy: boolean, parent: Instance)
+	local m = model("Roca", parent)
+	local cf = CFrame.new(pos + Vector3.new(0, size * 0.2, 0)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6.28), rng:NextNumber(-0.3, 0.3))
+	part({ Name = "Roca", Size = Vector3.new(size, size * 0.7, size * 0.9), CFrame = cf, Color = C.StoneDark:Lerp(C.Stone, rng:NextNumber()), Material = Enum.Material.Slate }, m)
+	part({ Name = "Roca", Size = Vector3.new(size * 0.6, size * 0.5, size * 0.6), CFrame = cf * CFrame.new(size * 0.45, -size * 0.1, size * 0.2) * CFrame.Angles(0.3, 0.6, 0.2), Color = C.StoneDark, Material = Enum.Material.Slate }, m)
+	if mossy then
+		deco({ Name = "Musgo", Size = Vector3.new(size * 0.8, 0.3, size * 0.7), CFrame = cf * CFrame.new(0, size * 0.36, 0), Color = Color3.fromRGB(70, 120, 55), Material = Enum.Material.Grass }, m)
+	end
 end
 
+local function flower(pos: Vector3, color: Color3, parent: Instance)
+	deco({ Name = "Tallo", Size = Vector3.new(0.12, 1, 0.12), Position = pos + Vector3.new(0, 0.5, 0), Color = Color3.fromRGB(60, 130, 50) }, parent)
+	deco({ Name = "Flor", Size = Vector3.new(0.7, 0.25, 0.7), CFrame = CFrame.new(pos + Vector3.new(0, 1.05, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = color, Material = Enum.Material.SmoothPlastic }, parent)
+	deco({ Name = "Centro", Size = Vector3.new(0.25, 0.3, 0.25), Position = pos + Vector3.new(0, 1.1, 0), Color = Color3.fromRGB(255, 220, 80), Material = Enum.Material.SmoothPlastic }, parent)
+end
+
+local function log(pos: Vector3, length: number, parent: Instance)
+	local cf = CFrame.new(pos + Vector3.new(0, 0.9, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+	part({ Name = "Tronco", Shape = Enum.PartType.Cylinder, Size = Vector3.new(length, 1.8, 1.8), CFrame = cf, Color = C.WoodDark, Material = Enum.Material.Wood }, parent)
+	deco({ Name = "Musgo", Size = Vector3.new(length * 0.7, 0.3, 1.2), CFrame = cf * CFrame.new(0, 0.9, 0), Color = Color3.fromRGB(70, 120, 55), Material = Enum.Material.Grass }, parent)
+end
+
+local function glowMushroom(pos: Vector3, color: Color3, scale: number, parent: Instance)
+	deco({ Name = "Pie", Size = Vector3.new(0.4, 1.2, 0.4) * scale, Position = pos + Vector3.new(0, 0.6 * scale, 0), Color = Color3.fromRGB(230, 230, 210), Material = Enum.Material.SmoothPlastic }, parent)
+	local cap = deco({ Name = "Sombrero", Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.6, 1.6) * scale, Position = pos + Vector3.new(0, 1.25 * scale, 0), Color = color, Material = Enum.Material.Neon }, parent)
+	light(cap, color, 9 * scale, 0.9)
+end
+
+----------------------------------------------------------------------
+-- Objetos de ambiente
+----------------------------------------------------------------------
 local function lamp(pos: Vector3, parent: Instance)
 	local m = model("Farol", parent)
-	part({ Name = "Poste", Size = Vector3.new(0.6, 9, 0.6), Position = pos + Vector3.new(0, 4.5, 0), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal }, m)
-	local bulb = part({ Name = "Luz", Size = Vector3.new(1.4, 1.4, 1.4), Position = pos + Vector3.new(0, 9.5, 0), Color = Color3.fromRGB(255, 210, 120), Material = Enum.Material.Neon }, m)
-	local light = Instance.new("PointLight")
-	light.Range = 22
-	light.Brightness = 1.5
-	light.Color = Color3.fromRGB(255, 200, 130)
-	light.Parent = bulb
+	cylinder({ Name = "Base", Height = 0.6, Diameter = 1.6, Position = pos + Vector3.new(0, 0.3, 0), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal }, m)
+	part({ Name = "Poste", Size = Vector3.new(0.5, 9, 0.5), Position = pos + Vector3.new(0, 4.5, 0), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal }, m)
+	part({ Name = "Brazo", Size = Vector3.new(2.4, 0.3, 0.3), Position = pos + Vector3.new(1, 9, 0), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal }, m)
+	deco({ Name = "Techo", Size = Vector3.new(1.6, 0.4, 1.6), Position = pos + Vector3.new(2, 8.6, 0), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal }, m)
+	local bulb = deco({ Name = "Luz", Size = Vector3.new(1, 1.2, 1), Position = pos + Vector3.new(2, 7.8, 0), Color = C.WarmLight, Material = Enum.Material.Neon }, m)
+	light(bulb, C.WarmLight, 26, 1.6, true)
 end
 
 local function torch(pos: Vector3, color: Color3, parent: Instance)
 	local m = model("Antorcha", parent)
-	part({ Name = "Base", Size = Vector3.new(1, 6, 1), Position = pos + Vector3.new(0, 3, 0), Color = Color3.fromRGB(70, 60, 55), Material = Enum.Material.Slate }, m)
-	local flame = part({ Name = "Llama", Size = Vector3.new(1.2, 1.2, 1.2), Position = pos + Vector3.new(0, 6.6, 0), Color = color, Material = Enum.Material.Neon, CanCollide = false }, m)
+	part({ Name = "Base", Size = Vector3.new(1, 6, 1), Position = pos + Vector3.new(0, 3, 0), Color = C.StoneDark, Material = Enum.Material.Slate }, m)
+	cylinder({ Name = "Cuenco", Height = 0.8, Diameter = 2, Position = pos + Vector3.new(0, 6.3, 0), Color = Color3.fromRGB(50, 45, 45), Material = Enum.Material.Metal }, m)
+	local flame = deco({ Name = "Llama", Size = Vector3.new(1, 1, 1), Position = pos + Vector3.new(0, 7, 0), Color = color, Material = Enum.Material.Neon, Transparency = 0.2 }, m)
 	local fire = Instance.new("Fire")
 	fire.Color = color
 	fire.SecondaryColor = Color3.new(1, 1, 0.6)
-	fire.Size = 3
-	fire.Heat = 6
+	fire.Size = 3.5
+	fire.Heat = 8
 	fire.Parent = flame
-	local light = Instance.new("PointLight")
-	light.Range = 18
-	light.Color = color
-	light.Brightness = 2
-	light.Parent = flame
+	emitter(flame, {
+		Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), color),
+		Size = NumberSequence.new(0.2, 0),
+		Lifetime = NumberRange.new(1, 2),
+		Rate = 8,
+		Speed = NumberRange.new(2, 4),
+		SpreadAngle = Vector2.new(20, 20),
+		LightEmission = 1,
+		Acceleration = Vector3.new(0, 2, 0),
+	})
+	light(flame, color, 22, 2.2, true)
 end
 
 local function signpost(pos: Vector3, facing: Vector3, text: string, parent: Instance)
 	local m = model("Cartel", parent)
-	part({ Name = "Poste", Size = Vector3.new(0.6, 6, 0.6), Position = pos + Vector3.new(0, 3, 0), Color = Color3.fromRGB(100, 70, 45), Material = Enum.Material.Wood }, m)
-	local board = part({ Name = "Tabla", Size = Vector3.new(8, 2.6, 0.4), CFrame = CFrame.lookAt(pos + Vector3.new(0, 5.5, 0), pos + Vector3.new(0, 5.5, 0) + facing), Color = Color3.fromRGB(140, 100, 60), Material = Enum.Material.Wood }, m)
+	part({ Name = "Poste", Size = Vector3.new(0.6, 6.5, 0.6), Position = pos + Vector3.new(0, 3.25, 0), Color = C.Wood, Material = Enum.Material.Wood }, m)
+	local board = part({ Name = "Tabla", Size = Vector3.new(9, 2.6, 0.4), CFrame = CFrame.lookAt(pos + Vector3.new(0, 5.6, 0), pos + Vector3.new(0, 5.6, 0) + facing), Color = C.WoodLight, Material = Enum.Material.WoodPlanks }, m)
 	signText(board, Enum.NormalId.Front, text)
 	signText(board, Enum.NormalId.Back, text)
 end
 
+local function barrel(pos: Vector3, parent: Instance)
+	cylinder({ Name = "Barril", Height = 3, Diameter = 2.2, Position = pos + Vector3.new(0, 1.5, 0), Color = C.WoodLight, Material = Enum.Material.WoodPlanks }, parent)
+	for _, y in { 0.5, 2.5 } do
+		cylinder({ Name = "Aro", Height = 0.25, Diameter = 2.3, Position = pos + Vector3.new(0, y, 0), Color = Color3.fromRGB(60, 60, 65), Material = Enum.Material.Metal, CanCollide = false }, parent)
+	end
+end
+
+local function crate(pos: Vector3, size: number, parent: Instance)
+	local cf = CFrame.new(pos + Vector3.new(0, size / 2, 0)) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
+	part({ Name = "Caja", Size = Vector3.one * size, CFrame = cf, Color = C.WoodLight, Material = Enum.Material.WoodPlanks }, parent)
+	deco({ Name = "Listón", Size = Vector3.new(size + 0.1, 0.3, size + 0.1), CFrame = cf, Color = C.WoodDark, Material = Enum.Material.Wood }, parent)
+end
+
+local function fence(from: Vector3, to: Vector3, parent: Instance)
+	local dir = to - from
+	local len = dir.Magnitude
+	local n = math.max(1, math.floor(len / 6))
+	for i = 0, n do
+		local p = from + dir * (i / n)
+		part({ Name = "Poste", Size = Vector3.new(0.5, 3.2, 0.5), Position = p + Vector3.new(0, 1.6, 0), Color = C.Wood, Material = Enum.Material.Wood }, parent)
+	end
+	local mid = (from + to) / 2
+	for _, y in { 1.2, 2.5 } do
+		part({ Name = "Tabla", Size = Vector3.new(0.25, 0.4, len), CFrame = CFrame.lookAt(mid + Vector3.new(0, y, 0), to + Vector3.new(0, y, 0)), Color = C.WoodLight, Material = Enum.Material.Wood }, parent)
+	end
+end
+
+local function banner(pos: Vector3, color: Color3, parent: Instance)
+	local m = model("Estandarte", parent)
+	part({ Name = "Mastil", Size = Vector3.new(0.5, 14, 0.5), Position = pos + Vector3.new(0, 7, 0), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	deco({ Name = "Punta", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, Position = pos + Vector3.new(0, 14.3, 0), Color = Color3.fromRGB(230, 190, 70), Material = Enum.Material.Metal, Reflectance = 0.3 }, m)
+	deco({ Name = "Barra", Size = Vector3.new(4, 0.3, 0.3), Position = pos + Vector3.new(0, 13.2, 0), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	deco({ Name = "Tela", Size = Vector3.new(3.6, 6, 0.1), Position = pos + Vector3.new(0, 10, 0), Color = color, Material = Enum.Material.Fabric }, m)
+	deco({ Name = "Emblema", Size = Vector3.new(1.4, 1.4, 0.15), CFrame = CFrame.new(pos + Vector3.new(0, 10.5, 0)) * CFrame.Angles(0, 0, math.rad(45)), Color = Color3.fromRGB(255, 215, 90), Material = Enum.Material.Metal }, m)
+	deco({ ClassName = "WedgePart", Name = "Pico", Size = Vector3.new(3.6, 1.2, 0.1), CFrame = CFrame.new(pos + Vector3.new(0, 6.4, 0)) * CFrame.Angles(0, math.rad(90), math.rad(180)) * CFrame.Angles(0, math.rad(-90), 0), Color = color, Material = Enum.Material.Fabric }, m)
+end
+
+local function bench(pos: Vector3, lookAt: Vector3, parent: Instance)
+	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
+	part({ Name = "Asiento", Size = Vector3.new(5, 0.4, 1.6), CFrame = cf * CFrame.new(0, 1.5, 0), Color = C.WoodLight, Material = Enum.Material.WoodPlanks }, parent)
+	part({ Name = "Respaldo", Size = Vector3.new(5, 1.6, 0.3), CFrame = cf * CFrame.new(0, 2.6, 0.75) * CFrame.Angles(math.rad(-10), 0, 0), Color = C.WoodLight, Material = Enum.Material.WoodPlanks }, parent)
+	for _, x in { -2, 2 } do
+		part({ Name = "Pata", Size = Vector3.new(0.4, 1.5, 1.4), CFrame = cf * CFrame.new(x, 0.75, 0), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal }, parent)
+	end
+end
+
+----------------------------------------------------------------------
+-- Casas
+----------------------------------------------------------------------
 local function house(pos: Vector3, rotY: number, wallColor: Color3, roofColor: Color3, parent: Instance)
 	local m = model("Casa", parent)
 	local base = CFrame.new(pos) * CFrame.Angles(0, math.rad(rotY), 0)
 	local w, h, d = 18, 11, 14
-	part({ Name = "Paredes", Size = Vector3.new(w, h, d), CFrame = base * CFrame.new(0, h / 2, 0), Color = wallColor, Material = Enum.Material.Plaster }, m)
-	-- Tejado de dos aguas
-	-- (la cara alta de un WedgePart está en su +Z local, así que ambas miran al centro)
-	part({ ClassName = "WedgePart", Name = "Tejado", Size = Vector3.new(w + 2, 6, d / 2 + 1), CFrame = base * CFrame.new(0, h + 3, -(d / 4 + 0.5)), Color = roofColor, Material = Enum.Material.WoodPlanks }, m)
-	part({ ClassName = "WedgePart", Name = "Tejado", Size = Vector3.new(w + 2, 6, d / 2 + 1), CFrame = base * CFrame.new(0, h + 3, d / 4 + 0.5) * CFrame.Angles(0, math.rad(180), 0), Color = roofColor, Material = Enum.Material.WoodPlanks }, m)
-	-- Puerta y ventanas (en la cara frontal, +Z local)
-	part({ Name = "Puerta", Size = Vector3.new(4, 7, 0.4), CFrame = base * CFrame.new(0, 3.5, d / 2 + 0.1), Color = Color3.fromRGB(90, 55, 35), Material = Enum.Material.Wood }, m)
-	for _, x in { -5.5, 5.5 } do
-		local win = part({ Name = "Ventana", Size = Vector3.new(3, 3, 0.4), CFrame = base * CFrame.new(x, 6.5, d / 2 + 0.1), Color = Color3.fromRGB(255, 220, 140), Material = Enum.Material.Neon }, m)
-		local light = Instance.new("PointLight")
-		light.Range = 10
-		light.Brightness = 0.6
-		light.Color = Color3.fromRGB(255, 210, 140)
-		light.Parent = win
+
+	part({ Name = "Cimientos", Size = Vector3.new(w + 1.2, 1.2, d + 1.2), CFrame = base * CFrame.new(0, 0.6, 0), Color = C.StoneDark, Material = Enum.Material.Cobblestone }, m)
+	part({ Name = "Paredes", Size = Vector3.new(w, h, d), CFrame = base * CFrame.new(0, 1.2 + h / 2, 0), Color = wallColor, Material = Enum.Material.Plaster }, m)
+
+	-- Entramado de madera
+	for _, x in { -w / 2, w / 2 } do
+		for _, z in { -d / 2, d / 2 } do
+			deco({ Name = "Viga", Size = Vector3.new(0.9, h, 0.9), CFrame = base * CFrame.new(x, 1.2 + h / 2, z), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+		end
+	end
+	for _, z in { -d / 2 - 0.05, d / 2 + 0.05 } do
+		deco({ Name = "VigaH", Size = Vector3.new(w, 0.7, 0.3), CFrame = base * CFrame.new(0, 1.2 + h * 0.55, z), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+		deco({ Name = "VigaH", Size = Vector3.new(w, 0.7, 0.3), CFrame = base * CFrame.new(0, 1.2 + h - 0.35, z), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	end
+	for _, x in { -w / 2 - 0.05, w / 2 + 0.05 } do
+		deco({ Name = "Diagonal", Size = Vector3.new(0.3, 0.6, d * 0.7), CFrame = base * CFrame.new(x, 1.2 + h * 0.78, 0) * CFrame.Angles(math.rad(20), 0, 0), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	end
+
+	-- Tejado de dos aguas con alero (la cara alta de un WedgePart está en su +Z local)
+	local roofY = 1.2 + h + 3
+	part({ ClassName = "WedgePart", Name = "Tejado", Size = Vector3.new(w + 3, 6, d / 2 + 2), CFrame = base * CFrame.new(0, roofY, -(d / 4 + 1)), Color = roofColor, Material = Enum.Material.Slate }, m)
+	part({ ClassName = "WedgePart", Name = "Tejado", Size = Vector3.new(w + 3, 6, d / 2 + 2), CFrame = base * CFrame.new(0, roofY, d / 4 + 1) * CFrame.Angles(0, math.rad(180), 0), Color = roofColor, Material = Enum.Material.Slate }, m)
+	deco({ Name = "Cumbrera", Size = Vector3.new(w + 3.4, 0.7, 0.9), CFrame = base * CFrame.new(0, roofY + 3.1, 0), Color = roofColor:Lerp(Color3.new(0, 0, 0), 0.3), Material = Enum.Material.Wood }, m)
+	for _, x in { -w / 2 - 0.05, w / 2 + 0.05 } do
+		part({ ClassName = "WedgePart", Name = "Hastial", Size = Vector3.new(0.4, 6, d / 2), CFrame = base * CFrame.new(x, roofY, -d / 4), Color = wallColor, Material = Enum.Material.Plaster }, m)
+		part({ ClassName = "WedgePart", Name = "Hastial", Size = Vector3.new(0.4, 6, d / 2), CFrame = base * CFrame.new(x, roofY, d / 4) * CFrame.Angles(0, math.rad(180), 0), Color = wallColor, Material = Enum.Material.Plaster }, m)
+	end
+
+	-- Chimenea con humo
+	part({ Name = "Chimenea", Size = Vector3.new(2.4, 9, 2.4), CFrame = base * CFrame.new(w / 2 - 3, roofY + 2, -2), Color = Color3.fromRGB(140, 80, 65), Material = Enum.Material.Brick }, m)
+	local smokeTop = deco({ Name = "SalidaHumo", Size = Vector3.new(2, 0.4, 2), CFrame = base * CFrame.new(w / 2 - 3, roofY + 6.6, -2), Color = Color3.fromRGB(30, 30, 30) }, m)
+	emitter(smokeTop, {
+		Color = ColorSequence.new(Color3.fromRGB(200, 200, 205), Color3.fromRGB(150, 150, 160)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 5) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(4, 6),
+		Rate = 4,
+		Speed = NumberRange.new(2, 3),
+		SpreadAngle = Vector2.new(10, 10),
+		Acceleration = Vector3.new(1.5, 0.5, 0),
+		RotSpeed = NumberRange.new(-20, 20),
+		Rotation = NumberRange.new(0, 360),
+	})
+
+	-- Puerta (cara frontal, +Z local)
+	local front = d / 2 + 0.15
+	deco({ Name = "MarcoPuerta", Size = Vector3.new(5, 8, 0.3), CFrame = base * CFrame.new(0, 1.2 + 4, front), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	deco({ Name = "Puerta", Size = Vector3.new(4, 7.2, 0.35), CFrame = base * CFrame.new(0, 1.2 + 3.6, front + 0.05), Color = Color3.fromRGB(110, 60, 35), Material = Enum.Material.WoodPlanks }, m)
+	deco({ Name = "Pomo", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.4, CFrame = base * CFrame.new(1.4, 1.2 + 3.4, front + 0.3), Color = Color3.fromRGB(230, 190, 80), Material = Enum.Material.Metal }, m)
+	part({ Name = "Escalon", Size = Vector3.new(6, 0.6, 2), CFrame = base * CFrame.new(0, 0.3, front + 1.2), Color = C.Stone, Material = Enum.Material.Cobblestone }, m)
+	local doorLamp = deco({ Name = "Farolillo", Size = Vector3.new(0.7, 1, 0.7), CFrame = base * CFrame.new(3.4, 1.2 + 6.5, front + 0.5), Color = C.WarmLight, Material = Enum.Material.Neon }, m)
+	light(doorLamp, C.WarmLight, 14, 1.2)
+
+	-- Ventanas con marco, cristal iluminado y jardinera
+	local flowerColors = { Color3.fromRGB(255, 90, 120), Color3.fromRGB(255, 220, 90), Color3.fromRGB(190, 120, 255) }
+	for _, x in { -5.8, 5.8 } do
+		deco({ Name = "Marco", Size = Vector3.new(3.6, 3.6, 0.3), CFrame = base * CFrame.new(x, 1.2 + 6.5, front), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+		local win = deco({ Name = "Ventana", Size = Vector3.new(2.8, 2.8, 0.35), CFrame = base * CFrame.new(x, 1.2 + 6.5, front + 0.02), Color = Color3.fromRGB(255, 215, 140), Material = Enum.Material.Neon, Transparency = 0.25 }, m)
+		deco({ Name = "Cruz", Size = Vector3.new(0.25, 2.8, 0.4), CFrame = base * CFrame.new(x, 1.2 + 6.5, front + 0.05), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+		deco({ Name = "Cruz", Size = Vector3.new(2.8, 0.25, 0.4), CFrame = base * CFrame.new(x, 1.2 + 6.5, front + 0.05), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+		light(win, C.WarmLight, 12, 0.8)
+		deco({ Name = "Jardinera", Size = Vector3.new(3.8, 0.8, 1), CFrame = base * CFrame.new(x, 1.2 + 4.4, front + 0.6), Color = C.Wood, Material = Enum.Material.WoodPlanks }, m)
+		for i = -1, 1 do
+			deco({ Name = "Flor", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.8, CFrame = base * CFrame.new(x + i * 1.1, 1.2 + 5, front + 0.6), Color = flowerColors[i + 2], Material = Enum.Material.SmoothPlastic }, m)
+		end
 	end
 end
 
 ----------------------------------------------------------------------
 -- NPCs
 ----------------------------------------------------------------------
-local function npc(name: string, title: string, pos: Vector3, lookAt: Vector3, shirt: Color3, pants: Color3, hat: Color3, actionText: string): ProximityPrompt
+type NpcStyle = {
+	Shirt: Color3,
+	Pants: Color3,
+	Hair: Color3?,
+	Hat: Color3?,
+	Cape: Color3?,
+	Apron: Color3?,
+	Beard: Color3?,
+	Prop: string?, -- "Espada" o "Martillo"
+}
+
+local function npc(name: string, title: string, pos: Vector3, lookAt: Vector3, style: NpcStyle, actionText: string): ProximityPrompt
 	local m = model(name, mapFolder)
 	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
 	local skin = Color3.fromRGB(234, 190, 150)
-	part({ Name = "PiernaI", Size = Vector3.new(1, 2, 1), CFrame = cf * CFrame.new(-0.5, 1, 0), Color = pants }, m)
-	part({ Name = "PiernaD", Size = Vector3.new(1, 2, 1), CFrame = cf * CFrame.new(0.5, 1, 0), Color = pants }, m)
-	local torso = part({ Name = "Torso", Size = Vector3.new(2, 2, 1), CFrame = cf * CFrame.new(0, 3, 0), Color = shirt }, m)
-	part({ Name = "BrazoI", Size = Vector3.new(1, 2, 1), CFrame = cf * CFrame.new(-1.5, 3, 0), Color = skin }, m)
-	part({ Name = "BrazoD", Size = Vector3.new(1, 2, 1), CFrame = cf * CFrame.new(1.5, 3, 0), Color = skin }, m)
-	local head = part({ Name = "Cabeza", Size = Vector3.new(1.3, 1.3, 1.3), CFrame = cf * CFrame.new(0, 4.65, 0), Color = skin }, m)
-	part({ Name = "Sombrero", Size = Vector3.new(1.6, 0.5, 1.6), CFrame = cf * CFrame.new(0, 5.5, 0), Color = hat }, m)
-	part({ Name = "Ojo", Size = Vector3.new(0.2, 0.2, 0.1), CFrame = cf * CFrame.new(-0.3, 4.8, -0.66), Color = Color3.new(0, 0, 0) }, m)
-	part({ Name = "Ojo", Size = Vector3.new(0.2, 0.2, 0.1), CFrame = cf * CFrame.new(0.3, 4.8, -0.66), Color = Color3.new(0, 0, 0) }, m)
+	local boots = Color3.fromRGB(60, 40, 30)
+	for _, x in { -0.5, 0.5 } do
+		part({ Name = "Pierna", Size = Vector3.new(0.95, 2, 1), CFrame = cf * CFrame.new(x, 1.2, 0), Color = style.Pants, Material = Enum.Material.Fabric }, m)
+		part({ Name = "Bota", Size = Vector3.new(1, 0.8, 1.2), CFrame = cf * CFrame.new(x, 0.4, -0.1), Color = boots, Material = Enum.Material.Fabric }, m)
+	end
+	local torso = part({ Name = "Torso", Size = Vector3.new(2, 2, 1), CFrame = cf * CFrame.new(0, 3.2, 0), Color = style.Shirt, Material = Enum.Material.Fabric }, m)
+	deco({ Name = "Cinturon", Size = Vector3.new(2.05, 0.35, 1.05), CFrame = cf * CFrame.new(0, 2.35, 0), Color = Color3.fromRGB(60, 40, 25), Material = Enum.Material.Fabric }, m)
+	deco({ Name = "Hebilla", Size = Vector3.new(0.45, 0.35, 0.1), CFrame = cf * CFrame.new(0, 2.35, -0.55), Color = Color3.fromRGB(230, 190, 80), Material = Enum.Material.Metal }, m)
+	for _, x in { -1.5, 1.5 } do
+		part({ Name = "Brazo", Size = Vector3.new(1, 2, 1), CFrame = cf * CFrame.new(x, 3.2, 0), Color = style.Shirt, Material = Enum.Material.Fabric }, m)
+		deco({ Name = "Mano", Size = Vector3.new(0.9, 0.6, 0.9), CFrame = cf * CFrame.new(x, 1.95, 0), Color = skin }, m)
+	end
+	local head = part({ Name = "Cabeza", Size = Vector3.new(1.3, 1.3, 1.3), CFrame = cf * CFrame.new(0, 4.85, 0), Color = skin }, m)
+	for _, x in { -0.3, 0.3 } do
+		deco({ Name = "Ojo", Size = Vector3.new(0.2, 0.22, 0.1), CFrame = cf * CFrame.new(x, 5, -0.66), Color = Color3.fromRGB(30, 30, 40) }, m)
+	end
+	deco({ Name = "Sonrisa", Size = Vector3.new(0.5, 0.08, 0.1), CFrame = cf * CFrame.new(0, 4.55, -0.66), Color = Color3.fromRGB(150, 70, 60) }, m)
+	if style.Hair then
+		deco({ Name = "Pelo", Size = Vector3.new(1.4, 0.5, 1.4), CFrame = cf * CFrame.new(0, 5.6, 0.02), Color = style.Hair, Material = Enum.Material.Fabric }, m)
+		deco({ Name = "Melena", Size = Vector3.new(1.4, 1.6, 0.4), CFrame = cf * CFrame.new(0, 4.6, 0.6), Color = style.Hair, Material = Enum.Material.Fabric }, m)
+	end
+	if style.Hat then
+		cylinder({ Name = "Ala", Height = 0.2, Diameter = 2.4, CFrame = cf * CFrame.new(0, 5.55, 0), Color = style.Hat, Material = Enum.Material.Fabric, CanCollide = false }, m)
+		cylinder({ Name = "Copa", Height = 0.9, Diameter = 1.4, CFrame = cf * CFrame.new(0, 6, 0), Color = style.Hat, Material = Enum.Material.Fabric, CanCollide = false }, m)
+	end
+	if style.Beard then
+		deco({ Name = "Barba", Size = Vector3.new(1.2, 0.9, 0.4), CFrame = cf * CFrame.new(0, 4.3, -0.55), Color = style.Beard, Material = Enum.Material.Fabric }, m)
+	end
+	if style.Cape then
+		deco({ Name = "Capa", Size = Vector3.new(2.2, 3.8, 0.15), CFrame = cf * CFrame.new(0, 2.5, 0.6) * CFrame.Angles(math.rad(6), 0, 0), Color = style.Cape, Material = Enum.Material.Fabric }, m)
+		for _, x in { -1, 1 } do
+			deco({ Name = "Hombrera", Size = Vector3.new(1.2, 0.5, 1.2), CFrame = cf * CFrame.new(x * 1.5, 4.3, 0), Color = Color3.fromRGB(190, 190, 200), Material = Enum.Material.Metal, Reflectance = 0.2 }, m)
+		end
+	end
+	if style.Apron then
+		deco({ Name = "Delantal", Size = Vector3.new(1.8, 3, 0.15), CFrame = cf * CFrame.new(0, 2.2, -0.55), Color = style.Apron, Material = Enum.Material.Fabric }, m)
+	end
+	if style.Prop == "Espada" then
+		deco({ Name = "Vaina", Size = Vector3.new(0.3, 3, 0.5), CFrame = cf * CFrame.new(-1.15, 1.6, 0.2) * CFrame.Angles(math.rad(15), 0, 0), Color = Color3.fromRGB(70, 40, 30), Material = Enum.Material.Fabric }, m)
+		deco({ Name = "Pomo", Size = Vector3.new(0.3, 0.9, 0.3), CFrame = cf * CFrame.new(-1.15, 3.4, 0.65) * CFrame.Angles(math.rad(15), 0, 0), Color = Color3.fromRGB(230, 190, 80), Material = Enum.Material.Metal }, m)
+	elseif style.Prop == "Martillo" then
+		deco({ Name = "Mango", Size = Vector3.new(0.3, 2.6, 0.3), CFrame = cf * CFrame.new(1.5, 2.6, -0.6) * CFrame.Angles(math.rad(-30), 0, 0), Color = C.Wood, Material = Enum.Material.Wood }, m)
+		deco({ Name = "Cabeza", Size = Vector3.new(0.8, 0.8, 1.4), CFrame = cf * CFrame.new(1.5, 3.7, -1.3) * CFrame.Angles(math.rad(-30), 0, 0), Color = Color3.fromRGB(70, 70, 75), Material = Enum.Material.Metal }, m)
+	end
 	m.PrimaryPart = torso
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(220, 50)
-	billboard.StudsOffset = Vector3.new(0, 2.6, 0)
+	billboard.StudsOffset = Vector3.new(0, 3, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 80
 	billboard.Parent = head
@@ -2097,177 +2700,525 @@ local function npc(name: string, title: string, pos: Vector3, lookAt: Vector3, s
 end
 
 ----------------------------------------------------------------------
--- Zonas
+-- Villa Aurora
 ----------------------------------------------------------------------
+local function stall(pos: Vector3, lookAt: Vector3, colorA: Color3, colorB: Color3, goods: { Color3 }, parent: Instance)
+	local m = model("Puesto", parent)
+	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
+	part({ Name = "Mostrador", Size = Vector3.new(8, 3, 3), CFrame = cf * CFrame.new(0, 1.5, 0), Color = C.WoodLight, Material = Enum.Material.WoodPlanks }, m)
+	for _, x in { -3.8, 3.8 } do
+		for _, z in { -1.4, 3 } do
+			part({ Name = "Poste", Size = Vector3.new(0.4, 8, 0.4), CFrame = cf * CFrame.new(x, 4, z), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+		end
+	end
+	for i = 0, 5 do
+		deco({ Name = "Toldo", Size = Vector3.new(1.45, 0.25, 6.2), CFrame = cf * CFrame.new(-3.6 + i * 1.44, 8.1, 0.8) * CFrame.Angles(math.rad(-14), 0, 0), Color = i % 2 == 0 and colorA or colorB, Material = Enum.Material.Fabric }, m)
+	end
+	for i, color in goods do
+		deco({ Name = "Producto", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, CFrame = cf * CFrame.new(-3 + (i - 1) * 1.2, 3.45, rng:NextNumber(-0.6, 0.6)), Color = color, Material = Enum.Material.SmoothPlastic }, m)
+	end
+	crate(pos + (cf.RightVector * 5.5), 2.2, m)
+	barrel((cf * CFrame.new(-5.5, 0, 1)).Position, m)
+end
+
 local function buildVillage(): (ProximityPrompt, ProximityPrompt)
 	local village = model("VillaAurora")
 
-	-- Fuente central
-	part({ Name = "FuenteBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.5, 18, 18), CFrame = CFrame.new(0, 0.75, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(190, 185, 175), Material = Enum.Material.Marble }, village)
-	part({ Name = "FuenteAgua", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 15, 15), CFrame = CFrame.new(0, 1.55, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(80, 160, 230), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false }, village)
-	part({ Name = "FuenteColumna", Size = Vector3.new(2, 6, 2), Position = Vector3.new(0, 3, 0), Color = Color3.fromRGB(200, 195, 185), Material = Enum.Material.Marble }, village)
-	local crystal = part({ Name = "CristalAurora", Size = Vector3.new(2, 3, 2), CFrame = CFrame.new(0, 8, 0) * CFrame.Angles(0, math.rad(45), math.rad(45)), Color = Color3.fromRGB(120, 255, 200), Material = Enum.Material.Neon }, village)
-	local glow = Instance.new("PointLight")
-	glow.Range = 30
-	glow.Color = Color3.fromRGB(120, 255, 200)
-	glow.Parent = crystal
-	task.spawn(function()
-		local angle = 0
-		while crystal.Parent do
-			angle += 0.03
-			crystal.CFrame = CFrame.new(0, 8 + math.sin(angle * 2) * 0.5, 0) * CFrame.Angles(0, angle, math.rad(45))
-			task.wait(1 / 20)
-		end
-	end)
+	-- Fuente central de dos pisos con chorro de agua
+	cylinder({ Name = "FuenteBase", Height = 1.6, Diameter = 20, Position = Vector3.new(0, 0.8, 0), Color = C.Marble, Material = Enum.Material.Marble }, village)
+	cylinder({ Name = "FuenteAgua", Height = 0.2, Diameter = 17.5, Position = Vector3.new(0, 1.55, 0), Color = Color3.fromRGB(70, 150, 210), Material = Enum.Material.Glass, Transparency = 0.35, CanCollide = false, Reflectance = 0.2 }, village)
+	cylinder({ Name = "Pedestal", Height = 4, Diameter = 2.4, Position = Vector3.new(0, 3, 0), Color = C.Marble, Material = Enum.Material.Marble }, village)
+	cylinder({ Name = "Cuenco", Height = 1, Diameter = 8, Position = Vector3.new(0, 5, 0), Color = C.Marble, Material = Enum.Material.Marble }, village)
+	cylinder({ Name = "AguaCuenco", Height = 0.15, Diameter = 7, Position = Vector3.new(0, 5.55, 0), Color = Color3.fromRGB(70, 150, 210), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false }, village)
+	cylinder({ Name = "Columna", Height = 2.5, Diameter = 1.2, Position = Vector3.new(0, 6.6, 0), Color = C.Marble, Material = Enum.Material.Marble }, village)
+	local spout = deco({ Name = "Chorro", Size = Vector3.new(0.5, 0.5, 0.5), Position = Vector3.new(0, 7.9, 0), Transparency = 1 }, village)
+	emitter(spout, {
+		Color = ColorSequence.new(Color3.fromRGB(200, 235, 255)),
+		Size = NumberSequence.new(0.35, 0.15),
+		Transparency = NumberSequence.new(0.2, 0.8),
+		Lifetime = NumberRange.new(0.9, 1.1),
+		Rate = 120,
+		Speed = NumberRange.new(9, 11),
+		SpreadAngle = Vector2.new(18, 18),
+		Acceleration = Vector3.new(0, -28, 0),
+		LightEmission = 0.3,
+	})
+	local ring = deco({ Name = "Salpicaduras", Size = Vector3.new(7, 0.2, 7), Position = Vector3.new(0, 5.7, 0), Transparency = 1 }, village)
+	emitter(ring, {
+		Color = ColorSequence.new(Color3.fromRGB(220, 240, 255)),
+		Size = NumberSequence.new(0.2, 0),
+		Transparency = NumberSequence.new(0.3, 1),
+		Lifetime = NumberRange.new(0.4, 0.7),
+		Rate = 40,
+		Speed = NumberRange.new(2, 4),
+		Shape = Enum.ParticleEmitterShape.Box,
+		Acceleration = Vector3.new(0, -12, 0),
+	})
+	-- Cristal de Aurora que flota y gira sobre la fuente
+	local crystal = deco({ Name = "CristalAurora", Size = Vector3.new(2, 3.4, 2), CFrame = CFrame.new(0, 11, 0) * CFrame.Angles(0, math.rad(45), 0), Color = Color3.fromRGB(120, 255, 210), Material = Enum.Material.Neon, Transparency = 0.1 }, village)
+	light(crystal, Color3.fromRGB(120, 255, 210), 35, 2)
+	emitter(crystal, {
+		Color = ColorSequence.new(Color3.fromRGB(160, 255, 230), Color3.fromRGB(120, 180, 255)),
+		Size = NumberSequence.new(0.3, 0),
+		Lifetime = NumberRange.new(1.5, 2.5),
+		Rate = 15,
+		Speed = NumberRange.new(1, 3),
+		SpreadAngle = Vector2.new(180, 180),
+		LightEmission = 1,
+	})
+	tagSpin(crystal, 40)
+	tagFloat(crystal, 0.7, 1.5)
 
 	-- Punto de aparición
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Aparicion"
 	spawn.Anchored = true
-	spawn.Size = Vector3.new(8, 1, 8)
-	spawn.Position = Vector3.new(0, 0.5, 22)
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.Position = Vector3.new(0, 0.5, 24)
 	spawn.Material = Enum.Material.Marble
-	spawn.Color = Color3.fromRGB(210, 205, 195)
+	spawn.Color = C.Marble
 	spawn.Neutral = true
 	spawn.Duration = 0 -- sin escudo de aparición
 	spawn.Parent = village
-	local decal = spawn:FindFirstChildOfClass("Decal")
-	if decal then
-		decal:Destroy()
-	end
+	local runeCircle = deco({ Name = "Runa", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 8, 8), CFrame = CFrame.new(0, 1.02, 24) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(120, 255, 210), Material = Enum.Material.Neon, Transparency = 0.6 }, village)
+	tagSpin(runeCircle, 15, "X")
 
-	-- Casas en las diagonales (los caminos van por los ejes)
-	house(Vector3.new(36, 0, 36), 225, Color3.fromRGB(235, 220, 190), Color3.fromRGB(170, 60, 50), village)
-	house(Vector3.new(-36, 0, 36), 135, Color3.fromRGB(220, 230, 240), Color3.fromRGB(60, 90, 150), village)
-	house(Vector3.new(36, 0, -36), 315, Color3.fromRGB(240, 210, 200), Color3.fromRGB(80, 120, 60), village)
-	house(Vector3.new(-36, 0, -36), 45, Color3.fromRGB(230, 225, 200), Color3.fromRGB(130, 80, 50), village)
+	-- Casas
+	house(Vector3.new(34, 0, 34), 225, Color3.fromRGB(240, 225, 195), Color3.fromRGB(165, 60, 50), village)
+	house(Vector3.new(-34, 0, 34), 135, Color3.fromRGB(225, 232, 240), Color3.fromRGB(55, 85, 145), village)
+	house(Vector3.new(34, 0, -34), 315, Color3.fromRGB(242, 215, 200), Color3.fromRGB(75, 115, 60), village)
+	house(Vector3.new(-34, 0, -34), 45, Color3.fromRGB(235, 228, 205), Color3.fromRGB(125, 75, 45), village)
 
-	for _, p in { Vector3.new(14, 0, 14), Vector3.new(-14, 0, 14), Vector3.new(14, 0, -14), Vector3.new(-14, 0, -14), Vector3.new(55, 0, 8), Vector3.new(8, 0, -55), Vector3.new(-55, 0, 8) } do
+	-- Farolas, bancos y árboles en flor
+	for _, p in { Vector3.new(14, 0, 14), Vector3.new(-14, 0, 14), Vector3.new(14, 0, -14), Vector3.new(-14, 0, -14), Vector3.new(58, 0, 9), Vector3.new(9, 0, -58), Vector3.new(-58, 0, 9) } do
 		lamp(p, village)
 	end
-
-	-- Puesto del herrero
-	part({ Name = "Mostrador", Size = Vector3.new(8, 3, 3), Position = Vector3.new(-20, 1.5, -6), Color = Color3.fromRGB(120, 80, 50), Material = Enum.Material.WoodPlanks }, village)
-	part({ Name = "Yunque", Size = Vector3.new(2, 1.2, 1), Position = Vector3.new(-22, 3.6, -6), Color = Color3.fromRGB(50, 50, 55), Material = Enum.Material.Metal }, village)
-	part({ Name = "Toldo", Size = Vector3.new(10, 0.4, 8), CFrame = CFrame.new(-20, 8, -8) * CFrame.Angles(math.rad(-12), 0, 0), Color = Color3.fromRGB(200, 60, 60), Material = Enum.Material.Fabric }, village)
-	for _, x in { -24.5, -15.5 } do
-		part({ Name = "PosteToldo", Size = Vector3.new(0.5, 8, 0.5), Position = Vector3.new(x, 4, -4.5), Color = Color3.fromRGB(100, 70, 45), Material = Enum.Material.Wood }, village)
+	for i = 0, 7 do
+		local a = math.rad(22.5 + i * 45)
+		if i ~= 1 then -- deja libre el lado del punto de aparición
+			bench(Vector3.new(math.cos(a) * 15, 0, math.sin(a) * 15), Vector3.zero, village)
+		end
+	end
+	for _, p in { Vector3.new(50, 0, -20), Vector3.new(-50, 0, -20), Vector3.new(22, 0, 50), Vector3.new(-22, 0, 50) } do
+		blossom(p, 1.05, village)
 	end
 
-	local questPrompt = npc("Capitana Elara", "Misiones", Vector3.new(18, 0, -6), Vector3.new(0, 0, 20), Color3.fromRGB(40, 70, 160), Color3.fromRGB(40, 40, 50), Color3.fromRGB(200, 170, 60), "Hablar")
-	local shopPrompt = npc("Bruno el Herrero", "Tienda", Vector3.new(-20, 0, -9.5), Vector3.new(-20, 0, 20), Color3.fromRGB(120, 60, 40), Color3.fromRGB(60, 50, 40), Color3.fromRGB(60, 60, 60), "Comerciar")
+	-- Muralla baja alrededor con huecos para los caminos
+	for deg = 0, 355, 6 do
+		local near = function(target: number)
+			local diff = math.abs(((deg - target + 180) % 360) - 180)
+			return diff < 9
+		end
+		if not (near(0) or near(180) or near(270)) then
+			local a = math.rad(deg)
+			local p = Vector3.new(math.cos(a) * 63, 0, math.sin(a) * 63)
+			part({ Name = "Muralla", Size = Vector3.new(7, 3.2, 2), CFrame = CFrame.lookAt(p + Vector3.new(0, 1.6, 0), Vector3.new(0, 1.6, 0)), Color = C.Stone, Material = Enum.Material.Cobblestone }, village)
+			if deg % 18 == 0 then
+				part({ Name = "Almena", Size = Vector3.new(2, 1.2, 2.3), CFrame = CFrame.lookAt(p + Vector3.new(0, 3.8, 0), Vector3.new(0, 3.8, 0)), Color = C.Stone, Material = Enum.Material.Cobblestone }, village)
+			end
+		end
+	end
+	-- Estandartes en las puertas
+	for _, g in { { Vector3.new(64, 0, 11), Vector3.new(64, 0, -11) }, { Vector3.new(11, 0, -64), Vector3.new(-11, 0, -64) }, { Vector3.new(-64, 0, 11), Vector3.new(-64, 0, -11) } } do
+		banner(g[1], Color3.fromRGB(40, 80, 170), village)
+		banner(g[2], Color3.fromRGB(40, 80, 170), village)
+	end
+
+	-- Mercado
+	stall(Vector3.new(26, 0, 16), Vector3.zero, Color3.fromRGB(230, 70, 70), Color3.fromRGB(250, 240, 220), { Color3.fromRGB(230, 50, 50), Color3.fromRGB(255, 170, 40), Color3.fromRGB(120, 200, 60), Color3.fromRGB(230, 50, 50), Color3.fromRGB(255, 220, 70) }, village)
+	stall(Vector3.new(-26, 0, 16), Vector3.zero, Color3.fromRGB(60, 120, 220), Color3.fromRGB(250, 240, 220), { Color3.fromRGB(150, 90, 200), Color3.fromRGB(150, 90, 200), Color3.fromRGB(240, 240, 240), Color3.fromRGB(90, 200, 160) }, village)
+
+	-- Herrería de Bruno: mostrador, forja con fuego, yunque y armas
+	part({ Name = "Mostrador", Size = Vector3.new(8, 3, 3), Position = Vector3.new(-20, 1.5, -6), Color = C.WoodLight, Material = Enum.Material.WoodPlanks }, village)
+	part({ Name = "Yunque", Size = Vector3.new(2.2, 1, 1), Position = Vector3.new(-22, 3.5, -6), Color = Color3.fromRGB(50, 50, 55), Material = Enum.Material.Metal, Reflectance = 0.2 }, village)
+	for i = 0, 6 do
+		deco({ Name = "Toldo", Size = Vector3.new(1.5, 0.25, 9), CFrame = CFrame.new(-24.5 + i * 1.5, 8.5, -9) * CFrame.Angles(math.rad(14), 0, 0), Color = i % 2 == 0 and Color3.fromRGB(190, 50, 50) or Color3.fromRGB(60, 50, 45), Material = Enum.Material.Fabric }, village)
+	end
+	for _, x in { -25, -15 } do
+		part({ Name = "PosteToldo", Size = Vector3.new(0.5, 9, 0.5), Position = Vector3.new(x, 4.5, -4.5), Color = C.WoodDark, Material = Enum.Material.Wood }, village)
+	end
+	part({ Name = "Forja", Size = Vector3.new(5, 3.5, 4), Position = Vector3.new(-28, 1.75, -12), Color = Color3.fromRGB(110, 60, 50), Material = Enum.Material.Brick }, village)
+	local embers = deco({ Name = "Brasas", Size = Vector3.new(3.5, 0.3, 2.5), Position = Vector3.new(-28, 3.6, -12), Color = C.Lava, Material = Enum.Material.Neon }, village)
+	local forgeFire = Instance.new("Fire")
+	forgeFire.Size = 4
+	forgeFire.Heat = 9
+	forgeFire.Color = C.Lava
+	forgeFire.SecondaryColor = Color3.fromRGB(255, 230, 120)
+	forgeFire.Parent = embers
+	light(embers, C.Lava, 20, 2.5, true)
+	part({ Name = "Chimenea", Size = Vector3.new(2.5, 10, 2.5), Position = Vector3.new(-28, 8, -13.5), Color = Color3.fromRGB(110, 60, 50), Material = Enum.Material.Brick }, village)
+	-- armero con espadas
+	part({ Name = "Armero", Size = Vector3.new(6, 0.5, 1), Position = Vector3.new(-13, 4.5, -11), Color = C.WoodDark, Material = Enum.Material.Wood }, village)
+	for i = 0, 3 do
+		local colors = { Color3.fromRGB(150, 100, 60), Color3.fromRGB(200, 200, 210), Color3.fromRGB(120, 220, 255), Color3.fromRGB(255, 80, 40) }
+		local blade = deco({ Name = "EspadaExpuesta", Size = Vector3.new(0.25, 4, 0.6), CFrame = CFrame.new(-15.2 + i * 1.5, 3.2, -10.7) * CFrame.Angles(0, 0, math.rad(6)), Color = colors[i + 1], Material = i >= 2 and Enum.Material.Neon or Enum.Material.Metal, Reflectance = 0.2 }, village)
+		if i >= 2 then
+			light(blade, colors[i + 1], 6, 0.8)
+		end
+	end
+	barrel(Vector3.new(-12, 0, -4), village)
+	crate(Vector3.new(-12, 0, -1), 2, village)
+
+	-- NPCs
+	local questPrompt = npc("Capitana Elara", "Misiones", Vector3.new(18, 0, -6), Vector3.new(0, 0, 20), {
+		Shirt = Color3.fromRGB(40, 70, 160),
+		Pants = Color3.fromRGB(40, 40, 50),
+		Hair = Color3.fromRGB(150, 70, 40),
+		Cape = Color3.fromRGB(30, 50, 120),
+		Prop = "Espada",
+	}, "Hablar")
+	local shopPrompt = npc("Bruno el Herrero", "Tienda", Vector3.new(-20, 0, -9.5), Vector3.new(-20, 0, 20), {
+		Shirt = Color3.fromRGB(150, 110, 80),
+		Pants = Color3.fromRGB(60, 50, 40),
+		Beard = Color3.fromRGB(90, 55, 30),
+		Apron = Color3.fromRGB(80, 50, 35),
+		Prop = "Martillo",
+	}, "Comerciar")
 
 	-- Signo de misión flotante sobre la capitana
-	part({ Name = "MarcaMision", Size = Vector3.new(0.6, 2, 0.6), Position = Vector3.new(18, 9.2, -6), Color = Color3.fromRGB(255, 220, 40), Material = Enum.Material.Neon, CanCollide = false, CanQuery = false }, village)
-	part({ Name = "MarcaMisionPunto", Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7), Position = Vector3.new(18, 7.6, -6), Color = Color3.fromRGB(255, 220, 40), Material = Enum.Material.Neon, CanCollide = false, CanQuery = false }, village)
+	local mark = deco({ Name = "MarcaMision", Size = Vector3.new(0.6, 2, 0.6), Position = Vector3.new(18, 10, -6), Color = Color3.fromRGB(255, 215, 40), Material = Enum.Material.Neon }, village)
+	local dot = deco({ Name = "MarcaMisionPunto", Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7), Position = Vector3.new(18, 8.4, -6), Color = Color3.fromRGB(255, 215, 40), Material = Enum.Material.Neon }, village)
+	light(mark, Color3.fromRGB(255, 215, 40), 8, 1)
+	tagFloat(mark, 0.4, 2.5)
+	tagFloat(dot, 0.4, 2.5)
 
-	signpost(Vector3.new(50, 0, -8), Vector3.new(-1, 0, 0), "→ Pradera Esmeralda", village)
-	signpost(Vector3.new(-8, 0, -50), Vector3.new(0, 0, 1), "↑ Bosque Sombrío", village)
-	signpost(Vector3.new(-50, 0, 8), Vector3.new(1, 0, 0), "← Ruinas Olvidadas", village)
+	signpost(Vector3.new(52, 0, -12), Vector3.new(-1, 0, 0), "→ Pradera Esmeralda", village)
+	signpost(Vector3.new(-12, 0, -52), Vector3.new(0, 0, 1), "↑ Bosque Sombrío", village)
+	signpost(Vector3.new(-52, 0, 12), Vector3.new(1, 0, 0), "← Ruinas Olvidadas", village)
 
 	return questPrompt, shopPrompt
 end
 
-local function farFromPath(pos: Vector3): boolean
-	-- evita poner árboles encima de los caminos y de la villa
-	if pos.Magnitude < 70 then
-		return false
+----------------------------------------------------------------------
+-- Pradera Esmeralda
+----------------------------------------------------------------------
+local function windmill(pos: Vector3, parent: Instance)
+	local m = model("Molino", parent)
+	cylinder({ Name = "Torre", Height = 22, Diameter = 10, Position = pos + Vector3.new(0, 11, 0), Color = Color3.fromRGB(230, 220, 200), Material = Enum.Material.Plaster }, m)
+	cylinder({ Name = "Base", Height = 3, Diameter = 11.5, Position = pos + Vector3.new(0, 1.5, 0), Color = C.StoneDark, Material = Enum.Material.Cobblestone }, m)
+	part({ Name = "Tejado", Shape = Enum.PartType.Ball, Size = Vector3.new(11, 11, 11), Position = pos + Vector3.new(0, 22, 0), Color = Color3.fromRGB(150, 60, 45), Material = Enum.Material.Slate }, m)
+	deco({ Name = "Puerta", Size = Vector3.new(3, 5, 0.5), Position = pos + Vector3.new(0, 2.5 + 2, -5), Color = C.WoodDark, Material = Enum.Material.WoodPlanks }, m)
+	local hub = deco({ Name = "Eje", Size = Vector3.new(1.6, 1.6, 2), Position = pos + Vector3.new(0, 20, -6), Color = C.WoodDark, Material = Enum.Material.Wood }, m)
+	tagSpin(hub, 25, "Z")
+	-- las aspas son hijas del eje: el cliente gira todo el modelo de aspas
+	local blades = model("Aspas", m)
+	for i = 0, 3 do
+		local a = i * math.pi / 2
+		local cf = CFrame.new(hub.Position) * CFrame.Angles(0, 0, a)
+		deco({ Name = "Brazo", Size = Vector3.new(0.6, 14, 0.4), CFrame = cf * CFrame.new(0, 7, -0.3), Color = C.WoodDark, Material = Enum.Material.Wood }, blades)
+		deco({ Name = "Vela", Size = Vector3.new(3, 11, 0.15), CFrame = cf * CFrame.new(1.8, 8, -0.4), Color = Color3.fromRGB(240, 235, 220), Material = Enum.Material.Fabric }, blades)
 	end
-	if math.abs(pos.Z) < 10 or math.abs(pos.X) < 10 then
-		return false
-	end
-	return true
+	blades.PrimaryPart = blades:FindFirstChild("Brazo") :: BasePart
+	blades:SetAttribute("Pivot", hub.Position)
+	blades:SetAttribute("Speed", 25)
+	CollectionService:AddTag(blades, "GirarModelo")
 end
 
 local function buildMeadow()
 	local meadow = model("Pradera")
-	for _ = 1, 18 do
-		local pos = Vector3.new(rng:NextNumber(110, 320), 0, rng:NextNumber(-110, 110))
-		if farFromPath(pos) and (pos - Vector3.new(190, 0, 10)).Magnitude > 25 then
-			tree(pos, rng:NextNumber(0.8, 1.3), Color3.fromRGB(85, 170, 70), meadow)
+	for _ = 1, 26 do
+		local p = onGround(rng:NextNumber(100, 340), rng:NextNumber(-130, 130))
+		if isClear(p) and (Vector3.new(p.X, 0, p.Z) - Vector3.new(190, 0, 10)).Magnitude > 28 then
+			oak(p, rng:NextNumber(0.85, 1.35), C.Leaf, meadow)
 		end
 	end
-	local flowerColors = { Color3.fromRGB(255, 120, 160), Color3.fromRGB(255, 230, 90), Color3.fromRGB(180, 140, 255), Color3.new(1, 1, 1) }
-	for _ = 1, 120 do
-		local pos = Vector3.new(rng:NextNumber(100, 320), 0.3, rng:NextNumber(-110, 110))
-		part({ Name = "Flor", Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7), Position = pos, Color = flowerColors[rng:NextInteger(1, #flowerColors)], Material = Enum.Material.SmoothPlastic, CanCollide = false, CanQuery = false }, meadow)
+	for _ = 1, 30 do
+		local p = onGround(rng:NextNumber(95, 340), rng:NextNumber(-130, 130))
+		if isClear(p) then
+			bush(p, rng:NextNumber(0.8, 1.3), C.LeafLight, rng:NextNumber() < 0.4 and Color3.fromRGB(220, 40, 70) or nil, meadow)
+		end
 	end
-	for _ = 1, 10 do
-		rock(Vector3.new(rng:NextNumber(110, 320), 0, rng:NextNumber(-110, 110)), rng:NextNumber(2, 5), meadow)
-	end
-end
-
-local function buildForest()
-	local forest = model("Bosque")
-	for _ = 1, 90 do
-		local pos = Vector3.new(rng:NextNumber(-115, 115), 0, rng:NextNumber(-335, -125))
-		if farFromPath(pos) then
-			if rng:NextNumber() < 0.6 then
-				pineTree(pos, rng:NextNumber(0.9, 1.5), forest)
-			else
-				tree(pos, rng:NextNumber(1, 1.5), Color3.fromRGB(40, 95, 50), forest)
+	local flowerColors = { Color3.fromRGB(255, 110, 160), Color3.fromRGB(255, 230, 90), Color3.fromRGB(180, 140, 255), Color3.new(1, 1, 1), Color3.fromRGB(255, 140, 60) }
+	-- flores en grupos
+	for _ = 1, 30 do
+		local center = Vector3.new(rng:NextNumber(90, 340), 0, rng:NextNumber(-130, 130))
+		local color = flowerColors[rng:NextInteger(1, #flowerColors)]
+		for _ = 1, 7 do
+			local p = onGround(center.X + rng:NextNumber(-4, 4), center.Z + rng:NextNumber(-4, 4))
+			if isClear(p) then
+				flower(p, color, meadow)
 			end
 		end
 	end
-	for _ = 1, 15 do
-		rock(Vector3.new(rng:NextNumber(-110, 110), 0, rng:NextNumber(-330, -130)), rng:NextNumber(3, 7), forest)
+	for _ = 1, 14 do
+		local p = onGround(rng:NextNumber(110, 340), rng:NextNumber(-120, 120))
+		if isClear(p) then
+			rock(p, rng:NextNumber(2.5, 6), rng:NextNumber() < 0.5, meadow)
+		end
 	end
-	-- Setas brillantes
-	for _ = 1, 25 do
-		local pos = Vector3.new(rng:NextNumber(-110, 110), 0, rng:NextNumber(-330, -130))
-		part({ Name = "Pie", Size = Vector3.new(0.4, 1, 0.4), Position = pos + Vector3.new(0, 0.5, 0), Color = Color3.fromRGB(230, 230, 210), CanCollide = false }, forest)
-		local cap = part({ Name = "Seta", Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 0.8, 1.4), Position = pos + Vector3.new(0, 1.1, 0), Color = Color3.fromRGB(110, 200, 255), Material = Enum.Material.Neon, CanCollide = false }, forest)
-		local light = Instance.new("PointLight")
-		light.Range = 8
-		light.Brightness = 0.8
-		light.Color = cap.Color
-		light.Parent = cap
+	windmill(onGround(300, 70), meadow)
+	-- Granja: vallas y almiares
+	fence(onGround(255, 40), onGround(255, 100), meadow)
+	fence(onGround(255, 100), onGround(285, 105), meadow)
+	for _, p in { Vector3.new(270, 0, 50), Vector3.new(276, 0, 62), Vector3.new(266, 0, 70) } do
+		local g = onGround(p.X, p.Z)
+		cylinder({ Name = "Almiar", Height = 3.5, Diameter = 5, Position = g + Vector3.new(0, 1.75, 0), Color = Color3.fromRGB(220, 190, 90), Material = Enum.Material.Grass }, meadow)
+		deco({ Name = "AlmiarTapa", Shape = Enum.PartType.Ball, Size = Vector3.new(5, 3, 5), Position = g + Vector3.new(0, 3.5, 0), Color = Color3.fromRGB(225, 195, 95), Material = Enum.Material.Grass }, meadow)
 	end
+	-- Mariposas y polen (emisores invisibles)
+	for _ = 1, 8 do
+		local p = onGround(rng:NextNumber(110, 320), rng:NextNumber(-110, 110))
+		local holder = deco({ Name = "Mariposas", Size = Vector3.new(30, 4, 30), Position = p + Vector3.new(0, 3, 0), Transparency = 1 }, meadow)
+		emitter(holder, {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 200, 80)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(150, 200, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 150, 200)),
+			}),
+			Size = NumberSequence.new(0.35),
+			Lifetime = NumberRange.new(6, 9),
+			Rate = 1.5,
+			Speed = NumberRange.new(1, 2.5),
+			SpreadAngle = Vector2.new(180, 180),
+			RotSpeed = NumberRange.new(-200, 200),
+			Shape = Enum.ParticleEmitterShape.Box,
+			LightEmission = 0.4,
+			Squash = NumberSequence.new({ NumberSequenceKeypoint.new(0, -1), NumberSequenceKeypoint.new(0.5, 1), NumberSequenceKeypoint.new(1, -1) }),
+		})
+	end
+	-- Muelle en el lago
+	local dock = model("Muelle", meadow)
+	for i = 0, 6 do
+		part({ Name = "Tabla", Size = Vector3.new(5, 0.4, 2), Position = Vector3.new(150, 0.6, -122 - i * 2.1), Color = C.WoodLight, Material = Enum.Material.WoodPlanks }, dock)
+	end
+	for _, x in { 147.8, 152.2 } do
+		for _, z in { -122, -128, -134 } do
+			cylinder({ Name = "Pilote", Height = 4, Diameter = 0.6, Position = Vector3.new(x, -1, z), Color = C.WoodDark, Material = Enum.Material.Wood }, dock)
+		end
+	end
+	signpost(Vector3.new(145, 0, -118), Vector3.new(0, 0, 1), "Lago Espejo", dock)
+end
+
+----------------------------------------------------------------------
+-- Bosque Sombrío
+----------------------------------------------------------------------
+local function buildForest()
+	local forest = model("Bosque")
+	for _ = 1, 140 do
+		local p = onGround(rng:NextNumber(-130, 130), rng:NextNumber(-345, -110))
+		if isClear(p) then
+			if rng:NextNumber() < 0.6 then
+				pine(p, rng:NextNumber(0.9, 1.6), forest)
+			else
+				oak(p, rng:NextNumber(1, 1.6), C.LeafDark, forest)
+			end
+		end
+	end
+	for _ = 1, 40 do
+		local p = onGround(rng:NextNumber(-125, 125), rng:NextNumber(-340, -115))
+		if isClear(p) then
+			bush(p, rng:NextNumber(0.9, 1.4), C.LeafDark, rng:NextNumber() < 0.3 and Color3.fromRGB(90, 60, 200) or nil, forest)
+		end
+	end
+	for _ = 1, 18 do
+		local p = onGround(rng:NextNumber(-120, 120), rng:NextNumber(-335, -120))
+		if isClear(p) then
+			rock(p, rng:NextNumber(3, 8), true, forest)
+		end
+	end
+	for _ = 1, 10 do
+		local p = onGround(rng:NextNumber(-115, 115), rng:NextNumber(-330, -125))
+		if isClear(p) then
+			log(p, rng:NextNumber(8, 14), forest)
+		end
+	end
+	-- Setas brillantes en corros
+	local mushroomColors = { Color3.fromRGB(110, 200, 255), Color3.fromRGB(180, 120, 255), Color3.fromRGB(120, 255, 180) }
+	for _ = 1, 22 do
+		local center = Vector3.new(rng:NextNumber(-115, 115), 0, rng:NextNumber(-330, -125))
+		local color = mushroomColors[rng:NextInteger(1, #mushroomColors)]
+		for _ = 1, rng:NextInteger(2, 4) do
+			local p = onGround(center.X + rng:NextNumber(-2.5, 2.5), center.Z + rng:NextNumber(-2.5, 2.5))
+			if isClear(p) then
+				glowMushroom(p, color, rng:NextNumber(0.7, 1.4), forest)
+			end
+		end
+	end
+	-- Rayos de luz entre los árboles
+	for _ = 1, 10 do
+		local p = onGround(rng:NextNumber(-100, 100), rng:NextNumber(-320, -130))
+		deco({ Name = "RayoDeLuz", Size = Vector3.new(4, 40, 0.2), CFrame = CFrame.new(p + Vector3.new(0, 18, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), math.rad(25)), Color = Color3.fromRGB(255, 245, 200), Material = Enum.Material.Neon, Transparency = 0.93 }, forest)
+	end
+	-- Luciérnagas
+	for _ = 1, 12 do
+		local p = onGround(rng:NextNumber(-110, 110), rng:NextNumber(-325, -125))
+		local holder = deco({ Name = "Luciernagas", Size = Vector3.new(25, 6, 25), Position = p + Vector3.new(0, 4, 0), Transparency = 1 }, forest)
+		emitter(holder, {
+			Color = ColorSequence.new(Color3.fromRGB(220, 255, 120)),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.3), NumberSequenceKeypoint.new(0.8, 0.3), NumberSequenceKeypoint.new(1, 0) }),
+			Lifetime = NumberRange.new(4, 7),
+			Rate = 3,
+			Speed = NumberRange.new(0.3, 1),
+			SpreadAngle = Vector2.new(180, 180),
+			Shape = Enum.ParticleEmitterShape.Box,
+			LightEmission = 1,
+			Brightness = 3,
+		})
+	end
+end
+
+----------------------------------------------------------------------
+-- Ruinas Olvidadas y Guarida del Golem
+----------------------------------------------------------------------
+local function column(pos: Vector3, height: number, fallen: boolean, parent: Instance)
+	local m = model("Columna", parent)
+	if fallen then
+		local cf = CFrame.new(pos + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+		part({ Name = "Fuste", Shape = Enum.PartType.Cylinder, Size = Vector3.new(height, 3, 3), CFrame = cf, Color = C.Marble:Lerp(C.Stone, 0.5), Material = Enum.Material.Marble }, m)
+		deco({ Name = "Musgo", Size = Vector3.new(height * 0.5, 0.3, 2), CFrame = cf * CFrame.new(rng:NextNumber(-2, 2), 1.5, 0), Color = Color3.fromRGB(80, 120, 60), Material = Enum.Material.Grass }, m)
+		return
+	end
+	part({ Name = "Basa", Size = Vector3.new(4, 1, 4), Position = pos + Vector3.new(0, 0.5, 0), Color = C.Stone, Material = Enum.Material.Marble }, m)
+	cylinder({ Name = "Fuste", Height = height, Diameter = 3, Position = pos + Vector3.new(0, 1 + height / 2, 0), Color = C.Marble:Lerp(C.Stone, 0.5), Material = Enum.Material.Marble }, m)
+	if height > 10 then
+		part({ Name = "Capitel", Size = Vector3.new(4, 1.2, 4), Position = pos + Vector3.new(0, 1.6 + height, 0), Color = C.Stone, Material = Enum.Material.Marble }, m)
+	end
+	deco({ Name = "Hiedra", Size = Vector3.new(3.1, height * 0.5, 0.3), Position = pos + Vector3.new(0, 1 + height * 0.3, -1.45), Color = Color3.fromRGB(60, 110, 50), Material = Enum.Material.LeafyGrass }, m)
+end
+
+local function arcaneCrystal(pos: Vector3, scale: number, color: Color3, parent: Instance)
+	local m = model("Cristal", parent)
+	for i = 1, 4 do
+		local h = rng:NextNumber(3, 6) * scale
+		local c = deco({ Name = "Cristal", Size = Vector3.new(1.2 * scale, h, 1.2 * scale), CFrame = CFrame.new(pos + Vector3.new(rng:NextNumber(-1, 1), h / 2 - 0.3, rng:NextNumber(-1, 1))) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)), Color = color, Material = Enum.Material.Neon, Transparency = 0.15 }, m)
+		if i == 1 then
+			light(c, color, 16 * scale, 1.6)
+		end
+	end
+end
+
+local function statue(pos: Vector3, lookAt: Vector3, parent: Instance)
+	local m = model("Estatua", parent)
+	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
+	local stone = Color3.fromRGB(165, 160, 150)
+	part({ Name = "Pedestal", Size = Vector3.new(8, 4, 8), CFrame = cf * CFrame.new(0, 2, 0), Color = C.StoneDark, Material = Enum.Material.Cobblestone }, m)
+	for _, x in { -1, 1 } do
+		part({ Name = "Pierna", Size = Vector3.new(1.8, 5, 2), CFrame = cf * CFrame.new(x, 6.5, 0), Color = stone, Material = Enum.Material.Marble }, m)
+	end
+	part({ Name = "Torso", Size = Vector3.new(4.4, 4.4, 2.4), CFrame = cf * CFrame.new(0, 11.2, 0), Color = stone, Material = Enum.Material.Marble }, m)
+	part({ Name = "Cabeza", Size = Vector3.new(2.4, 2.6, 2.4), CFrame = cf * CFrame.new(0, 14.7, 0), Color = stone, Material = Enum.Material.Marble }, m)
+	part({ Name = "Yelmo", Size = Vector3.new(2.7, 1.4, 2.7), CFrame = cf * CFrame.new(0, 15.6, 0), Color = stone, Material = Enum.Material.Marble }, m)
+	for _, x in { -3, 3 } do
+		part({ Name = "Brazo", Size = Vector3.new(1.6, 4.4, 1.8), CFrame = cf * CFrame.new(x, 11, -0.6) * CFrame.Angles(math.rad(-25), 0, 0), Color = stone, Material = Enum.Material.Marble }, m)
+	end
+	part({ Name = "Espada", Size = Vector3.new(0.6, 11, 1.6), CFrame = cf * CFrame.new(0, 8, -2.8), Color = stone, Material = Enum.Material.Marble }, m)
+	part({ Name = "Guarda", Size = Vector3.new(4.5, 0.8, 0.8), CFrame = cf * CFrame.new(0, 13, -2.8), Color = stone, Material = Enum.Material.Marble }, m)
+	deco({ Name = "Hiedra", Size = Vector3.new(4.6, 3, 0.3), CFrame = cf * CFrame.new(0, 9, -1.3), Color = Color3.fromRGB(60, 110, 50), Material = Enum.Material.LeafyGrass }, m)
 end
 
 local function buildRuins()
 	local ruins = model("Ruinas")
-	local stone = Color3.fromRGB(150, 145, 135)
-	-- Columnas rotas
-	for _ = 1, 22 do
-		local pos = Vector3.new(rng:NextNumber(-310, -130), 0, rng:NextNumber(-90, 90))
-		if farFromPath(pos) then
-			local h = rng:NextNumber(4, 16)
-			part({ Name = "Columna", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 3, 3), CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = stone, Material = Enum.Material.Cobblestone }, ruins)
+	-- Templo en ruinas: dos filas de columnas
+	for i = 0, 5 do
+		for _, z in { -30, 30 } do
+			local p = onGround(-290 + i * 14, z + 45)
+			column(p, rng:NextNumber() < 0.35 and rng:NextNumber(3, 7) or 16, false, ruins)
 		end
 	end
-	-- Muros
-	for _ = 1, 12 do
-		local pos = Vector3.new(rng:NextNumber(-300, -140), 0, rng:NextNumber(-85, 85))
-		if farFromPath(pos) then
+	for _ = 1, 16 do
+		local p = onGround(rng:NextNumber(-320, -140), rng:NextNumber(-100, 100))
+		if isClear(p) then
+			column(p, rng:NextNumber() < 0.5 and rng:NextNumber(4, 10) or rng:NextNumber(10, 18), rng:NextNumber() < 0.3, ruins)
+		end
+	end
+	-- Muros rotos con musgo
+	for _ = 1, 14 do
+		local p = onGround(rng:NextNumber(-310, -145), rng:NextNumber(-90, 90))
+		if isClear(p) then
 			local len = rng:NextNumber(10, 24)
 			local h = rng:NextNumber(3, 9)
-			part({ Name = "Muro", Size = Vector3.new(len, h, 2), CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, rng:NextNumber(0, 3.14), 0), Color = stone, Material = Enum.Material.Brick }, ruins)
+			local cf = CFrame.new(p + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, rng:NextNumber(0, 3.14), 0)
+			part({ Name = "Muro", Size = Vector3.new(len, h, 2.2), CFrame = cf, Color = C.Stone, Material = Enum.Material.Brick }, ruins)
+			deco({ Name = "Musgo", Size = Vector3.new(len * 0.7, 0.4, 2.4), CFrame = cf * CFrame.new(rng:NextNumber(-2, 2), h / 2, 0), Color = Color3.fromRGB(80, 120, 60), Material = Enum.Material.Grass }, ruins)
+			-- escombros
+			for _ = 1, 3 do
+				local s = rng:NextNumber(0.8, 2)
+				part({ Name = "Escombro", Size = Vector3.new(s, s * 0.7, s), CFrame = CFrame.new(p + Vector3.new(rng:NextNumber(-5, 5), s * 0.3, rng:NextNumber(-3, 3))) * CFrame.Angles(rng:NextNumber(0, 1), rng:NextNumber(0, 6), 0), Color = C.Stone, Material = Enum.Material.Brick }, ruins)
+			end
+		end
+	end
+	statue(onGround(-285, 45), Vector3.new(-200, 0, 45), ruins)
+	for _ = 1, 9 do
+		local p = onGround(rng:NextNumber(-310, -150), rng:NextNumber(-90, 90))
+		if isClear(p) then
+			arcaneCrystal(p, rng:NextNumber(0.7, 1.3), C.Arcane, ruins)
 		end
 	end
 	for _ = 1, 10 do
-		torch(Vector3.new(rng:NextNumber(-300, -140), 0, rng:NextNumber(-85, 85)), Color3.fromRGB(150, 120, 255), ruins)
+		local p = onGround(rng:NextNumber(-300, -150), rng:NextNumber(-85, 85))
+		if isClear(p) then
+			torch(p, C.Arcane, ruins)
+		end
 	end
+	for _ = 1, 10 do
+		local p = onGround(rng:NextNumber(-320, -140), rng:NextNumber(-100, 100))
+		if isClear(p) then
+			oak(p, rng:NextNumber(0.9, 1.2), Color3.fromRGB(110, 120, 60), ruins)
+		end
+	end
+
 	-- Arco de entrada a la guarida
 	local arch = Vector3.new(-230, 0, -170)
-	part({ Name = "ArcoI", Size = Vector3.new(4, 20, 4), Position = arch + Vector3.new(-12, 10, 0), Color = Color3.fromRGB(70, 65, 70), Material = Enum.Material.Basalt }, ruins)
-	part({ Name = "ArcoD", Size = Vector3.new(4, 20, 4), Position = arch + Vector3.new(12, 10, 0), Color = Color3.fromRGB(70, 65, 70), Material = Enum.Material.Basalt }, ruins)
-	local top = part({ Name = "ArcoArriba", Size = Vector3.new(28, 4, 4), Position = arch + Vector3.new(0, 22, 0), Color = Color3.fromRGB(70, 65, 70), Material = Enum.Material.Basalt }, ruins)
+	for _, x in { -12, 12 } do
+		part({ Name = "ArcoPilar", Size = Vector3.new(4.5, 22, 4.5), Position = arch + Vector3.new(x, 11, 0), Color = Color3.fromRGB(60, 55, 60), Material = Enum.Material.Basalt }, ruins)
+		torch(arch + Vector3.new(x, 0, 4), C.Lava, ruins)
+	end
+	local top = part({ Name = "ArcoArriba", Size = Vector3.new(30, 4.5, 5), Position = arch + Vector3.new(0, 24, 0), Color = Color3.fromRGB(60, 55, 60), Material = Enum.Material.Basalt }, ruins)
 	signText(top, Enum.NormalId.Back, "GUARIDA DEL GOLEM", Color3.fromRGB(255, 120, 90))
 	signText(top, Enum.NormalId.Front, "GUARIDA DEL GOLEM", Color3.fromRGB(255, 120, 90))
 	signpost(Vector3.new(-215, 0, -140), Vector3.new(0, 0, 1), "¡Peligro! Jefe", ruins)
 
-	-- Arena del jefe: anillo de pilares con fuego
+	-- Arena del jefe
 	local center = Vector3.new(-230, 0, -235)
 	for i = 0, 11 do
 		local a = i / 12 * math.pi * 2
-		local p = center + Vector3.new(math.cos(a) * 48, 0, math.sin(a) * 48)
+		local p = center + Vector3.new(math.cos(a) * 50, 0, math.sin(a) * 50)
 		if math.abs(p.X - center.X) < 10 and p.Z > center.Z then
 			continue -- hueco de entrada
 		end
-		part({ Name = "Pilar", Size = Vector3.new(5, 18, 5), Position = p + Vector3.new(0, 9, 0), Color = Color3.fromRGB(60, 55, 60), Material = Enum.Material.Basalt }, ruins)
-		torch(p + Vector3.new(0, 18, 0), Color3.fromRGB(255, 110, 40), ruins)
+		part({ Name = "Pilar", Size = Vector3.new(5, 18, 5), Position = p + Vector3.new(0, 9, 0), Color = Color3.fromRGB(55, 50, 55), Material = Enum.Material.Basalt }, ruins)
+		deco({ Name = "RunaPilar", Size = Vector3.new(0.6, 10, 0.2), CFrame = CFrame.lookAt(p + Vector3.new(0, 9, 0), center + Vector3.new(0, 9, 0)) * CFrame.new(0, 0, -2.55), Color = C.Lava, Material = Enum.Material.Neon }, ruins)
+		torch(p + Vector3.new(0, 18, 0), C.Lava, ruins)
 	end
+	-- Grietas de lava en el suelo
+	for _ = 1, 26 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local d = rng:NextNumber(8, 42)
+		local p = center + Vector3.new(math.cos(a) * d, 0.08, math.sin(a) * d)
+		local crack = deco({ Name = "Grieta", Size = Vector3.new(rng:NextNumber(4, 10), 0.15, rng:NextNumber(0.4, 1)), CFrame = CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), Color = C.Lava, Material = Enum.Material.Neon }, ruins)
+		if rng:NextNumber() < 0.3 then
+			light(crack, C.Lava, 10, 1.2)
+		end
+	end
+	-- Rocas flotantes alrededor
+	for i = 1, 10 do
+		local a = i / 10 * math.pi * 2
+		local p = center + Vector3.new(math.cos(a) * rng:NextNumber(30, 45), rng:NextNumber(16, 28), math.sin(a) * rng:NextNumber(30, 45))
+		local s = rng:NextNumber(2, 5)
+		local r = deco({ Name = "RocaFlotante", Size = Vector3.new(s, s * 0.8, s), CFrame = CFrame.new(p) * CFrame.Angles(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0), Color = Color3.fromRGB(60, 55, 58), Material = Enum.Material.Basalt }, ruins)
+		tagFloat(r, rng:NextNumber(0.8, 2), rng:NextNumber(0.4, 0.9))
+		tagSpin(r, rng:NextNumber(-12, 12))
+	end
+	-- Huesos
+	for _ = 1, 14 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local p = center + Vector3.new(math.cos(a) * rng:NextNumber(10, 44), 0.3, math.sin(a) * rng:NextNumber(10, 44))
+		deco({ Name = "Hueso", Size = Vector3.new(0.4, 0.4, rng:NextNumber(1.5, 3)), CFrame = CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = Color3.fromRGB(225, 218, 195) }, ruins)
+	end
+	-- Ascuas en el aire
+	local embers = deco({ Name = "Ascuas", Size = Vector3.new(90, 2, 90), Position = center + Vector3.new(0, 1, 0), Transparency = 1 }, ruins)
+	emitter(embers, {
+		Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 60, 20)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.3), NumberSequenceKeypoint.new(1, 0) }),
+		Lifetime = NumberRange.new(4, 7),
+		Rate = 30,
+		Speed = NumberRange.new(2, 5),
+		Shape = Enum.ParticleEmitterShape.Box,
+		EmissionDirection = Enum.NormalId.Top,
+		SpreadAngle = Vector2.new(25, 25),
+		LightEmission = 1,
+		Brightness = 2,
+	})
 end
 
 ----------------------------------------------------------------------
@@ -2275,33 +3226,54 @@ end
 ----------------------------------------------------------------------
 local function setupLighting()
 	Lighting.ClockTime = 9
-	Lighting.Brightness = 2.5
-	Lighting.Ambient = Color3.fromRGB(70, 70, 90)
-	Lighting.OutdoorAmbient = Color3.fromRGB(120, 120, 140)
-	Lighting.EnvironmentDiffuseScale = 0.5
-	Lighting.EnvironmentSpecularScale = 0.5
+	Lighting.Brightness = 3
+	Lighting.Ambient = Color3.fromRGB(60, 60, 80)
+	Lighting.OutdoorAmbient = Color3.fromRGB(115, 115, 135)
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 1
 	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.15
+	Lighting.GeographicLatitude = 35
 
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	atmosphere.Density = 0.3
-	atmosphere.Haze = 1.2
+	atmosphere.Density = 0.32
+	atmosphere.Offset = 0.2
+	atmosphere.Haze = 1.4
+	atmosphere.Glare = 0.6
 	atmosphere.Color = Color3.fromRGB(200, 215, 240)
-	atmosphere.Decay = Color3.fromRGB(110, 120, 160)
+	atmosphere.Decay = Color3.fromRGB(110, 120, 170)
 	atmosphere.Parent = Lighting
 
-	if not Lighting:FindFirstChildOfClass("Sky") then
-		Instance.new("Sky").Parent = Lighting
+	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+	sky.SunAngularSize = 14
+	sky.MoonAngularSize = 9
+	sky.StarCount = 3000
+	sky.Parent = Lighting
+
+	local clouds = workspace:FindFirstChildOfClass("Terrain") and workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if workspace:FindFirstChildOfClass("Terrain") and not clouds then
+		local c = Instance.new("Clouds")
+		c.Cover = 0.55
+		c.Density = 0.6
+		c.Color = Color3.fromRGB(245, 245, 255)
+		c.Parent = workspace.Terrain
 	end
 
 	local bloom = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect")
-	bloom.Intensity = 0.6
-	bloom.Size = 30
-	bloom.Threshold = 1.6
+	bloom.Intensity = 0.7
+	bloom.Size = 32
+	bloom.Threshold = 1.4
 	bloom.Parent = Lighting
 
+	local rays = Lighting:FindFirstChildOfClass("SunRaysEffect") or Instance.new("SunRaysEffect")
+	rays.Intensity = 0.08
+	rays.Spread = 0.6
+	rays.Parent = Lighting
+
 	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect") or Instance.new("ColorCorrectionEffect")
-	cc.Saturation = 0.15
-	cc.Contrast = 0.05
+	cc.Saturation = 0.18
+	cc.Contrast = 0.08
+	cc.Brightness = 0.02
 	cc.Parent = Lighting
 
 	-- Un día completo dura 20 minutos
@@ -2371,6 +3343,8 @@ local Hud = require(script.Hud)
 local ShopUI = require(script.ShopUI)
 local DialogUI = require(script.DialogUI)
 local Effects = require(script.Effects)
+local Ambience = require(script.Ambience)
+local EnemyAnimator = require(script.EnemyAnimator)
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -2399,6 +3373,8 @@ menus.Parent = player:WaitForChild("PlayerGui")
 ShopUI.Start(menus)
 DialogUI.Start(menus)
 Effects.Start()
+Ambience.Start()
+task.spawn(EnemyAnimator.Start)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
@@ -2418,6 +3394,343 @@ Hud.Notify("¡Bienvenido a Aurora! Habla con la Capitana Elara (tecla F) para em
 ]]></string>
         </Properties>
         <Item class="ModuleScript" referent="16">
+          <Properties>
+            <string name="Name">Ambience</string>
+            <string name="Source"><![CDATA[-- Ambience: el "ambiente" de cada zona en el ordenador del jugador.
+--  * Niebla, color del aire y tono de imagen distintos en cada zona.
+--  * Partículas alrededor de la cámara (polen, hojas, polvo, ascuas).
+--  * Anima las piezas etiquetadas "Girar", "Flotar" y "GirarModelo".
+--  * Temblor de cámara (golpes, ataque del jefe).
+
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local player = Players.LocalPlayer
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local Ambience = {}
+
+----------------------------------------------------------------------
+-- Ajustes de cada zona
+----------------------------------------------------------------------
+type Preset = {
+	Density: number,
+	Haze: number,
+	Color: Color3,
+	Decay: Color3,
+	Tint: Color3,
+	Saturation: number,
+	Contrast: number,
+	Particles: { string },
+}
+
+local PRESETS: { [string]: Preset } = {
+	Abierto = { Density = 0.3, Haze = 1.3, Color = Color3.fromRGB(200, 215, 240), Decay = Color3.fromRGB(110, 120, 170), Tint = Color3.fromRGB(255, 252, 245), Saturation = 0, Contrast = 0, Particles = { "Polen" } },
+	Villa = { Density = 0.28, Haze = 1.2, Color = Color3.fromRGB(205, 215, 240), Decay = Color3.fromRGB(120, 125, 170), Tint = Color3.fromRGB(255, 248, 238), Saturation = 0.05, Contrast = 0, Particles = { "Polen" } },
+	Pradera = { Density = 0.26, Haze = 1, Color = Color3.fromRGB(215, 228, 245), Decay = Color3.fromRGB(120, 140, 180), Tint = Color3.fromRGB(255, 252, 235), Saturation = 0.1, Contrast = 0, Particles = { "Polen" } },
+	Bosque = { Density = 0.5, Haze = 2.6, Color = Color3.fromRGB(150, 190, 160), Decay = Color3.fromRGB(55, 90, 70), Tint = Color3.fromRGB(220, 245, 225), Saturation = 0.05, Contrast = 0.05, Particles = { "Hojas", "Esporas" } },
+	Ruinas = { Density = 0.42, Haze = 2.1, Color = Color3.fromRGB(195, 175, 225), Decay = Color3.fromRGB(100, 80, 140), Tint = Color3.fromRGB(242, 232, 255), Saturation = -0.05, Contrast = 0.08, Particles = { "Polvo" } },
+	Arena = { Density = 0.52, Haze = 2.6, Color = Color3.fromRGB(235, 150, 110), Decay = Color3.fromRGB(140, 55, 35), Tint = Color3.fromRGB(255, 222, 200), Saturation = 0.05, Contrast = 0.15, Particles = { "Ascuas" } },
+}
+
+local atmosphere: Atmosphere?
+local zoneCC: ColorCorrectionEffect
+local emitters: { [string]: ParticleEmitter } = {}
+local cameraPart: Part
+
+local function applyPreset(name: string)
+	local preset = PRESETS[name] or PRESETS.Abierto
+	local info = TweenInfo.new(2.5, Enum.EasingStyle.Sine)
+	if atmosphere then
+		TweenService:Create(atmosphere, info, {
+			Density = preset.Density,
+			Haze = preset.Haze,
+			Color = preset.Color,
+			Decay = preset.Decay,
+		}):Play()
+	end
+	TweenService:Create(zoneCC, info, {
+		TintColor = preset.Tint,
+		Saturation = preset.Saturation,
+		Contrast = preset.Contrast,
+	}):Play()
+	for key, e in emitters do
+		e.Enabled = table.find(preset.Particles, key) ~= nil
+	end
+end
+
+----------------------------------------------------------------------
+-- Partículas que siguen a la cámara
+----------------------------------------------------------------------
+local function makeEmitter(name: string, props: { [string]: any })
+	local e = Instance.new("ParticleEmitter")
+	e.Name = name
+	e.Enabled = false
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.LockedToPart = false
+	for k, v in props do
+		(e :: any)[k] = v
+	end
+	e.Parent = cameraPart
+	emitters[name] = e
+end
+
+local function buildCameraParticles()
+	cameraPart = Instance.new("Part")
+	cameraPart.Name = "ParticulasCamara"
+	cameraPart.Anchored = true
+	cameraPart.CanCollide = false
+	cameraPart.CanQuery = false
+	cameraPart.CanTouch = false
+	cameraPart.Transparency = 1
+	cameraPart.Size = Vector3.new(80, 30, 80)
+	cameraPart.Parent = Workspace
+
+	makeEmitter("Polen", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 250, 210)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.12), NumberSequenceKeypoint.new(0.8, 0.12), NumberSequenceKeypoint.new(1, 0) }),
+		Lifetime = NumberRange.new(6, 10),
+		Rate = 25,
+		Speed = NumberRange.new(0.3, 1),
+		SpreadAngle = Vector2.new(180, 180),
+		LightEmission = 0.8,
+		Acceleration = Vector3.new(0.4, 0.1, 0.2),
+	})
+	makeEmitter("Hojas", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(200, 120, 40)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(110, 150, 50)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(180, 70, 40)),
+		}),
+		Size = NumberSequence.new(0.35),
+		Lifetime = NumberRange.new(7, 10),
+		Rate = 14,
+		Speed = NumberRange.new(0.5, 1.5),
+		EmissionDirection = Enum.NormalId.Bottom,
+		SpreadAngle = Vector2.new(40, 40),
+		Acceleration = Vector3.new(0.8, -1.2, 0.4),
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-120, 120),
+		Squash = NumberSequence.new({ NumberSequenceKeypoint.new(0, -0.6), NumberSequenceKeypoint.new(0.5, 0.6), NumberSequenceKeypoint.new(1, -0.6) }),
+	})
+	makeEmitter("Esporas", {
+		Color = ColorSequence.new(Color3.fromRGB(170, 255, 200)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.15), NumberSequenceKeypoint.new(1, 0) }),
+		Lifetime = NumberRange.new(5, 8),
+		Rate = 18,
+		Speed = NumberRange.new(0.2, 0.6),
+		SpreadAngle = Vector2.new(180, 180),
+		LightEmission = 1,
+		Brightness = 2,
+	})
+	makeEmitter("Polvo", {
+		Color = ColorSequence.new(Color3.fromRGB(210, 195, 230)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.15), NumberSequenceKeypoint.new(1, 0) }),
+		Transparency = NumberSequence.new(0.3, 1),
+		Lifetime = NumberRange.new(6, 9),
+		Rate = 30,
+		Speed = NumberRange.new(0.2, 0.8),
+		SpreadAngle = Vector2.new(180, 180),
+		LightEmission = 0.5,
+		Acceleration = Vector3.new(0.6, 0, 0),
+	})
+	makeEmitter("Ascuas", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 210, 90), Color3.fromRGB(255, 70, 20)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.25), NumberSequenceKeypoint.new(1, 0) }),
+		Lifetime = NumberRange.new(3, 6),
+		Rate = 40,
+		Speed = NumberRange.new(1, 3),
+		EmissionDirection = Enum.NormalId.Top,
+		SpreadAngle = Vector2.new(30, 30),
+		LightEmission = 1,
+		Brightness = 2,
+		Acceleration = Vector3.new(0, 2, 0),
+	})
+end
+
+----------------------------------------------------------------------
+-- Piezas que giran y flotan
+----------------------------------------------------------------------
+type Animated = { Base: CFrame, Phase: number }
+local animatedParts: { [BasePart]: Animated } = {}
+local spinningModels: { [Model]: { Base: CFrame, Pivot: Vector3 } } = {}
+
+local function trackPart(instance: Instance)
+	if instance:IsA("BasePart") and not animatedParts[instance] then
+		animatedParts[instance] = { Base = instance.CFrame, Phase = math.random() * 10 }
+	end
+end
+
+local function trackModel(instance: Instance)
+	if instance:IsA("Model") and not spinningModels[instance] then
+		spinningModels[instance] = { Base = instance:GetPivot(), Pivot = instance:GetAttribute("Pivot") or instance:GetPivot().Position }
+	end
+end
+
+local function axisRotation(axis: string?, angle: number): CFrame
+	if axis == "X" then
+		return CFrame.Angles(angle, 0, 0)
+	elseif axis == "Z" then
+		return CFrame.Angles(0, 0, angle)
+	end
+	return CFrame.Angles(0, angle, 0)
+end
+
+local function updateAnimated(now: number, camPos: Vector3)
+	for p, data in animatedParts do
+		if not p.Parent then
+			animatedParts[p] = nil
+			continue
+		end
+		if (data.Base.Position - camPos).Magnitude > 250 then
+			continue
+		end
+		local cf = data.Base
+		if CollectionService:HasTag(p, "Flotar") then
+			local amp = p:GetAttribute("Amplitude") or 0.5
+			local spd = p:GetAttribute("FloatSpeed") or 1
+			cf = CFrame.new(0, math.sin(now * spd + data.Phase) * amp, 0) * cf
+		end
+		if CollectionService:HasTag(p, "Girar") then
+			local deg = p:GetAttribute("Speed") or 30
+			cf = cf * axisRotation(p:GetAttribute("Axis"), math.rad(deg) * now)
+		end
+		p.CFrame = cf
+	end
+	for m, data in spinningModels do
+		if not m.Parent then
+			spinningModels[m] = nil
+			continue
+		end
+		if (data.Pivot - camPos).Magnitude > 300 then
+			continue
+		end
+		local deg = m:GetAttribute("Speed") or 25
+		local rotation = CFrame.new(data.Pivot) * CFrame.Angles(0, 0, math.rad(deg) * now) * CFrame.new(-data.Pivot)
+		m:PivotTo(rotation * data.Base)
+	end
+end
+
+----------------------------------------------------------------------
+-- Temblor de cámara
+----------------------------------------------------------------------
+local trauma = 0
+
+function Ambience.Shake(amount: number)
+	trauma = math.clamp(trauma + amount, 0, 1)
+end
+
+----------------------------------------------------------------------
+function Ambience.Start()
+	atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if not atmosphere then
+		task.spawn(function()
+			atmosphere = Lighting:WaitForChild("Atmosphere", 20) :: Atmosphere?
+		end)
+	end
+
+	zoneCC = Instance.new("ColorCorrectionEffect")
+	zoneCC.Name = "TonoZona"
+	zoneCC.Parent = Lighting
+
+	local dof = Instance.new("DepthOfFieldEffect")
+	dof.Name = "Profundidad"
+	dof.FarIntensity = 0.15
+	dof.FocusDistance = 40
+	dof.InFocusRadius = 70
+	dof.NearIntensity = 0
+	dof.Parent = Lighting
+
+	buildCameraParticles()
+
+	for _, tag in { "Girar", "Flotar" } do
+		for _, inst in CollectionService:GetTagged(tag) do
+			trackPart(inst)
+		end
+		CollectionService:GetInstanceAddedSignal(tag):Connect(trackPart)
+	end
+	for _, inst in CollectionService:GetTagged("GirarModelo") do
+		trackModel(inst)
+	end
+	CollectionService:GetInstanceAddedSignal("GirarModelo"):Connect(trackModel)
+
+	-- Bucle de animación + partículas pegadas a la cámara
+	RunService.RenderStepped:Connect(function()
+		local camera = Workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local camPos = camera.CFrame.Position
+		cameraPart.CFrame = CFrame.new(camPos + Vector3.new(0, 4, 0))
+		updateAnimated(os.clock(), camPos)
+	end)
+
+	-- Temblor: se aplica justo después de que Roblox coloque la cámara
+	RunService:BindToRenderStep("TemblorCamara", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		if trauma <= 0 then
+			return
+		end
+		local camera = Workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local t = os.clock() * 25
+		local s = trauma * trauma
+		local rx = math.noise(t, 0.1) * 0.05 * s
+		local ry = math.noise(0.2, t) * 0.05 * s
+		local rz = math.noise(t, t * 0.5) * 0.04 * s
+		camera.CFrame *= CFrame.Angles(rx, ry, rz)
+		trauma = math.max(0, trauma - dt * 1.6)
+	end)
+
+	Remotes.CameraShake.OnClientEvent:Connect(function(position: any, strength: any)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if typeof(position) ~= "Vector3" or type(strength) ~= "number" or not root then
+			return
+		end
+		local falloff = math.clamp(1 - (root.Position - position).Magnitude / 90, 0, 1)
+		Ambience.Shake(strength * falloff)
+	end)
+
+	-- Detecta la zona y cambia el ambiente
+	task.spawn(function()
+		local current = ""
+		applyPreset("Villa")
+		while true do
+			task.wait(0.5)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				local pos = Vector3.new(root.Position.X, 0, root.Position.Z)
+				local found = "Abierto"
+				for _, zone in Config.Zones do
+					if (pos - zone.Center).Magnitude <= zone.Radius then
+						found = zone.Id
+						break
+					end
+				end
+				if found ~= current then
+					current = found
+					applyPreset(found)
+				end
+			end
+		end
+	end)
+end
+
+return Ambience
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="17">
           <Properties>
             <string name="Name">DialogUI</string>
             <string name="Source"><![CDATA[-- DialogUI: cuadro de diálogo de los NPCs (misiones).
@@ -2531,23 +3844,81 @@ return DialogUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="17">
+        <Item class="ModuleScript" referent="18">
           <Properties>
             <string name="Name">Effects</string>
             <string name="Source"><![CDATA[-- Effects: números de daño que flotan sobre los golpes.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Ambience = require(script.Parent.Ambience)
+local player = Players.LocalPlayer
 
 local Effects = {}
 
 local folder: Folder
 
-local function popup(position: any, amount: any, crit: any, onPlayer: any)
+-- Chispas del golpe
+local function sparks(position: Vector3, crit: boolean)
+	local holder = Instance.new("Part")
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.one
+	holder.Position = position - Vector3.new(0, 1, 0)
+	holder.Parent = folder
+
+	local e = Instance.new("ParticleEmitter")
+	e.Color = crit and ColorSequence.new(Color3.fromRGB(255, 240, 120), Color3.fromRGB(255, 120, 40)) or ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 220, 150))
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, crit and 0.5 or 0.35), NumberSequenceKeypoint.new(1, 0) })
+	e.Lifetime = NumberRange.new(0.15, 0.35)
+	e.Speed = NumberRange.new(crit and 25 or 15, crit and 45 or 30)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Squash = NumberSequence.new(-1.5)
+	e.Rate = 0
+	e.Parent = holder
+	e:Emit(crit and 30 or 14)
+
+	-- destello en forma de anillo
+	local ring = Instance.new("ParticleEmitter")
+	ring.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	ring.LightEmission = 1
+	ring.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, crit and 5 or 3) })
+	ring.Transparency = NumberSequence.new(0, 1)
+	ring.Lifetime = NumberRange.new(0.18)
+	ring.Speed = NumberRange.new(0)
+	ring.Rate = 0
+	ring.Parent = holder
+	ring:Emit(1)
+
+	local flash = Instance.new("PointLight")
+	flash.Color = Color3.fromRGB(255, 230, 180)
+	flash.Range = crit and 14 or 8
+	flash.Brightness = 3
+	flash.Parent = holder
+	task.delay(0.08, function()
+		flash:Destroy()
+	end)
+	task.delay(0.6, function()
+		holder:Destroy()
+	end)
+end
+
+local function popup(position: any, amount: any, crit: any, onPlayer: any, attackerId: any)
 	if typeof(position) ~= "Vector3" or type(amount) ~= "number" then
 		return
+	end
+	if not onPlayer then
+		sparks(position, crit == true)
+		if attackerId == player.UserId then
+			Ambience.Shake(crit and 0.35 or 0.18)
+		end
 	end
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
@@ -2604,7 +3975,259 @@ return Effects
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="18">
+        <Item class="ModuleScript" referent="19">
+          <Properties>
+            <string name="Name">EnemyAnimator</string>
+            <string name="Source"><![CDATA[-- EnemyAnimator: anima a los enemigos en el ordenador de cada jugador.
+-- El servidor solo mueve la caja de cada enemigo; aquí se mueven las
+-- patas, brazos, colas y cabezas para que anden, respiren y ataquen,
+-- sin gastar red. También hace la explosión de partículas al morir.
+
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local EnemyAnimator = {}
+
+type Joint = {
+	Part: BasePart,
+	Weld: Weld,
+	Base: CFrame,
+	Pivot: Vector3,
+	Anim: string,
+	Mesh: SpecialMesh?,
+	BaseScale: Vector3?,
+}
+
+type Record = {
+	Model: Model,
+	Root: BasePart,
+	Kind: string,
+	LastPos: Vector3,
+	Speed: number,
+	Phase: number,
+	Joints: { Joint },
+	Color: Color3,
+}
+
+local records: { [Model]: Record } = {}
+
+local function burst(position: Vector3, color: Color3, big: boolean)
+	local holder = Instance.new("Part")
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.one
+	holder.Position = position
+	holder.Parent = Workspace
+
+	local pieces = Instance.new("ParticleEmitter")
+	pieces.Color = ColorSequence.new(color)
+	pieces.Size = NumberSequence.new(big and 1.2 or 0.6, 0)
+	pieces.Lifetime = NumberRange.new(0.6, 1.2)
+	pieces.Speed = NumberRange.new(big and 20 or 10, big and 40 or 20)
+	pieces.SpreadAngle = Vector2.new(180, 180)
+	pieces.Acceleration = Vector3.new(0, -30, 0)
+	pieces.RotSpeed = NumberRange.new(-300, 300)
+	pieces.Rate = 0
+	pieces.Parent = holder
+	pieces:Emit(big and 120 or 35)
+
+	local magic = Instance.new("ParticleEmitter")
+	magic.Color = ColorSequence.new(Color3.fromRGB(255, 255, 220), Color3.fromRGB(255, 200, 90))
+	magic.LightEmission = 1
+	magic.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
+	magic.Lifetime = NumberRange.new(0.8, 1.5)
+	magic.Speed = NumberRange.new(3, 8)
+	magic.SpreadAngle = Vector2.new(180, 180)
+	magic.Acceleration = Vector3.new(0, 6, 0)
+	magic.Rate = 0
+	magic.Parent = holder
+	magic:Emit(big and 80 or 25)
+
+	local flash = Instance.new("PointLight")
+	flash.Color = Color3.fromRGB(255, 230, 160)
+	flash.Range = big and 40 or 16
+	flash.Brightness = 4
+	flash.Parent = holder
+	task.spawn(function()
+		for i = 1, 10 do
+			flash.Brightness = 4 * (1 - i / 10)
+			task.wait(1 / 30)
+		end
+	end)
+	task.delay(2, function()
+		holder:Destroy()
+	end)
+end
+
+local function setup(model: Model)
+	if records[model] then
+		return
+	end
+	local root = model:WaitForChild("HitBox", 5) :: BasePart?
+	if not root or not model.Parent then
+		return
+	end
+	task.wait(0.1) -- deja que lleguen todas las piezas
+
+	local record: Record = {
+		Model = model,
+		Root = root,
+		Kind = model:GetAttribute("EnemyKind") or "",
+		LastPos = root.Position,
+		Speed = 0,
+		Phase = math.random() * 10,
+		Joints = {},
+		Color = Color3.new(1, 1, 1),
+	}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d.Name == "Cuerpo" then
+				record.Color = d.Color
+			end
+			local anim = d:GetAttribute("Anim")
+			local weld = d:FindFirstChild("Union")
+			if anim and weld and weld:IsA("Weld") then
+				local mesh = d:FindFirstChildOfClass("SpecialMesh")
+				table.insert(record.Joints, {
+					Part = d,
+					Weld = weld,
+					Base = weld.C0,
+					Pivot = d:GetAttribute("Pivot") or Vector3.zero,
+					Anim = anim,
+					Mesh = mesh,
+					BaseScale = mesh and mesh.Scale or nil,
+				})
+			end
+		end
+	end
+	records[model] = record
+
+	model:GetAttributeChangedSignal("Dead"):Connect(function()
+		if model:GetAttribute("Dead") then
+			burst(root.Position, record.Color, record.Kind == "Golem" or record.Kind == "SlimeRey")
+		end
+	end)
+end
+
+local function wave(t: number): number
+	return math.sin(t)
+end
+
+local function animate(record: Record, dt: number, now: number, serverNow: number)
+	local root = record.Root
+	local pos = root.Position
+	local flatDelta = Vector3.new(pos.X - record.LastPos.X, 0, pos.Z - record.LastPos.Z)
+	record.LastPos = pos
+	local speed = dt > 0 and flatDelta.Magnitude / dt or 0
+	record.Speed += (speed - record.Speed) * math.min(1, dt * 8)
+	local moving = math.clamp(record.Speed / 8, 0, 1)
+	record.Phase += dt * (3 + record.Speed * 0.55)
+	local phase = record.Phase
+
+	local attackT = serverNow - (record.Model:GetAttribute("AttackAt") or -100)
+	local slamT = serverNow - (record.Model:GetAttribute("SlamAt") or -100)
+	local isGolem = record.Kind == "Golem"
+
+	for _, joint in record.Joints do
+		local rot = CFrame.identity
+		local anim = joint.Anim
+		if anim == "LegA" or anim == "LegB" then
+			local offset = anim == "LegA" and 0 or math.pi
+			rot = CFrame.Angles(wave(phase + offset) * 0.65 * moving, 0, 0)
+		elseif anim == "ArmA" or anim == "ArmB" then
+			local offset = anim == "ArmA" and math.pi or 0
+			local a = wave(phase + offset) * 0.45 * moving + wave(now * 1.6) * 0.04
+			if isGolem then
+				if slamT >= 0 and slamT < 1 then
+					a = -2.8 * math.sin(math.min(slamT / 0.8, 1) * math.pi / 2) -- brazos arriba
+				elseif slamT >= 1 and slamT < 1.3 then
+					a = -2.8 + (slamT - 1) / 0.3 * 3.4 -- golpe al suelo
+				elseif attackT >= 0 and attackT < 0.6 then
+					a = -1.6 * math.sin(attackT / 0.6 * math.pi)
+				end
+			elseif anim == "ArmB" and attackT >= 0 and attackT < 0.4 then
+				a = -0.8 * math.sin(attackT / 0.4 * math.pi) -- levanta el escudo
+			end
+			rot = CFrame.Angles(a, 0, 0)
+		elseif anim == "ArmAttack" then
+			local a = wave(phase) * 0.45 * moving
+			if attackT >= 0 and attackT < 0.5 then
+				if attackT < 0.18 then
+					a = -2.4 * (attackT / 0.18) -- prepara el golpe
+				else
+					a = -2.4 + ((attackT - 0.18) / 0.32) * 3.2 -- tajo
+				end
+			end
+			rot = CFrame.Angles(a, 0, 0)
+		elseif anim == "Tail" then
+			rot = CFrame.Angles(0, wave(now * (5 + 6 * moving)) * 0.45, 0)
+		elseif anim == "Head" then
+			local pitch = wave(now * 1.7) * 0.06
+			if attackT >= 0 and attackT < 0.35 then
+				pitch -= 0.5 * math.sin(attackT / 0.35 * math.pi) -- mordisco / cabezazo
+			end
+			rot = CFrame.Angles(pitch, wave(now * 0.6 + phase * 0.05) * 0.18, 0)
+		elseif anim == "Cape" then
+			rot = CFrame.Angles(0.12 + 0.35 * moving + wave(now * 4) * 0.06, 0, 0)
+		elseif anim == "Squash" and joint.Mesh and joint.BaseScale then
+			local s = wave(phase * 1.15) * 0.14 * moving + wave(now * 3) * 0.04
+			if attackT >= 0 and attackT < 0.3 then
+				s += 0.25 * math.sin(attackT / 0.3 * math.pi)
+			end
+			joint.Mesh.Scale = joint.BaseScale * Vector3.new(1 + s, 1 - s, 1 + s)
+			continue
+		elseif anim == "Pulse" then
+			joint.Part.Transparency = 0.2 + (wave(now * 3) * 0.5 + 0.5) * 0.35
+			continue
+		end
+		joint.Weld.C0 = joint.Base * CFrame.new(joint.Pivot) * rot * CFrame.new(-joint.Pivot)
+	end
+end
+
+function EnemyAnimator.Start()
+	local folder = Workspace:WaitForChild("Enemigos")
+	for _, child in folder:GetChildren() do
+		if child:IsA("Model") then
+			task.spawn(setup, child)
+		end
+	end
+	folder.ChildAdded:Connect(function(child)
+		if child:IsA("Model") then
+			setup(child)
+		end
+	end)
+	folder.ChildRemoved:Connect(function(child)
+		records[child :: Model] = nil
+	end)
+
+	RunService.RenderStepped:Connect(function(dt)
+		local camera = Workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local camPos = camera.CFrame.Position
+		local now = os.clock()
+		local serverNow = Workspace:GetServerTimeNow()
+		for model, record in records do
+			if not model.Parent then
+				records[model] = nil
+			elseif (record.Root.Position - camPos).Magnitude < 180 then
+				animate(record, dt, now, serverNow)
+			else
+				record.LastPos = record.Root.Position
+			end
+		end
+	end)
+end
+
+return EnemyAnimator
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="20">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[-- Hud: vida, experiencia, oro, misión actual, botones de habilidad,
@@ -2617,6 +4240,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local UI = require(script.Parent.UI)
+local Ambience = require(script.Parent.Ambience)
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -2723,7 +4347,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		BackgroundColor3 = UI.Colors.Panel,
 		BackgroundTransparency = 0.15,
 		Parent = gui,
-	}, { UI.corner(10), UI.stroke(), UI.padding(10) })
+	}, { UI.corner(10), UI.stroke(Color3.fromRGB(200, 170, 90), 1.5), UI.padding(10), UI.panelGradient() })
 
 	local nameLabel = UI.label({
 		Size = UDim2.new(1, 0, 0, 22),
@@ -2776,7 +4400,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		BackgroundColor3 = UI.Colors.Panel,
 		BackgroundTransparency = 0.2,
 		Parent = gui,
-	}, { UI.corner(10), UI.stroke(Color3.fromRGB(200, 170, 70)), UI.padding(10) })
+	}, { UI.corner(10), UI.stroke(Color3.fromRGB(200, 170, 70)), UI.padding(10), UI.panelGradient() })
 	local questTitle = UI.label({
 		Size = UDim2.new(1, 0, 0, 20),
 		TextColor3 = UI.Colors.Gold,
@@ -2851,6 +4475,47 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		}),
 	})
 
+	-- Viñeta roja que late cuando queda poca vida (cuatro bordes con degradado)
+	local vignette = UI.new("Frame", {
+		Name = "VidaBaja",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 0,
+		Parent = gui,
+	})
+	for _, edge in {
+		{ UDim2.new(1, 0, 0.25, 0), UDim2.fromScale(0, 0), 90 },
+		{ UDim2.new(1, 0, 0.25, 0), UDim2.fromScale(0, 0.75), 270 },
+		{ UDim2.new(0.2, 0, 1, 0), UDim2.fromScale(0, 0), 0 },
+		{ UDim2.new(0.2, 0, 1, 0), UDim2.fromScale(0.8, 0), 180 },
+	} do
+		UI.new("Frame", {
+			Size = edge[1],
+			Position = edge[2],
+			BackgroundColor3 = Color3.fromRGB(200, 0, 0),
+			BorderSizePixel = 0,
+			Parent = vignette,
+		}, {
+			UI.new("UIGradient", {
+				Rotation = edge[3],
+				Transparency = NumberSequence.new(0.35, 1),
+			}),
+		})
+	end
+	local lowHealth = false
+	RunService.RenderStepped:Connect(function()
+		vignette.Visible = lowHealth
+		if lowHealth then
+			local pulse = (math.sin(os.clock() * 5) + 1) / 2
+			for _, f in vignette:GetChildren() do
+				if f:IsA("Frame") then
+					f.BackgroundTransparency = 0.1 + pulse * 0.4
+				end
+			end
+		end
+	end)
+
 	-- Destello rojo al recibir daño
 	local hurt = UI.new("Frame", {
 		Size = UDim2.fromScale(1, 1),
@@ -2869,7 +4534,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		local xp = player:GetAttribute("XP") or 0
 		local xpNext = player:GetAttribute("XPNext") or 1
 		levelLabel.Text = "Nivel " .. level
-		xpFill.Size = UDim2.fromScale(math.clamp(xp / xpNext, 0, 1), 1)
+		UI.setBar(xpFill, xp / xpNext)
 		xpText.Text = string.format("XP %d / %d", xp, xpNext)
 		goldLabel.Text = "Oro: " .. (player:GetAttribute("Gold") or 0)
 		potionLabel.Text = "Pociones: " .. (player:GetAttribute("Potions") or 0)
@@ -2910,11 +4575,14 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 		local last = humanoid.Health
 		local function update()
-			hpFill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)
+			local ratio = humanoid.Health / humanoid.MaxHealth
+			UI.setBar(hpFill, ratio)
 			hpText.Text = string.format("%d / %d", math.ceil(humanoid.Health), humanoid.MaxHealth)
+			lowHealth = humanoid.Health > 0 and ratio < 0.3
 			if humanoid.Health < last - 0.5 then
 				hurt.BackgroundTransparency = 0.75
 				TweenService:Create(hurt, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+				Ambience.Shake(math.clamp((last - humanoid.Health) / humanoid.MaxHealth * 2, 0.15, 0.6))
 			end
 			last = humanoid.Health
 		end
@@ -2973,7 +4641,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="19">
+        <Item class="ModuleScript" referent="21">
           <Properties>
             <string name="Name">ShopUI</string>
             <string name="Source"><![CDATA[-- ShopUI: ventana de la tienda de Bruno el Herrero.
@@ -3180,7 +4848,7 @@ return ShopUI
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="20">
+        <Item class="ModuleScript" referent="22">
           <Properties>
             <string name="Name">UI</string>
             <string name="Source"><![CDATA[-- UI: pequeña ayuda para crear interfaces con menos código.
@@ -3262,7 +4930,18 @@ function UI.bar(color: Color3, props: { [string]: any }): (Frame, Frame, TextLab
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = color,
 		BorderSizePixel = 0,
-	}, { UI.corner(6) })
+	}, {
+		UI.corner(6),
+		-- brillo arriba y sombra abajo para que parezca una barra "de cristal"
+		UI.new("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+				ColorSequenceKeypoint.new(0.45, Color3.fromRGB(230, 230, 230)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)),
+			}),
+		}),
+	})
 	local text = UI.label({
 		Size = UDim2.fromScale(1, 1),
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -3277,8 +4956,23 @@ function UI.bar(color: Color3, props: { [string]: any }): (Frame, Frame, TextLab
 	for k, v in props do
 		base[k] = v
 	end
-	local frame = UI.new("Frame", base, { UI.corner(6), fill, text })
+	local frame = UI.new("Frame", base, { UI.corner(6), UI.stroke(Color3.fromRGB(10, 10, 15), 1.5), fill, text })
 	return frame, fill, text
+end
+
+-- Cambia el tamaño de una barra con una animación suave
+function UI.setBar(fill: Frame, ratio: number)
+	game:GetService("TweenService"):Create(fill, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {
+		Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1),
+	}):Play()
+end
+
+-- Fondo de panel con degradado
+function UI.panelGradient(): UIGradient
+	return UI.new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 170, 190)),
+	})
 end
 
 function UI.button(props: { [string]: any }): TextButton
@@ -3293,7 +4987,15 @@ function UI.button(props: { [string]: any }): TextButton
 	for k, v in props do
 		base[k] = v
 	end
-	return UI.new("TextButton", base, { UI.corner(8), UI.padding(6) })
+	return UI.new("TextButton", base, {
+		UI.corner(8),
+		UI.padding(6),
+		UI.new("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(185, 185, 185)),
+		}),
+		UI.stroke(Color3.fromRGB(15, 15, 20), 1.5),
+	})
 end
 
 return UI
@@ -3303,11 +5005,26 @@ return UI
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="21">
+  <Item class="Workspace" referent="23">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="FilteringEnabled">true</bool>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
+    <Item class="Terrain" referent="24">
+      <Properties>
+        <string name="Name">Terrain</string>
+        <bool name="Decoration">true</bool>
+        <Color3 name="WaterColor">
+          <R>0.16</R>
+          <G>0.45</G>
+          <B>0.55</B>
+        </Color3>
+        <float name="WaterReflectance">0.6</float>
+        <float name="WaterTransparency">0.6</float>
+        <float name="WaterWaveSize">0.25</float>
+        <float name="WaterWaveSpeed">8</float>
+      </Properties>
+    </Item>
   </Item>
 </roblox>

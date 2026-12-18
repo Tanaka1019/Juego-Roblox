@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local UI = require(script.Parent.UI)
+local Ambience = require(script.Parent.Ambience)
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -114,7 +115,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		BackgroundColor3 = UI.Colors.Panel,
 		BackgroundTransparency = 0.15,
 		Parent = gui,
-	}, { UI.corner(10), UI.stroke(), UI.padding(10) })
+	}, { UI.corner(10), UI.stroke(Color3.fromRGB(200, 170, 90), 1.5), UI.padding(10), UI.panelGradient() })
 
 	local nameLabel = UI.label({
 		Size = UDim2.new(1, 0, 0, 22),
@@ -167,7 +168,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		BackgroundColor3 = UI.Colors.Panel,
 		BackgroundTransparency = 0.2,
 		Parent = gui,
-	}, { UI.corner(10), UI.stroke(Color3.fromRGB(200, 170, 70)), UI.padding(10) })
+	}, { UI.corner(10), UI.stroke(Color3.fromRGB(200, 170, 70)), UI.padding(10), UI.panelGradient() })
 	local questTitle = UI.label({
 		Size = UDim2.new(1, 0, 0, 20),
 		TextColor3 = UI.Colors.Gold,
@@ -242,6 +243,47 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		}),
 	})
 
+	-- Viñeta roja que late cuando queda poca vida (cuatro bordes con degradado)
+	local vignette = UI.new("Frame", {
+		Name = "VidaBaja",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 0,
+		Parent = gui,
+	})
+	for _, edge in {
+		{ UDim2.new(1, 0, 0.25, 0), UDim2.fromScale(0, 0), 90 },
+		{ UDim2.new(1, 0, 0.25, 0), UDim2.fromScale(0, 0.75), 270 },
+		{ UDim2.new(0.2, 0, 1, 0), UDim2.fromScale(0, 0), 0 },
+		{ UDim2.new(0.2, 0, 1, 0), UDim2.fromScale(0.8, 0), 180 },
+	} do
+		UI.new("Frame", {
+			Size = edge[1],
+			Position = edge[2],
+			BackgroundColor3 = Color3.fromRGB(200, 0, 0),
+			BorderSizePixel = 0,
+			Parent = vignette,
+		}, {
+			UI.new("UIGradient", {
+				Rotation = edge[3],
+				Transparency = NumberSequence.new(0.35, 1),
+			}),
+		})
+	end
+	local lowHealth = false
+	RunService.RenderStepped:Connect(function()
+		vignette.Visible = lowHealth
+		if lowHealth then
+			local pulse = (math.sin(os.clock() * 5) + 1) / 2
+			for _, f in vignette:GetChildren() do
+				if f:IsA("Frame") then
+					f.BackgroundTransparency = 0.1 + pulse * 0.4
+				end
+			end
+		end
+	end)
+
 	-- Destello rojo al recibir daño
 	local hurt = UI.new("Frame", {
 		Size = UDim2.fromScale(1, 1),
@@ -260,7 +302,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		local xp = player:GetAttribute("XP") or 0
 		local xpNext = player:GetAttribute("XPNext") or 1
 		levelLabel.Text = "Nivel " .. level
-		xpFill.Size = UDim2.fromScale(math.clamp(xp / xpNext, 0, 1), 1)
+		UI.setBar(xpFill, xp / xpNext)
 		xpText.Text = string.format("XP %d / %d", xp, xpNext)
 		goldLabel.Text = "Oro: " .. (player:GetAttribute("Gold") or 0)
 		potionLabel.Text = "Pociones: " .. (player:GetAttribute("Potions") or 0)
@@ -301,11 +343,14 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> ())
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 		local last = humanoid.Health
 		local function update()
-			hpFill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)
+			local ratio = humanoid.Health / humanoid.MaxHealth
+			UI.setBar(hpFill, ratio)
 			hpText.Text = string.format("%d / %d", math.ceil(humanoid.Health), humanoid.MaxHealth)
+			lowHealth = humanoid.Health > 0 and ratio < 0.3
 			if humanoid.Health < last - 0.5 then
 				hurt.BackgroundTransparency = 0.75
 				TweenService:Create(hurt, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+				Ambience.Shake(math.clamp((last - humanoid.Health) / humanoid.MaxHealth * 2, 0.15, 0.6))
 			end
 			last = humanoid.Health
 		end
