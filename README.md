@@ -1,5 +1,7 @@
 # Aventura en Aurora
 
+> Historial completo y contexto del proyecto en **[CONTEXTO.md](CONTEXTO.md)**.
+
 Un juego de aventura tipo MMORPG para Roblox. Se puede jugar solo o con amigos.
 
 Explora el mundo de Aurora, sube de nivel derrotando monstruos, completa las misiones de la

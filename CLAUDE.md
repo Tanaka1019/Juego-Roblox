@@ -3,6 +3,10 @@
 Juego de aventura tipo MMORPG para Roblox, para el dueño del repo y sus amigos. Todo el texto
 del juego, los comentarios y la documentación van en **español**.
 
+Lee también [CONTEXTO.md](CONTEXTO.md): historial, decisiones y forma de trabajar (rama + PR, Iván
+fusiona; reconstruir el `.rbxlx`; imágenes aproximadas en `docs/imagenes`). Actualízalo al terminar
+cada cambio grande.
+
 ## Cómo está hecho
 - Proyecto **Rojo** (`default.project.json`). Código Luau en `src/`:
   - `src/shared` → `ReplicatedStorage.Shared` (`Config.lua`: datos de equilibrio, zonas, enemigos,
