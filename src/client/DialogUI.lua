@@ -81,8 +81,7 @@ function DialogUI.Start(gui: ScreenGui)
 		Parent = window,
 	}, {
 		UI.new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		UI.stroke(Color3.fromRGB(90, 55, 20), 2),
-		UI.new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.fromRGB(255, 245, 200), Color3.fromRGB(170, 110, 40)) }),
+		UI.stroke(Color3.fromRGB(255, 255, 255), 2),
 	})
 	portraitLabel = UI.label({
 		Size = UDim2.new(1, -16, 1, -16),
@@ -98,28 +97,30 @@ function DialogUI.Start(gui: ScreenGui)
 
 	-- cinta con el nombre de quien habla
 	local plate = UI.new("Frame", {
-		Size = UDim2.fromOffset(0, 34),
+		Size = UDim2.fromOffset(0, 30),
 		AutomaticSize = Enum.AutomaticSize.X,
-		Position = UDim2.fromOffset(130, -14),
+		-- dentro de la ventana (la ventana recorta lo que sale de ella)
+		Position = UDim2.fromOffset(130, 10),
 		BackgroundColor3 = UI.Colors.Ribbon,
 		Parent = window,
 	}, {
-		UI.corner(6),
-		UI.stroke(UI.Colors.Gold, 2),
+		UI.corner(3),
+		UI.stroke(UI.Colors.Gold, 1.5),
 		UI.new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }),
 	})
 	speakerLabel = UI.label({
-		Size = UDim2.fromOffset(0, 34),
+		Size = UDim2.fromOffset(0, 30),
 		AutomaticSize = Enum.AutomaticSize.X,
 		TextScaled = false,
-		TextSize = 24,
+		TextSize = 17,
 		Font = UI.Fonts.Title,
-		TextColor3 = UI.Colors.Gold,
+		TextColor3 = UI.Colors.White,
+		TextStrokeTransparency = 1,
 		Parent = plate,
 	})
 	textLabel = UI.label({
-		Size = UDim2.new(1, -150, 1, -86),
-		Position = UDim2.fromOffset(132, 28),
+		Size = UDim2.new(1, -150, 1, -100),
+		Position = UDim2.fromOffset(132, 48),
 		TextScaled = false,
 		TextSize = 18,
 		TextWrapped = true,

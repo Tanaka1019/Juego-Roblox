@@ -20,6 +20,7 @@ local Ambience = require(script.Ambience)
 local EnemyAnimator = require(script.EnemyAnimator)
 
 local player = Players.LocalPlayer
+require(script.DevTools).Start() -- solo hace algo dentro de Studio
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 -- Espera a que el servidor cargue los datos del jugador
@@ -122,6 +123,20 @@ Pets.Start(menus)
 Effects.Start()
 Ambience.Start()
 task.spawn(EnemyAnimator.Start)
+require(script.CharacterAnimator).Start()
+require(script.Sprint).Start()
+
+-- Sin la barra de objetos de Roblox: el arma se lleva siempre en la mano
+game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+local backpack = player:WaitForChild("Backpack")
+backpack.ChildAdded:Connect(function(tool)
+	task.wait(0.1)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and tool:IsA("Tool") and tool.Parent == backpack and not character:FindFirstChildOfClass("Tool") then
+		humanoid:EquipTool(tool)
+	end
+end)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then

@@ -31,7 +31,8 @@ Capitana Elara, mejora tu equipo en la tienda de Bruno el Herrero y derrota al *
 
 | Tecla | Acción |
 | --- | --- |
-| Clic izquierdo | Atacar con el arma que lleves |
+| Clic izquierdo | Atacar con el arma que lleves. Pulsando a buen ritmo encadenas un combo (la espada tiene 4 golpes) y el último hace un 50 % más de daño |
+| **Shift** (mantener) | Correr más rápido |
 | **E** | Habilidad especial de tu arma (se desbloquea en el nivel 3; cada tipo de arma tiene la suya) |
 | **R** | Beber la mejor poción de vida que tengas |
 | **Q** | Esquivar (un salto rápido; durante un instante no te hacen daño) |
@@ -97,14 +98,22 @@ Hay 5 misiones de historia y, al terminarlas, cacerías que se repiten. En la pr
   y ciclo de día y noche de 20 minutos.
 - **Cada zona tiene su ambiente**: niebla verde y hojas que caen en el bosque, polvo violeta en las
   ruinas, ascuas y luz roja en la guarida del Golem, polen en la pradera.
-- **Mundo detallado**: colinas, lago con muelle, molino que gira, mercado, herrería con forja,
-  fuente con chorro de agua, templo en ruinas con estatua, cristales mágicos y grietas de lava.
+- **Mundo detallado**: terreno con colinas y montañas nevadas, lago con playa y muelle, caminos de
+  tierra, árboles y pinos de verdad, casas de entramado con tejas, molino de piedra que gira, mercado,
+  pozo, herrería con forja, templo en ruinas con columnas, cristales mágicos y grietas de lava.
 - **Enemigos animados**: andan moviendo las patas, mueven la cola, respiran, atacan con la espada
   y explotan en partículas al morir. El Golem levanta los brazos antes de golpear el suelo.
-- **Interfaz de fantasía**: ventanas de madera con bordes dorados, cinta roja con el título y sello
-  de cera para cerrar; pergamino para la misión y los diálogos; medallón con tu nivel; barra de
-  acciones con teclas; letras de estilo medieval y animaciones al abrir ventanas y pasar el ratón.
+- **Interfaz al estilo Sword Art Online**: paneles blancos translúcidos con línea naranja, barra de
+  vida fina por segmentos que pasa de verde a amarillo y rojo, botones de acción redondos con su tecla
+  y avisos que aparecen en tiras blancas.
+- **Animaciones del personaje**: andar, correr y saltar nuevos, pose de guardia según el arma y
+  golpes animados (tajo de espada, golpe a dos manos con hacha o martillo, estocada de lanza, arco,
+  hechizo, giro de la habilidad y esquiva).
 - **Combate con efectos**: estela en la espada, chispas al golpear, críticos dorados y temblor de cámara.
+
+> En Roblox Studio, al darle a Play: **F7** cambia de vista, **F8** hace un recorrido por el mapa, **F4** enseña
+> solo las animaciones del personaje y
+> **F6** vuelve a la cámara normal. Los errores salen escritos arriba a la izquierda.
 
 > Para que se vea lo mejor posible, en Roblox pon **Calidad gráfica** al máximo
 > (menú de Roblox → Configuración → Modo gráfico: Manual → barra al máximo).

@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Ambience = require(script.Parent.Ambience)
+local CharacterAnimator = require(script.Parent.CharacterAnimator)
 local player = Players.LocalPlayer
 
 local Effects = {}
@@ -69,6 +70,8 @@ local function popup(position: any, amount: any, crit: any, onPlayer: any, attac
 		sparks(position, crit == true)
 		if attackerId == player.UserId then
 			Ambience.Shake(crit and 0.35 or 0.18)
+			-- parada de impacto: el golpe se congela un instante al acertar
+			CharacterAnimator.HitStop(crit and 0.1 or 0.06)
 		end
 	end
 	local anchor = Instance.new("Part")

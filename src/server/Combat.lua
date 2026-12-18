@@ -16,6 +16,7 @@ local Enemies = require(script.Parent.Enemies)
 local Combat = {}
 
 local lastAttack: { [Player]: number } = {}
+local comboStep: { [Player]: number } = {} -- golpe del combo en el que va cada jugador
 local lastAbility: { [Player]: number } = {}
 local lastConsume: { [Player]: number } = {}
 local lastDodge: { [Player]: number } = {}
@@ -101,7 +102,7 @@ local function shootProjectile(player: Player, root: BasePart, item: any, wt: an
 		if splash then
 			local hits = 0
 			for _, enemy in Enemies.GetInRadius(to, splash) do
-				local dmg, crit = rollDamage(player, wt.Mult)
+				local dmg, crit = rollDamage(player, wt.Mult * (if finisher then Items.ComboFinisher else 1))
 				Enemies.Damage(enemy, dmg, player, crit)
 				hits += 1
 				if hits >= wt.Targets then
@@ -116,6 +117,14 @@ local function shootProjectile(player: Player, root: BasePart, item: any, wt: an
 	end)
 end
 
+-- Avisa a los clientes de que este personaje hace un movimiento (golpe,
+-- habilidad o esquiva) para que lo animen
+function Combat.Swing(character: Model, kind: string, combo: number?)
+	character:SetAttribute("SwingType", kind)
+	character:SetAttribute("Combo", combo or 1)
+	character:SetAttribute("Swing", ((character:GetAttribute("Swing") :: number?) or 0) + 1)
+end
+
 local function attack(player: Player, tool: Tool)
 	local data = PlayerData.Get(player)
 	local character, root = getCharacter(player)
@@ -128,19 +137,22 @@ local function attack(player: Player, tool: Tool)
 	end
 	local wt = Items.WeaponTypes[item.WeaponType]
 	local now = os.clock()
-	if now - (lastAttack[player] or 0) < wt.Cooldown * 0.95 then
+	local since = now - (lastAttack[player] or 0)
+	if since < wt.Cooldown * 0.95 then
 		return
 	end
 	lastAttack[player] = now
+	-- combo: si encadenas golpes a tiempo, el último hace más daño
+	local length = Items.ComboLength[item.WeaponType] or 1
+	local combo = 1
+	if since < wt.Cooldown + Items.ComboWindow then
+		combo = (comboStep[player] or 0) % length + 1
+	end
+	comboStep[player] = combo
+	local finisher = length > 1 and combo == length
 
-	-- animación de la plantilla de Roblox ("Slash" o "Lunge")
-	local anim = Instance.new("StringValue")
-	anim.Name = "toolanim"
-	anim.Value = wt.Anim
-	anim.Parent = tool
-	task.delay(0.3, function()
-		anim:Destroy()
-	end)
+	-- el cliente anima el golpe según el tipo de arma y el paso del combo (CharacterAnimator)
+	Combat.Swing(character, item.WeaponType, combo)
 	local handle = tool:FindFirstChild("Handle")
 	if handle then
 		if wt.Projectile then
@@ -215,27 +227,45 @@ local function buildWeapon(item: any, upgrade: number): Tool
 
 	local color = item.Color or Color3.fromRGB(200, 200, 210)
 	local material = item.Material or Enum.Material.Metal
-	local wood = Color3.fromRGB(90, 60, 40)
-	local gold = Color3.fromRGB(220, 180, 70)
+	local rarityColor = Items.Rarities[item.Rarity].Color
+	local rarityOrder = Items.Rarities[item.Rarity].Order
+	local isMetal = material == Enum.Material.Metal
+	local wood = Color3.fromRGB(92, 62, 40)
+	local leather = Color3.fromRGB(70, 44, 30)
+	local gold = Color3.fromRGB(212, 172, 76)
+	local iron = Color3.fromRGB(88, 90, 98)
+	-- las armas buenas llevan guarnición dorada; las normales, de hierro
+	local trim = rarityOrder >= 2 and gold or iron
+	-- filo: un tono más claro que la hoja
+	local edge = color:Lerp(Color3.new(1, 1, 1), isMetal and 0.45 or 0.2)
+	local fuller = color:Lerp(Color3.new(0, 0, 0), 0.25)
 
+	-- El Handle es solo el punto de agarre; todo lo que se ve son piezas soldadas a él
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.2, 0.2, 0.2)
+	handle.Transparency = 1
 	handle.CanCollide = false
 	handle.Massless = true
 	handle.Parent = tool
 
-	local function piece(size: Vector3, offset: CFrame, c: Color3, mat: Enum.Material, shape: Enum.PartType?): BasePart
-		local p = Instance.new("Part")
+	local function piece(size: Vector3, offset: CFrame, c: Color3, mat: Enum.Material, shape: Enum.PartType?, class: string?): BasePart
+		local p = Instance.new(class or "Part") :: BasePart
 		p.Name = "Pieza"
 		p.Size = size
 		p.Color = c
 		p.Material = mat
 		if shape then
-			p.Shape = shape
+			(p :: Part).Shape = shape
 		end
 		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
 		p.Massless = true
 		p.CFrame = handle.CFrame * offset
+		if mat == Enum.Material.Metal or mat == Enum.Material.Foil then
+			p.Reflectance = 0.08
+		end
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = handle
 		weld.Part1 = p
@@ -243,67 +273,166 @@ local function buildWeapon(item: any, upgrade: number): Tool
 		p.Parent = tool
 		return p
 	end
+	-- cilindro a lo largo de Z (del agarre hacia la punta)
+	local function rod(z0: number, z1: number, d: number, c: Color3, mat: Enum.Material, y: number?): BasePart
+		return piece(Vector3.new(math.abs(z1 - z0), d, d), CFrame.new(0, y or 0, (z0 + z1) / 2) * CFrame.Angles(0, math.rad(90), 0), c, mat, Enum.PartType.Cylinder)
+	end
+	-- tramo recto entre dos puntos del plano YZ
+	local function beam(a: Vector3, b: Vector3, d: number, c: Color3, mat: Enum.Material): BasePart
+		local cf = CFrame.lookAt((a + b) / 2, b, Vector3.new(1, 0, 0))
+		return piece(Vector3.new((b - a).Magnitude, d, d), cf * CFrame.Angles(0, math.rad(90), 0), c, mat, Enum.PartType.Cylinder)
+	end
+	-- punta de hoja: dos cuñas que se juntan en z0 + len
+	local function tip(z0: number, len: number, width: number, thick: number, c: Color3, mat: Enum.Material, y: number?)
+		local yy = y or 0
+		piece(Vector3.new(thick, width / 2, len), CFrame.new(0, yy + width / 4, z0 + len / 2) * CFrame.Angles(0, math.pi, 0), c, mat, nil, "WedgePart")
+		piece(Vector3.new(thick, width / 2, len), CFrame.new(0, yy - width / 4, z0 + len / 2) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(0, 0, math.pi), c, mat, nil, "WedgePart")
+	end
+	-- empuñadura forrada con anillos
+	local function grip(z0: number, z1: number, d: number)
+		rod(z0, z1, d, leather, Enum.Material.Fabric)
+		local n = math.max(2, math.floor((z1 - z0) / 0.22))
+		for i = 1, n - 1 do
+			rod(z0 + (z1 - z0) * i / n - 0.03, z0 + (z1 - z0) * i / n + 0.03, d + 0.05, leather:Lerp(Color3.new(0, 0, 0), 0.35), Enum.Material.Fabric)
+		end
+	end
+	-- hoja recta con filos claros y acanaladura
+	local function blade(z0: number, z1: number, width: number, thick: number)
+		piece(Vector3.new(thick, width * 0.7, z1 - z0), CFrame.new(0, 0, (z0 + z1) / 2), color, material)
+		for _, s in { -1, 1 } do
+			piece(Vector3.new(thick * 0.55, width * 0.16, z1 - z0), CFrame.new(0, s * width * 0.42, (z0 + z1) / 2), edge, material)
+		end
+		piece(Vector3.new(thick + 0.02, width * 0.14, (z1 - z0) * 0.8), CFrame.new(0, 0, z0 + (z1 - z0) * 0.42), fuller, material)
+		tip(z1, width * 1.2, width, thick, color, material)
+	end
+	local function gem(pos: Vector3, size: number)
+		local g = piece(Vector3.one * size, CFrame.new(pos), rarityColor, Enum.Material.Neon, Enum.PartType.Ball)
+		if rarityOrder >= 3 then
+			local l = Instance.new("PointLight")
+			l.Color = rarityColor
+			l.Range = 5
+			l.Brightness = 0.8
+			l.Parent = g
+		end
+		return g
+	end
 
 	local tipZ = 2.3 -- dónde empieza y acaba la estela
 	local baseZ = -0.9
 	local t = item.WeaponType
 	if t == "Espada" then
-		handle.Size = Vector3.new(0.25, 0.7, 4.6)
-		handle.Color = color
-		handle.Material = material
-		piece(Vector3.new(0.4, 2, 0.35), CFrame.new(0, 0, -1.25), gold, Enum.Material.Metal)
-		piece(Vector3.new(0.3, 0.3, 1.3), CFrame.new(0, 0, -2.05), wood, Enum.Material.Fabric)
-		piece(Vector3.new(0.45, 0.45, 0.45), CFrame.new(0, 0, -2.8), gold, Enum.Material.Metal, Enum.PartType.Ball)
+		grip(-2.75, -1.4, 0.3)
+		piece(Vector3.one * 0.48, CFrame.new(0, 0, -2.9), trim, Enum.Material.Metal, Enum.PartType.Ball)
+		-- guarda con los extremos curvados hacia la hoja
+		piece(Vector3.new(0.32, 1.5, 0.28), CFrame.new(0, 0, -1.28), trim, Enum.Material.Metal)
+		for _, s in { -1, 1 } do
+			piece(Vector3.new(0.26, 0.45, 0.24), CFrame.new(0, s * 0.85, -1.18) * CFrame.Angles(math.rad(s * -35), 0, 0), trim, Enum.Material.Metal)
+			piece(Vector3.one * 0.26, CFrame.new(0, s * 1.02, -1.02), trim, Enum.Material.Metal, Enum.PartType.Ball)
+		end
+		piece(Vector3.new(0.3, 0.7, 0.4), CFrame.new(0, 0, -1.05), trim, Enum.Material.Metal)
+		gem(Vector3.new(0, 0, -1.28), 0.26)
+		blade(-0.85, 2.0, 0.62, 0.12)
+		tipZ = 2.6
 	elseif t == "Daga" then
-		handle.Size = Vector3.new(0.3, 0.3, 1.2)
-		handle.Color = wood
-		handle.Material = Enum.Material.Fabric
 		tool.GripPos = Vector3.new(0, 0, 0)
-		piece(Vector3.new(0.2, 0.55, 2), CFrame.new(0, 0, 1.6), color, material)
-		piece(Vector3.new(0.35, 1.3, 0.3), CFrame.new(0, 0, 0.6), gold, Enum.Material.Metal)
-		tipZ, baseZ = 2.5, 0.7
+		grip(-0.45, 0.4, 0.26)
+		piece(Vector3.one * 0.36, CFrame.new(0, 0, -0.58), trim, Enum.Material.Metal, Enum.PartType.Ball)
+		for _, s in { -1, 1 } do
+			piece(Vector3.new(0.2, 0.55, 0.2), CFrame.new(0, s * 0.3, 0.52) * CFrame.Angles(math.rad(s * 30), 0, 0), trim, Enum.Material.Metal)
+		end
+		gem(Vector3.new(0, 0, 0.5), 0.2)
+		blade(0.6, 1.85, 0.46, 0.1)
+		tipZ, baseZ = 2.3, 0.7
 	elseif t == "Hacha" then
-		handle.Size = Vector3.new(0.35, 0.35, 5)
-		handle.Color = wood
-		handle.Material = Enum.Material.Wood
-		piece(Vector3.new(0.3, 2.4, 1.6), CFrame.new(0, 0.9, 1.8), color, material)
-		piece(Vector3.new(0.32, 1, 1.2), CFrame.new(0, -0.5, 1.8), color, material)
+		rod(-2.6, 2.5, 0.32, wood, Enum.Material.Wood)
+		grip(-2.5, -1.3, 0.36)
+		rod(2.45, 2.7, 0.42, iron, Enum.Material.Metal)
+		-- ojo del hacha y hoja en media luna
+		piece(Vector3.new(0.5, 0.75, 0.85), CFrame.new(0, 0.05, 1.8), iron, Enum.Material.Metal)
+		piece(Vector3.new(0.18, 0.85, 0.7), CFrame.new(0, 0.7, 1.8), color, material)
+		piece(Vector3.new(1.95, 0.14, 0.14), CFrame.new(0, 1.15, 1.8) * CFrame.Angles(0, 0, math.rad(90)), color, material, Enum.PartType.Cylinder)
+		piece(Vector3.new(0.12, 2.05, 2.05), CFrame.new(0, 1.2, 1.8), edge, material, Enum.PartType.Cylinder)
+		piece(Vector3.new(0.16, 1.9, 1.9), CFrame.new(0, 1.15, 1.8), color, material, Enum.PartType.Cylinder)
+		-- pico trasero
+		piece(Vector3.new(0.22, 0.7, 0.5), CFrame.new(0, -0.6, 1.8) * CFrame.Angles(math.pi, 0, 0), iron, Enum.Material.Metal, nil, "WedgePart")
+		gem(Vector3.new(0, 0.05, 1.8), 0.22)
 		tipZ, baseZ = 2.6, 1
 	elseif t == "Lanza" then
-		handle.Size = Vector3.new(0.3, 0.3, 8)
-		handle.Color = wood
-		handle.Material = Enum.Material.Wood
 		tool.GripPos = Vector3.new(0, 0, -0.5)
-		piece(Vector3.new(0.25, 0.8, 1.8), CFrame.new(0, 0, 4.7), color, material)
-		piece(Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, 0, 3.8), gold, Enum.Material.Metal)
-		tipZ, baseZ = 5.5, 3
+		rod(-4, 4.2, 0.28, wood, Enum.Material.Wood)
+		grip(-1.2, 0.3, 0.32)
+		rod(-4.15, -3.8, 0.34, iron, Enum.Material.Metal)
+		for _, z in { 2.2, 2.8, 3.4 } do
+			rod(z, z + 0.08, 0.33, trim, Enum.Material.Metal)
+		end
+		rod(3.9, 4.45, 0.36, iron, Enum.Material.Metal)
+		-- hoja de hoja de laurel
+		tip(4.45, 0.45, 0.62, 0.12, color, material)
+		piece(Vector3.new(0.12, 0.62, 0.2), CFrame.new(0, 0, 4.95), color, material)
+		tip(5.05, 1.1, 0.62, 0.12, color, material)
+		piece(Vector3.new(0.14, 0.1, 1.3), CFrame.new(0, 0, 5.3), edge, material)
+		-- borla
+		for i = 0, 4 do
+			local a = i / 5 * math.pi * 2
+			piece(Vector3.new(0.08, 0.08, 0.6), CFrame.new(0, math.cos(a) * 0.16, 3.6) * CFrame.Angles(math.sin(a) * 0.4, 0, 0), rarityColor:Lerp(Color3.fromRGB(150, 30, 30), 0.5), Enum.Material.Fabric)
+		end
+		tipZ, baseZ = 6, 4.4
 	elseif t == "Martillo" then
-		handle.Size = Vector3.new(0.4, 0.4, 5)
-		handle.Color = wood
-		handle.Material = Enum.Material.Wood
-		piece(Vector3.new(1.6, 1.6, 2.8), CFrame.new(0, 0, 2.6) * CFrame.Angles(0, math.rad(90), 0), color, material)
-		piece(Vector3.new(1.8, 0.3, 1.8), CFrame.new(0, 0, 2.6), gold, Enum.Material.Metal)
+		rod(-2.6, 2.3, 0.36, wood, Enum.Material.Wood)
+		grip(-2.5, -1.2, 0.4)
+		piece(Vector3.one * 0.45, CFrame.new(0, 0, -2.7), iron, Enum.Material.Metal, Enum.PartType.Ball)
+		-- cabeza: bloque con bandas y caras de golpeo
+		piece(Vector3.new(1.3, 1.3, 2.4), CFrame.new(0, 0, 2.6) * CFrame.Angles(0, math.rad(90), 0), color, material)
+		for _, s in { -1, 1 } do
+			piece(Vector3.new(0.3, 1.5, 1.5), CFrame.new(s * 1.05, 0, 2.6), trim, Enum.Material.Metal)
+			piece(Vector3.new(0.2, 1.1, 1.1), CFrame.new(s * 1.3, 0, 2.6), color:Lerp(Color3.new(0, 0, 0), 0.15), material)
+		end
+		piece(Vector3.new(0.6, 1.38, 1.38), CFrame.new(0, 0, 2.6), trim, Enum.Material.Metal)
+		piece(Vector3.new(0.4, 0.4, 0.6), CFrame.new(0, 0, 3.55), iron, Enum.Material.Metal)
+		gem(Vector3.new(0, 0.7, 2.6), 0.3)
+		gem(Vector3.new(0, -0.7, 2.6), 0.3)
 		tipZ, baseZ = 3.4, 1.8
 	elseif t == "Arco" then
-		handle.Size = Vector3.new(0.3, 0.3, 1)
-		handle.Color = wood
-		handle.Material = Enum.Material.Fabric
 		tool.GripPos = Vector3.new(0, 0, 0)
-		-- dos brazos curvos y la cuerda
-		for _, side in { -1, 1 } do
-			piece(Vector3.new(0.25, 0.3, 2), CFrame.new(0, side * 0.2, side * 1.3) * CFrame.Angles(math.rad(side * 20), 0, 0), color, material)
-			piece(Vector3.new(0.22, 0.28, 1.4), CFrame.new(0, side * 0.9, side * 2.75) * CFrame.Angles(math.rad(side * 45), 0, 0), color, material)
+		-- brazos curvos hechos por tramos, más finos hacia las puntas
+		local N = 7
+		local function bowPoint(s: number): Vector3
+			return Vector3.new(0, 1.25 * math.abs(s) ^ 1.7, 3.1 * s)
 		end
-		piece(Vector3.new(0.05, 0.05, 6.4), CFrame.new(0, 1.45, 0), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+		for i = 0, N - 1 do
+			for _, side in { -1, 1 } do
+				local a = bowPoint(side * i / N)
+				local b = bowPoint(side * (i + 1) / N)
+				beam(a, b, 0.3 - i * 0.025, color, material)
+			end
+		end
+		grip(-0.45, 0.45, 0.36)
+		for _, side in { -1, 1 } do
+			local p = bowPoint(side)
+			piece(Vector3.one * 0.2, CFrame.new(p), trim, Enum.Material.Metal, Enum.PartType.Ball)
+		end
+		local top = bowPoint(-1)
+		piece(Vector3.new(0.04, 0.04, 6.2), CFrame.new(0, top.Y, 0), Color3.fromRGB(235, 228, 210), Enum.Material.Fabric)
+		gem(Vector3.new(0, -0.22, 0), 0.2)
 		tipZ, baseZ = 3, -3
 	elseif t == "Baculo" then
-		handle.Size = Vector3.new(0.3, 0.3, 6)
-		handle.Color = wood
-		handle.Material = Enum.Material.Wood
 		tool.GripPos = Vector3.new(0, 0, -0.5)
-		local orb = piece(Vector3.new(1, 1, 1), CFrame.new(0, 0, 3.4), color, Enum.Material.Neon, Enum.PartType.Ball)
-		for i = 0, 2 do
-			piece(Vector3.new(0.2, 0.2, 1), CFrame.new(0, 0, 3.2) * CFrame.Angles(0, 0, i * 2.1) * CFrame.new(0, 0.5, 0) * CFrame.Angles(math.rad(-25), 0, 0), gold, Enum.Material.Metal)
+		rod(-3, 2.9, 0.28, wood, Enum.Material.Wood)
+		grip(-0.9, 0.5, 0.32)
+		rod(-3.15, -2.9, 0.32, trim, Enum.Material.Metal)
+		-- espiral de metal subiendo hasta la cabeza
+		for i = 0, 7 do
+			local a = i * 0.9
+			piece(Vector3.new(0.1, 0.1, 0.3), CFrame.new(math.cos(a) * 0.16, math.sin(a) * 0.16, 1.6 + i * 0.16) * CFrame.Angles(0, 0, a), trim, Enum.Material.Metal)
+		end
+		rod(2.8, 3.05, 0.42, trim, Enum.Material.Metal)
+		local orb = piece(Vector3.one * 0.85, CFrame.new(0, 0, 3.6), color, Enum.Material.Neon, Enum.PartType.Ball)
+		piece(Vector3.one * 1.15, CFrame.new(0, 0, 3.6), color, Enum.Material.Glass, Enum.PartType.Ball).Transparency = 0.6
+		for i = 0, 3 do
+			local a = i * math.pi / 2
+			local dir = Vector3.new(math.cos(a), math.sin(a), 0)
+			beam(Vector3.new(0, 0, 3) + dir * 0.15, Vector3.new(0, 0, 3.3) + dir * 0.6, 0.12, trim, Enum.Material.Metal)
+			beam(Vector3.new(0, 0, 3.3) + dir * 0.6, Vector3.new(0, 0, 4.05) + dir * 0.4, 0.1, trim, Enum.Material.Metal)
 		end
 		local light = Instance.new("PointLight")
 		light.Color = color
@@ -323,10 +452,7 @@ local function buildWeapon(item: any, upgrade: number): Tool
 	end
 
 	-- brillo de las armas de mejor rareza o muy mejoradas
-	local rarity = Items.Rarities[item.Rarity].Order
-	if material == Enum.Material.Metal and t ~= "Arco" then
-		handle.Reflectance = 0.2
-	end
+	local rarity = rarityOrder
 	if rarity >= 3 or upgrade >= 3 then
 		local sparkle = Instance.new("ParticleEmitter")
 		sparkle.Color = ColorSequence.new(color, Items.Rarities[item.Rarity].Color)
@@ -354,10 +480,13 @@ local function buildWeapon(item: any, upgrade: number): Tool
 	trail.Lifetime = 0.16
 	trail.MinLength = 0.05
 	trail.LightEmission = 0.8
-	trail.Enabled = not wt.Projectile
+	-- la enciende el cliente solo mientras dura el golpe (CharacterAnimator)
+	trail.Enabled = false
 	trail.Parent = handle
 	return tool
 end
+
+Combat.BuildWeapon = buildWeapon
 
 -- Da al jugador el arma que tiene equipada (y quita la anterior)
 function Combat.GiveWeapon(player: Player)
@@ -661,6 +790,7 @@ local function useAbility(player: Player)
 		return -- no se pudo usar (por ejemplo, sin objetivo): no gasta el tiempo de espera
 	end
 	lastAbility[player] = now
+	Combat.Swing(character, "Habilidad")
 	player:SetAttribute("AbilityCooldown", ability.Cooldown)
 	player:SetAttribute("AbilityReadyAt", workspace:GetServerTimeNow() + ability.Cooldown)
 end
@@ -765,6 +895,7 @@ local function dodge(player: Player)
 	end
 	lastDodge[player] = now
 	Stats.SetInvulnerable(player, Config.Dodge.Invulnerable)
+	Combat.Swing(character, "Esquiva")
 	player:SetAttribute("DodgeReadyAt", workspace:GetServerTimeNow() + Config.Dodge.Cooldown)
 end
 
@@ -785,6 +916,7 @@ function Combat.Start()
 	Remotes.Events.Dodge.OnServerEvent:Connect(dodge)
 	Players.PlayerRemoving:Connect(function(player)
 		lastAttack[player] = nil
+		comboStep[player] = nil
 		lastAbility[player] = nil
 		lastConsume[player] = nil
 		lastDodge[player] = nil

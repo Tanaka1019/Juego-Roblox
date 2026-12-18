@@ -43,9 +43,9 @@ function Achievements.UpdateNameplate(player: Player)
 		title.Name = "Titulo"
 		title.Size = UDim2.new(1, 0, 0, 18)
 		title.BackgroundTransparency = 1
-		title.Font = Enum.Font.Fondamento
+		title.Font = Enum.Font.Michroma
 		title.TextScaled = true
-		title.TextColor3 = Color3.fromRGB(244, 204, 112)
+		title.TextColor3 = Color3.fromRGB(255, 170, 70)
 		title.TextStrokeTransparency = 0.3
 		title.Parent = g
 		local name = Instance.new("TextLabel")
@@ -53,7 +53,7 @@ function Achievements.UpdateNameplate(player: Player)
 		name.Size = UDim2.new(1, 0, 0, 26)
 		name.Position = UDim2.fromOffset(0, 18)
 		name.BackgroundTransparency = 1
-		name.Font = Enum.Font.Merriweather
+		name.Font = Enum.Font.GothamBold
 		name.TextScaled = true
 		name.TextColor3 = Color3.fromRGB(255, 250, 235)
 		name.TextStrokeTransparency = 0.2

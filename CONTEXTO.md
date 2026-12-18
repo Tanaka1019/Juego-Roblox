@@ -48,6 +48,57 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
    con la G (compartís experiencia, oro, botín y misiones), 10 mascotas que salen de huevos,
    enemigos élite dorados, evento de lluvia de estrellas, 19 logros con títulos sobre la cabeza y
    recompensa diaria.
+7. **Mundo rehecho para que no parezca de piezas** (rama `graficos-mejorados`) — terreno generado
+   con ruido (colinas, montañas nevadas en el borde, lago con playa, caminos de tierra, plaza de losas),
+   robles con tronco y ramas, pinos de cono, rocas de terreno, casas de dos pisos con entramado y tejas,
+   herrería con forja de piedra, molino de piedra con aspas de celosía, puestos de mercado y pozo,
+   NPC con cuerpo R15 animado, columnas de tambores en las ruinas y pilares de sillería en la guarida.
+   Las piezas de vegetación están en `Props.lua` y la recolección las usa también.
+   `DevTools.lua` (solo en Studio): muestra los errores en pantalla y hace un recorrido de cámara
+   (F7 siguiente vista, F8 recorrido automático, F6 cámara normal) para revisar el mapa rápido.
+   En Studio también monta una vitrina flotante (y = 400) con armas, armaduras en maniquíes y enemigos.
+8. **Armas, armaduras y animales nuevos** — armas con hoja, filo, guarda, empuñadura forrada y pomo
+   (las de rareza alta llevan oro y gema), yelmo con cresta, capucha, peto con hombreras de láminas,
+   túnica con esclavina, y lobo y jabalí redondeados con pelo.
+9. **Interfaz estilo Sword Art Online y animaciones** — paneles blancos translúcidos con línea
+   naranja, títulos en Michroma, barra de vida fina por segmentos (verde → amarillo → rojo), botones
+   de acción redondos y avisos en tiras blancas (todo en `UI.lua` y `Hud.lua`). Se oculta la
+   mochila de Roblox y el arma se equipa sola. El juego usa avatares R15 (`default.project.json`).
+   `Animations.lua` (servidor) cambia las animaciones de estar quieto, andar, correr y saltar por las
+   de paquetes de Roblox. `CharacterAnimator.lua` (cliente) pone la pose de guardia según el arma y
+   anima los golpes (tajo de espada, golpe a dos manos, estocada, arco, hechizo, giro de habilidad,
+   esquiva). El servidor avisa con los atributos `SwingType` y `Swing` (`Combat.Swing`).
+   Suma su giro al `Transform` de cada articulación en `PreSimulation` (después de las animaciones de
+   Roblox); vale para Motor6D y para las articulaciones nuevas (AnimationConstraint). X positivo en
+   el hombro levanta el brazo e inclina la hoja hacia atrás. NPC con pelo de
+   catálogo y la Capitana Elara con coraza redondeada. En DevTools, F4 recorre solo las vistas del
+   jugador (guardia, golpes, correr, saltar).
+10. **Enemigos y NPC redondeados** — esqueleto de huesos redondos (costillas en aro, cráneo con
+    pómulos, yelmo con cuernos, escudo redondo), Golem de rocas apiladas con nudillos y musgo, patas
+    redondas en lobo y jabalí. Barras de vida de enemigos al estilo SAO (rombo encima, barra fina por
+    segmentos que pasa de verde a rojo) y carteles de NPC con rombo verde. Los NPC esconden las piezas
+    de bloque del R15 y llevan encima elipsoides soldados que siguen a la animación; Elara tiene
+    melena larga propia, falda y peto. Los NPC se colocan sobre el terreno real con un rayo (la plaza
+    está más alta que y=0 y antes quedaban enterrados hasta la cintura).
+11. **Ventanas revisadas** — DevTools abre mochila, tienda, forja, grupo y diálogo (vistas "Ventana:"
+    con F4). `UI.onLight` oscurece los colores de rareza claros para que se lean en los paneles
+    blancos. Los emojis de Unicode 13 o más nuevos (varita, tronco, roca, arándanos, nido) no salen en
+    Roblox y se cambiaron por otros.
+
+12. **Combate y movimiento nuevos** — 35 animaciones de cuerpo entero hechas con fotogramas
+    clave en `AnimData.lua` (generado con una herramienta de poses en Python que calcula el giro
+    de muñeca para que la hoja apunte donde toca). Cada arma tiene guardia propia y combo:
+    espada de 4 golpes (tajo horizontal, corte ascendente, tajo vertical con paso y estocada
+    final), hacha y martillo pesados a dos manos, lanza con estocadas, daga rápida, arco y báculo.
+    Cada técnica E tiene su animación con carga brillante del color del arma (la espada gira 360°).
+    El golpe del jugador empieza al hacer clic (sin esperar al servidor), encara al enemigo más
+    cercano, da un pequeño paso y se congela un instante al acertar (parada de impacto). La estela
+    del arma solo sale mientras corta. Al recibir daño el cuerpo se encoge; al correr se inclina.
+    Shift para correr (cámara más abierta). El servidor lleva el paso del combo (atributo `Combo`)
+    y el último golpe hace ×1,5 (`Items.ComboLength`, `ComboWindow`, `ComboFinisher`).
+    Interfaz: barra del objetivo arriba (nombre, nivel y vida que lee el atributo `HpFrac` del
+    enemigo), barra grande de jefe, contador de golpes seguidos, rombos del combo, rastro de daño
+    en tu vida, efecto de subir de nivel, ventanas que entran deslizando y sonidos de interfaz.
 
 ## Mapa del código
 
@@ -55,7 +106,9 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
 | --- | --- |
 | `src/shared/Config.lua` | Números del juego: niveles, enemigos, zonas, misiones, recolección, cofres, logros, recompensa diaria, élites, estrellas, grupos |
 | `src/shared/Items.lua` | Todos los objetos, mascotas, huevos, recetas, habilidades de arma y mejoras |
-| `src/server/World.lua` | Construye el mapa, NPCs, estaciones y luces |
+| `src/server/World.lua` | Construye el terreno, el mapa, NPCs, estaciones y luces |
+| `src/server/Props.lua` | Árboles, pinos, arbustos y rocas (los usan World y Gathering) |
+| `src/server/DevTools.lua`, `src/client/DevTools.lua` | Solo en Studio: errores en pantalla y recorrido de cámara F6/F7/F8 |
 | `src/server/PlayerData.lua` | Datos de cada jugador y guardado (versión 2, migra la versión 1) |
 | `src/server/Stats.lua` | Daño, defensa, vida, velocidad, crítico... a partir del equipo |
 | `src/server/Combat.lua` | Armas, ataques, habilidades E, comida, pociones y esquiva |
@@ -68,10 +121,14 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
 | `src/server/Pets.lua` | Abrir huevos de mascota |
 | `src/server/Achievements.lua` | Logros, títulos, cartel sobre la cabeza y recompensa diaria |
 | `src/server/Events.lua` | Lluvia de estrellas |
+| `src/server/Animations.lua` | Animaciones de andar, correr y saltar del personaje |
+| `src/client/CharacterAnimator.lua`, `AnimData.lua` | Guardia, combos, técnicas, esquiva y reacción al daño (fotogramas clave) |
+| `src/client/CombatHud.lua`, `Sprint.lua` | Barra del objetivo y del jefe, contador de golpes, subir de nivel; correr con Shift |
 | `src/client/*` | Interfaz (HUD, mochila, tienda, forja, grupo, diálogos, pesca), efectos, ambiente, animación de enemigos y mascotas |
 
 ## Ideas para seguir
 
-- Probarlo en Roblox Studio y corregir lo que falle (es lo más importante ahora).
+- Probado en Studio el 18/12/2026: arranca sin errores (solo el aviso de DataStore por no estar publicado).
+- Pendiente de lo visual: los robles se ven algo redondos.
 - Sonidos y música (hay que elegir los audios en la Caja de herramientas de Studio y poner sus ids).
 - Nuevas zonas y jefes, mazmorras para el grupo, comercio entre jugadores, monturas.

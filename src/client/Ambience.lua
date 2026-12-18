@@ -35,8 +35,8 @@ type Preset = {
 
 local PRESETS: { [string]: Preset } = {
 	Abierto = { Density = 0.3, Haze = 1.3, Color = Color3.fromRGB(200, 215, 240), Decay = Color3.fromRGB(110, 120, 170), Tint = Color3.fromRGB(255, 252, 245), Saturation = 0, Contrast = 0, Particles = { "Polen" } },
-	Villa = { Density = 0.28, Haze = 1.2, Color = Color3.fromRGB(205, 215, 240), Decay = Color3.fromRGB(120, 125, 170), Tint = Color3.fromRGB(255, 248, 238), Saturation = 0.05, Contrast = 0, Particles = { "Polen" } },
-	Pradera = { Density = 0.26, Haze = 1, Color = Color3.fromRGB(215, 228, 245), Decay = Color3.fromRGB(120, 140, 180), Tint = Color3.fromRGB(255, 252, 235), Saturation = 0.1, Contrast = 0, Particles = { "Polen" } },
+	Villa = { Density = 0.28, Haze = 1.2, Color = Color3.fromRGB(205, 215, 240), Decay = Color3.fromRGB(120, 125, 170), Tint = Color3.fromRGB(255, 248, 238), Saturation = 0, Contrast = 0, Particles = { "Polen" } },
+	Pradera = { Density = 0.26, Haze = 1, Color = Color3.fromRGB(215, 228, 245), Decay = Color3.fromRGB(120, 140, 180), Tint = Color3.fromRGB(255, 252, 235), Saturation = 0.02, Contrast = 0, Particles = { "Polen" } },
 	Bosque = { Density = 0.5, Haze = 2.6, Color = Color3.fromRGB(150, 190, 160), Decay = Color3.fromRGB(55, 90, 70), Tint = Color3.fromRGB(220, 245, 225), Saturation = 0.05, Contrast = 0.05, Particles = { "Hojas", "Esporas" } },
 	Ruinas = { Density = 0.42, Haze = 2.1, Color = Color3.fromRGB(195, 175, 225), Decay = Color3.fromRGB(100, 80, 140), Tint = Color3.fromRGB(242, 232, 255), Saturation = -0.05, Contrast = 0.08, Particles = { "Polvo" } },
 	Arena = { Density = 0.52, Haze = 2.6, Color = Color3.fromRGB(235, 150, 110), Decay = Color3.fromRGB(140, 55, 35), Tint = Color3.fromRGB(255, 222, 200), Saturation = 0.05, Contrast = 0.15, Particles = { "Ascuas" } },

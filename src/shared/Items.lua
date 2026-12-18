@@ -61,6 +61,12 @@ Items.StatFormat = {
 ----------------------------------------------------------------------
 -- Tipos de arma: cómo se comporta cada uno en combate
 ----------------------------------------------------------------------
+-- Combos: golpes seguidos de cada arma, segundos de margen entre golpes y
+-- multiplicador de daño del último golpe del combo
+Items.ComboLength = { Espada = 4, Hacha = 3, Martillo = 3, Lanza = 3, Daga = 3, Arco = 1, Baculo = 2 }
+Items.ComboWindow = 0.75
+Items.ComboFinisher = 1.5
+
 Items.WeaponTypes = {
 	Espada = { Name = "Espada", Icon = "⚔️", Cooldown = 0.45, Range = 9, Arc = 0.1, Targets = 3, Mult = 1.0, Anim = "Slash", Desc = "Equilibrada. Golpea a varios enemigos delante de ti." },
 	Hacha = { Name = "Hacha", Icon = "🪓", Cooldown = 0.75, Range = 9, Arc = 0.0, Targets = 4, Mult = 1.45, Anim = "Slash", Desc = "Lenta pero fuerte. Barre todo lo que tienes delante." },
@@ -68,7 +74,7 @@ Items.WeaponTypes = {
 	Martillo = { Name = "Martillo", Icon = "🔨", Cooldown = 1.05, Range = 10, Arc = -1, Targets = 8, Mult = 2.0, Anim = "Slash", Shake = true, Desc = "Muy lento. Golpea a TODOS a tu alrededor." },
 	Daga = { Name = "Daga", Icon = "🗡️", Cooldown = 0.28, Range = 7, Arc = 0.3, Targets = 1, Mult = 0.62, Crit = 0.15, Anim = "Slash", Desc = "Rapidísima y con más críticos. Un enemigo a la vez." },
 	Arco = { Name = "Arco", Icon = "🏹", Cooldown = 0.65, Range = 80, Arc = 0.55, Targets = 1, Mult = 0.95, Projectile = "Flecha", Anim = "Slash", Desc = "Dispara flechas al enemigo que tengas delante." },
-	Baculo = { Name = "Báculo", Icon = "🪄", Cooldown = 0.85, Range = 60, Arc = 0.5, Targets = 6, Mult = 1.15, Projectile = "Orbe", Splash = 7, Anim = "Slash", Desc = "Lanza orbes mágicos que explotan y dañan en área." },
+	Baculo = { Name = "Báculo", Icon = "🔮", Cooldown = 0.85, Range = 60, Arc = 0.5, Targets = 6, Mult = 1.15, Projectile = "Orbe", Splash = 7, Anim = "Slash", Desc = "Lanza orbes mágicos que explotan y dañan en área." },
 }
 
 Items.WeaponTypeOrder = { "Espada", "Hacha", "Lanza", "Martillo", "Daga", "Arco", "Baculo" }
@@ -169,9 +175,9 @@ end
 -- MATERIALES
 ----------------------------------------------------------------------
 for _, m in {
-	{ "Madera", "Madera", "🪵", "Comun", "Se consigue talando árboles en la pradera." },
-	{ "MaderaOscura", "Madera oscura", "🪵", "PocoComun", "Se consigue talando pinos del Bosque Sombrío." },
-	{ "Piedra", "Piedra", "🪨", "Comun", "Sale al picar cualquier roca." },
+	{ "Madera", "Madera", "🌳", "Comun", "Se consigue talando árboles en la pradera." },
+	{ "MaderaOscura", "Madera oscura", "🌳", "PocoComun", "Se consigue talando pinos del Bosque Sombrío." },
+	{ "Piedra", "Piedra", "🧱", "Comun", "Sale al picar cualquier roca." },
 	{ "MenaCobre", "Mena de cobre", "🟠", "Comun", "Vetas naranjas de la pradera." },
 	{ "MenaHierro", "Mena de hierro", "⚙️", "PocoComun", "Vetas grises del Bosque Sombrío." },
 	{ "Cristal", "Cristal", "💎", "Raro", "Cristales azules de las Ruinas Olvidadas." },
@@ -196,7 +202,7 @@ end
 -- COMIDA (se cocina en la hoguera de la villa)
 ----------------------------------------------------------------------
 -- Ingredientes que también se pueden comer crudos
-add({ Id = "Bayas", Name = "Bayas", Icon = "🫐", Category = "Food", Heal = 8, Desc = "Se recogen de los arbustos. Se pueden comer o cocinar." })
+add({ Id = "Bayas", Name = "Bayas", Icon = "🍇", Category = "Food", Heal = 8, Desc = "Se recogen de los arbustos. Se pueden comer o cocinar." })
 add({ Id = "CarneCruda", Name = "Carne cruda", Icon = "🥩", Category = "Food", Heal = 5, Desc = "Mejor cocinarla en la hoguera." })
 add({ Id = "PezComun", Name = "Pez común", Icon = "🐟", Category = "Food", Heal = 6, Desc = "Se pesca en el lago." })
 add({ Id = "Trucha", Name = "Trucha", Icon = "🐟", Rarity = "PocoComun", Category = "Food", Heal = 10, Desc = "Un pez más difícil de pescar." })
@@ -241,7 +247,7 @@ potion("ElixirFortuna", "Elixir de la fortuna", "🍀", "Epico", 0, { Stat = "Go
 ----------------------------------------------------------------------
 add({ Id = "EspadaMadera", Name = "Espada de madera", Icon = "⚔️", Category = "Weapon", WeaponType = "Espada", Damage = 9, Level = 1, Color = Color3.fromRGB(150, 100, 60), Material = Enum.Material.Wood, Price = 0, Desc = "Tu primera espada." })
 add({ Id = "ArcoMadera", Name = "Arco de madera", Icon = "🏹", Category = "Weapon", WeaponType = "Arco", Damage = 8, Level = 1, Color = Color3.fromRGB(150, 100, 60), Material = Enum.Material.Wood, Price = 40, Desc = "Un arco sencillo de entrenamiento." })
-add({ Id = "VaraAprendiz", Name = "Vara de aprendiz", Icon = "🪄", Category = "Weapon", WeaponType = "Baculo", Damage = 8, Level = 1, Color = Color3.fromRGB(150, 100, 60), Material = Enum.Material.Wood, Price = 40, Desc = "Para aprender magia." })
+add({ Id = "VaraAprendiz", Name = "Vara de aprendiz", Icon = "🔮", Category = "Weapon", WeaponType = "Baculo", Damage = 8, Level = 1, Color = Color3.fromRGB(150, 100, 60), Material = Enum.Material.Wood, Price = 40, Desc = "Para aprender magia." })
 
 for tierIndex, tier in Items.Tiers do
 	for _, typeKey in Items.WeaponTypeOrder do
@@ -267,7 +273,7 @@ for tierIndex, tier in Items.Tiers do
 end
 
 -- Armas únicas que solo sueltan los enemigos
-add({ Id = "CetroGelatinoso", Name = "Cetro gelatinoso", Icon = "🪄", Category = "Weapon", WeaponType = "Baculo", Damage = 26, Level = 3, Rarity = "Raro", Color = Color3.fromRGB(80, 230, 120), Material = Enum.Material.Glass, Splash = 10, Desc = "Del Slime Rey. Sus orbes explotan en un área enorme." })
+add({ Id = "CetroGelatinoso", Name = "Cetro gelatinoso", Icon = "🔮", Category = "Weapon", WeaponType = "Baculo", Damage = 26, Level = 3, Rarity = "Raro", Color = Color3.fromRGB(80, 230, 120), Material = Enum.Material.Glass, Splash = 10, Desc = "Del Slime Rey. Sus orbes explotan en un área enorme." })
 add({ Id = "ColmilloLunar", Name = "Colmillo lunar", Icon = "🗡️", Category = "Weapon", WeaponType = "Daga", Damage = 34, Level = 5, Rarity = "Epico", Color = Color3.fromRGB(200, 220, 255), Material = Enum.Material.Neon, BonusCrit = 0.2, Desc = "Muy rara de los lobos. +20 % de crítico." })
 add({ Id = "ArcoEspectral", Name = "Arco espectral", Icon = "🏹", Category = "Weapon", WeaponType = "Arco", Damage = 42, Level = 8, Rarity = "Epico", Color = Color3.fromRGB(170, 120, 255), Material = Enum.Material.Neon, Desc = "Rara de los esqueletos. Flechas fantasma." })
 add({ Id = "Rompemontanas", Name = "Rompemontañas", Icon = "🔨", Category = "Weapon", WeaponType = "Martillo", Damage = 80, Level = 12, Rarity = "Legendario", Color = Color3.fromRGB(255, 120, 30), Material = Enum.Material.Neon, Desc = "El puño del Golem Antiguo convertido en martillo." })
@@ -338,7 +344,7 @@ local function egg(id, name, icon, rarity, weights, price, desc)
 	add({ Id = id, Name = name, Icon = icon, Rarity = rarity, Category = "Egg", Weights = weights, Price = price, Desc = desc })
 end
 egg("HuevoComun", "Huevo moteado", "🥚", "PocoComun", { MascotaSlime = 30, MascotaPollito = 30, MascotaConejo = 25, MascotaGato = 9, MascotaLobo = 5, MascotaBuho = 1 }, 300, "¿Qué saldrá? Ábrelo desde la mochila.")
-egg("HuevoRaro", "Huevo brillante", "🪺", "Raro", { MascotaGato = 30, MascotaLobo = 30, MascotaBuho = 20, MascotaHada = 15, MascotaDragon = 4, MascotaFenix = 1 }, nil, "Lo sueltan enemigos élite y estrellas caídas.")
+egg("HuevoRaro", "Huevo brillante", "🥚", "Raro", { MascotaGato = 30, MascotaLobo = 30, MascotaBuho = 20, MascotaHada = 15, MascotaDragon = 4, MascotaFenix = 1 }, nil, "Lo sueltan enemigos élite y estrellas caídas.")
 egg("HuevoDragon", "Huevo de dragón", "🔥", "Epico", { MascotaHada = 30, MascotaDragon = 55, MascotaFenix = 15 }, nil, "Late como un corazón. Muy raro.")
 
 ----------------------------------------------------------------------
