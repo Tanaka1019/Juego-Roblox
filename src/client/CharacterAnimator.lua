@@ -24,26 +24,43 @@ local rad = math.rad
 
 -- Una articulación: Motor6D (cuerpos clásicos) o AnimationConstraint (las nuevas
 -- articulaciones de Roblox). En las dos se gira el punto de unión del lado del cuerpo.
-type Joint = { Motor: Instance, Base: CFrame, Set: (CFrame) -> () }
+-- Una articulación: Motor6D (cuerpos clásicos) o AnimationConstraint (las nuevas).
+-- Las dos tienen Transform, que el Animator de Roblox escribe con la animación de cada
+-- fotograma; aquí se le suma nuestro giro justo después (PreSimulation).
+type Joint = { Motor: any, Base: CFrame, Raw: CFrame, Written: CFrame? }
 
 local function makeJoint(d: Instance): Joint?
+	local base: CFrame
 	if d:IsA("Motor6D") then
-		local base = d.C0
-		return { Motor = d, Base = base, Set = function(cf: CFrame)
-			d.C0 = cf
-		end }
+		base = d.C0
 	elseif d:IsA("AnimationConstraint") then
 		local att = d.Attachment0
 		if not att then
 			return nil
 		end
-		local base = att.CFrame
-		return { Motor = d, Base = base, Set = function(cf: CFrame)
-			att.CFrame = cf
-		end }
+		base = att.CFrame
+	else
+		return nil
 	end
-	return nil
+	local m = d :: any
+	return { Motor = m, Base = base, Raw = m.Transform, Written = nil }
 end
+
+-- Aplica el giro (en ejes de la pieza padre) encima de lo que haya puesto la animación
+local function applyJoint(joint: Joint, rot: CFrame)
+	local current: CFrame = joint.Motor.Transform
+	-- si el Animator no ha tocado la unión este fotograma, partimos de lo último suyo
+	if joint.Written and current == joint.Written then
+		current = joint.Raw
+	else
+		joint.Raw = current
+	end
+	local r = joint.Base.Rotation
+	local result = r:Inverse() * rot * r * current
+	joint.Motor.Transform = result
+	joint.Written = result
+end
+
 type Rig = {
 	Character: Model,
 	Joints: { [string]: Joint },
@@ -166,19 +183,19 @@ end
 -- Postura de guardia con cada tipo de arma (encima de la animación de "llevar herramienta")
 local function guardPose(weaponType: string): { [string]: Vector3 }
 	if weaponType == "Arco" then
-		return { RightShoulder = Vector3.new(-60, 0, 8), Waist = Vector3.new(0, 10, 0) }
+		return { RightShoulder = Vector3.new(10, 0, 8), Waist = Vector3.new(0, 10, 0) }
 	elseif weaponType == "Martillo" or weaponType == "Hacha" or weaponType == "Lanza" or weaponType == "Baculo" then
 		return {
-			RightShoulder = Vector3.new(-55, 0, 10),
-			RightElbow = Vector3.new(25, 0, 0),
+			RightShoulder = Vector3.new(-35, 0, 18),
+			RightElbow = Vector3.new(30, 0, 0),
 			LeftShoulder = Vector3.new(25, 0, -10),
 			Waist = Vector3.new(0, 15, 0),
 		}
 	end
 	-- espada y daga: punta hacia delante y algo arriba, brazo un poco bajado
 	return {
-		RightShoulder = Vector3.new(-20, 0, 8),
-		RightElbow = Vector3.new(15, 0, 0),
+		RightShoulder = Vector3.new(-45, 0, 22),
+		RightElbow = Vector3.new(40, 0, 0),
 		LeftShoulder = Vector3.new(15, 0, -8),
 		Waist = Vector3.new(0, 12, 0),
 	}
@@ -206,11 +223,6 @@ local function jointRotation(name: string, o: Vector3, _r6: boolean): CFrame
 	-- los brazos izquierdos giran al revés en Z e Y
 	local sign = (name == "LeftShoulder" or name == "LeftElbow") and -1 or 1
 	return CFrame.Angles(rad(o.X), rad(o.Y) * sign, rad(o.Z) * sign)
-end
-
--- Gira el punto de unión base alrededor de su posición, en ejes de la pieza padre
-local function rotated(base: CFrame, rot: CFrame): CFrame
-	return CFrame.new(base.Position) * rot * base.Rotation
 end
 
 -- Busca las articulaciones del personaje (R15 o R6). Se repite hasta encontrarlas,
@@ -276,7 +288,7 @@ function CharacterAnimator.Debug(character: Model): string
 		n += 1
 		if name == "RightShoulder" then
 			local x = joint.Base:ToEulerAnglesXYZ()
-			c0 = string.format("%.0f", math.deg(x))
+			c0 = string.format("%.0f %s", math.deg(x), joint.Motor.ClassName)
 		end
 	end
 	return string.format("juntas %d · guardia %.2f · congelado %s · hombro %s", n, rig.Guard, tostring(rig.Frozen), c0)
@@ -328,11 +340,7 @@ local function update(dt: number)
 		for name, joint in rig.Joints do
 			local o = offsets[name]
 			if joint.Motor.Parent then
-				if o then
-					joint.Set(rotated(joint.Base, jointRotation(name, o, rig.R6)))
-				else
-					joint.Set(joint.Base)
-				end
+				applyJoint(joint, if o then jointRotation(name, o, rig.R6) else CFrame.identity)
 			end
 		end
 	end
@@ -349,7 +357,8 @@ function CharacterAnimator.Start()
 	for _, player in Players:GetPlayers() do
 		onPlayer(player)
 	end
-	RunService.Stepped:Connect(function(_, dt)
+	-- después de las animaciones de Roblox y antes de la física
+	RunService.PreSimulation:Connect(function(dt)
 		update(dt)
 	end)
 end

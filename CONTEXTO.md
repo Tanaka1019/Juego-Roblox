@@ -68,7 +68,9 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
    de paquetes de Roblox. `CharacterAnimator.lua` (cliente) pone la pose de guardia según el arma y
    anima los golpes (tajo de espada, golpe a dos manos, estocada, arco, hechizo, giro de habilidad,
    esquiva). El servidor avisa con los atributos `SwingType` y `Swing` (`Combat.Swing`).
-   Funciona con Motor6D y con las articulaciones nuevas (AnimationConstraint). NPC con pelo de
+   Suma su giro al `Transform` de cada articulación en `PreSimulation` (después de las animaciones de
+   Roblox); vale para Motor6D y para las articulaciones nuevas (AnimationConstraint). X positivo en
+   el hombro levanta el brazo e inclina la hoja hacia atrás. NPC con pelo de
    catálogo y la Capitana Elara con coraza redondeada. En DevTools, F4 recorre solo las vistas del
    jugador (guardia, golpes, correr, saltar).
 
@@ -101,8 +103,6 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
 
 - Probado en Studio el 18/12/2026: arranca sin errores (solo el aviso de DataStore por no estar publicado).
 - Pendiente de lo visual: esqueleto y Golem siguen siendo de bloques; los robles se ven algo redondos.
-- Revisar en Studio la guardia con la espada (F4): la última prueba la sostenía demasiado vertical;
-  se bajó el ángulo pero falta verlo. Los NPC siguen teniendo cuerpo R15 de bloques (el paquete de
-  cuerpo de catálogo no cargaba).
+- Los NPC siguen teniendo cuerpo R15 de bloques (el paquete de cuerpo de catálogo no cargaba).
 - Sonidos y música (hay que elegir los audios en la Caja de herramientas de Studio y poner sus ids).
 - Nuevas zonas y jefes, mazmorras para el grupo, comercio entre jugadores, monturas.
