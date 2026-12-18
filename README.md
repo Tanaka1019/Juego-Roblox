@@ -102,12 +102,16 @@ Hay 5 misiones de historia y, al terminarlas, cacerías que se repiten. En la pr
   pozo, herrería con forja, templo en ruinas con columnas, cristales mágicos y grietas de lava.
 - **Enemigos animados**: andan moviendo las patas, mueven la cola, respiran, atacan con la espada
   y explotan en partículas al morir. El Golem levanta los brazos antes de golpear el suelo.
-- **Interfaz de fantasía**: ventanas de madera con bordes dorados, cinta roja con el título y sello
-  de cera para cerrar; pergamino para la misión y los diálogos; medallón con tu nivel; barra de
-  acciones con teclas; letras de estilo medieval y animaciones al abrir ventanas y pasar el ratón.
+- **Interfaz al estilo Sword Art Online**: paneles blancos translúcidos con línea naranja, barra de
+  vida fina por segmentos que pasa de verde a amarillo y rojo, botones de acción redondos con su tecla
+  y avisos que aparecen en tiras blancas.
+- **Animaciones del personaje**: andar, correr y saltar nuevos, pose de guardia según el arma y
+  golpes animados (tajo de espada, golpe a dos manos con hacha o martillo, estocada de lanza, arco,
+  hechizo, giro de la habilidad y esquiva).
 - **Combate con efectos**: estela en la espada, chispas al golpear, críticos dorados y temblor de cámara.
 
-> En Roblox Studio, al darle a Play: **F7** cambia de vista, **F8** hace un recorrido por el mapa y
+> En Roblox Studio, al darle a Play: **F7** cambia de vista, **F8** hace un recorrido por el mapa, **F4** enseña
+> solo las animaciones del personaje y
 > **F6** vuelve a la cámara normal. Los errores salen escritos arriba a la izquierda.
 
 > Para que se vea lo mejor posible, en Roblox pon **Calidad gráfica** al máximo

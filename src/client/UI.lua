@@ -1,33 +1,36 @@
--- UI: estilo común de toda la interfaz (madera oscura, pergamino y oro,
--- letras de fantasía) y ayudas para crear ventanas, botones y casillas.
+-- UI: estilo común de toda la interfaz, inspirado en los menús de los MMO de
+-- ciencia ficción y fantasía (paneles blancos translúcidos, líneas finas, detalles
+-- naranjas, letras limpias) y ayudas para crear ventanas, botones y casillas.
 
 local TweenService = game:GetService("TweenService")
 
 local UI = {}
 
 UI.Colors = {
-	Panel = Color3.fromRGB(46, 31, 22), -- madera de nogal
-	PanelLight = Color3.fromRGB(78, 54, 37), -- madera clara (filas, pestañas)
-	Inset = Color3.fromRGB(28, 19, 14), -- huecos oscuros (detalles, casillas)
-	Parchment = Color3.fromRGB(236, 219, 177),
-	Ink = Color3.fromRGB(62, 40, 24),
-	Text = Color3.fromRGB(246, 236, 214),
-	Muted = Color3.fromRGB(196, 176, 146),
-	Gold = Color3.fromRGB(244, 204, 112),
-	GoldDark = Color3.fromRGB(150, 108, 46),
-	Health = Color3.fromRGB(200, 40, 50),
-	XP = Color3.fromRGB(70, 150, 235),
-	Good = Color3.fromRGB(64, 140, 72),
-	Bad = Color3.fromRGB(96, 84, 74),
-	Danger = Color3.fromRGB(150, 40, 40),
-	Ribbon = Color3.fromRGB(122, 28, 36),
+	Panel = Color3.fromRGB(240, 242, 246), -- panel blanco translúcido
+	PanelLight = Color3.fromRGB(222, 226, 233), -- filas, pestañas sin elegir
+	Inset = Color3.fromRGB(228, 231, 237), -- huecos (casillas)
+	Parchment = Color3.fromRGB(250, 251, 253),
+	Ink = Color3.fromRGB(48, 50, 58),
+	Text = Color3.fromRGB(48, 50, 58),
+	Muted = Color3.fromRGB(118, 122, 134),
+	Gold = Color3.fromRGB(236, 140, 32), -- naranja de los menús
+	GoldDark = Color3.fromRGB(176, 182, 194), -- líneas grises de los bordes
+	Health = Color3.fromRGB(120, 220, 60),
+	XP = Color3.fromRGB(90, 180, 255),
+	Good = Color3.fromRGB(236, 140, 32),
+	Bad = Color3.fromRGB(168, 172, 182),
+	Danger = Color3.fromRGB(214, 62, 72),
+	Ribbon = Color3.fromRGB(58, 62, 72),
+	Dark = Color3.fromRGB(24, 26, 32), -- fondo de las barras del HUD
+	White = Color3.fromRGB(255, 255, 255),
 }
 
 UI.Fonts = {
-	Title = Enum.Font.GrenzeGotisch, -- títulos de ventanas y carteles
-	Heading = Enum.Font.Fondamento, -- nombres de objetos, botones importantes
-	Body = Enum.Font.Merriweather, -- textos normales
-	Bold = Enum.Font.Merriweather,
+	Title = Enum.Font.Michroma, -- títulos de ventanas y carteles
+	Heading = Enum.Font.GothamBold, -- nombres de objetos, botones importantes
+	Body = Enum.Font.GothamMedium, -- textos normales
+	Bold = Enum.Font.GothamBold,
 }
 
 -- UI.new("Frame", { Size = ..., ... }, { hijos })
@@ -83,24 +86,27 @@ function UI.label(props: { [string]: any }): TextLabel
 	for k, v in props do
 		base[k] = v
 	end
+	-- texto claro sobre paneles blancos: se le pone un contorno oscuro suave
+	local c = base.TextColor3 :: Color3
+	if props.TextStrokeTransparency == nil and (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) > 0.66 then
+		base.TextStrokeTransparency = 0.55
+		base.TextStrokeColor3 = Color3.fromRGB(40, 42, 50)
+	end
 	return UI.new("TextLabel", base)
 end
 
--- Vetas de madera: degradado con franjas suaves
+-- Brillo suave de arriba abajo (cristal esmerilado)
 function UI.panelGradient(): UIGradient
 	return UI.new("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 220)),
-			ColorSequenceKeypoint.new(0.18, Color3.fromRGB(215, 200, 185)),
-			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(235, 220, 205)),
-			ColorSequenceKeypoint.new(0.7, Color3.fromRGB(200, 185, 170)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 135, 120)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(226, 230, 238)),
 		}),
 	})
 end
 
--- Rombo dorado decorativo
+-- Rombo naranja decorativo
 function UI.gem(props: { [string]: any }): Frame
 	local base = {
 		Size = UDim2.fromOffset(12, 12),
@@ -114,13 +120,28 @@ function UI.gem(props: { [string]: any }): Frame
 		base[k] = v
 	end
 	return UI.new("Frame", base, {
-		UI.stroke(Color3.fromRGB(60, 38, 18), 1.5),
-		UI.new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.fromRGB(255, 250, 220), Color3.fromRGB(190, 130, 50)) }),
+		UI.stroke(Color3.fromRGB(255, 255, 255), 1),
 	})
 end
 
 -- Rombos en las cuatro esquinas de un marco
 function UI.cornerGems(frame: GuiObject, inset: number?, size: number?)
+	-- en este estilo no se usan rombos en las esquinas: una línea naranja arriba
+	if frame:FindFirstChild("LineaAcento") then
+		return
+	end
+	UI.new("Frame", {
+		Name = "LineaAcento",
+		Size = UDim2.new(0.35, 0, 0, 3),
+		Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = UI.Colors.Gold,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+		Parent = frame,
+	})
+	if true then
+		return
+	end
 	local i = inset or 4
 	for _, pos in {
 		UDim2.fromOffset(i, i),
@@ -132,55 +153,41 @@ function UI.cornerGems(frame: GuiObject, inset: number?, size: number?)
 	end
 end
 
--- Marco de madera con doble borde dorado (para paneles del HUD)
+-- Panel blanco translúcido con borde fino (para paneles del HUD)
 function UI.panel(props: { [string]: any }, gems: boolean?): Frame
 	local base = {
 		BackgroundColor3 = UI.Colors.Panel,
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = 0.12,
 		BorderSizePixel = 0,
 	}
 	for k, v in props do
 		base[k] = v
 	end
 	local frame = UI.new("Frame", base, {
-		UI.corner(10),
-		UI.stroke(UI.Colors.GoldDark, 2.5),
+		UI.corner(4),
+		UI.stroke(Color3.fromRGB(255, 255, 255), 1.5),
 		UI.panelGradient(),
 	})
-	UI.new("Frame", {
-		Name = "BordeInterior",
-		Size = UDim2.new(1, -8, 1, -8),
-		Position = UDim2.fromOffset(4, 4),
-		BackgroundTransparency = 1,
-		ZIndex = 0,
-		Parent = frame,
-	}, { UI.corner(7), UI.stroke(Color3.fromRGB(110, 78, 40), 1) })
 	if gems ~= false then
-		UI.cornerGems(frame, 3, 9)
+		UI.cornerGems(frame)
 	end
 	return frame
 end
 
--- Hoja de pergamino (texto en tinta oscura)
+-- Hoja clara para textos (diálogos, tarjetas)
 function UI.parchment(props: { [string]: any }): Frame
 	local base = {
 		BackgroundColor3 = UI.Colors.Parchment,
+		BackgroundTransparency = 0.06,
 		BorderSizePixel = 0,
 	}
 	for k, v in props do
 		base[k] = v
 	end
 	return UI.new("Frame", base, {
-		UI.corner(6),
-		UI.stroke(Color3.fromRGB(120, 86, 48), 2),
-		UI.new("UIGradient", {
-			Rotation = 90,
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 250, 235)),
-				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(245, 235, 210)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(215, 195, 160)),
-			}),
-		}),
+		UI.corner(4),
+		UI.stroke(UI.Colors.GoldDark, 1),
+		UI.panelGradient(),
 	})
 end
 
@@ -196,9 +203,9 @@ function UI.divider(props: { [string]: any }): Frame
 	local frame = UI.new("Frame", base)
 	for _, side in { 0, 1 } do
 		UI.new("Frame", {
-			Size = UDim2.new(0.5, -12, 0, 2),
+			Size = UDim2.new(0.5, -12, 0, 1),
 			Position = UDim2.new(side * 0.5, side * 12, 0.5, -1),
-			BackgroundColor3 = UI.Colors.Gold,
+			BackgroundColor3 = UI.Colors.Muted,
 			BorderSizePixel = 0,
 			Parent = frame,
 		}, {
@@ -219,15 +226,14 @@ function UI.bar(color: Color3, props: { [string]: any }): (Frame, Frame, TextLab
 		BackgroundColor3 = color,
 		BorderSizePixel = 0,
 	}, {
-		UI.corner(5),
-		-- brillo arriba y sombra abajo para que parezca una barra "de cristal"
+		UI.corner(2),
+		-- franja brillante arriba
 		UI.new("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-				ColorSequenceKeypoint.new(0.35, Color3.fromRGB(235, 235, 235)),
-				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(185, 185, 185)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 120, 120)),
+				ColorSequenceKeypoint.new(0.45, Color3.fromRGB(235, 235, 235)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 190, 190)),
 			}),
 		}),
 	})
@@ -235,18 +241,22 @@ function UI.bar(color: Color3, props: { [string]: any }): (Frame, Frame, TextLab
 		Size = UDim2.new(1, 0, 0.9, 0),
 		Position = UDim2.fromScale(0, 0.05),
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextStrokeTransparency = 0.35,
+		TextStrokeTransparency = 0.5,
+		TextColor3 = UI.Colors.White,
 		ZIndex = 3,
 		Font = UI.Fonts.Bold,
 	})
 	local base = {
-		BackgroundColor3 = Color3.fromRGB(20, 12, 8),
+		BackgroundColor3 = UI.Colors.Dark,
+		BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
 	}
 	for k, v in props do
 		base[k] = v
 	end
-	local frame = UI.new("Frame", base, { UI.corner(6), UI.stroke(UI.Colors.GoldDark, 2), fill, text })
+	local stroke = UI.stroke(Color3.fromRGB(255, 255, 255), 1)
+	stroke.Transparency = 0.4
+	local frame = UI.new("Frame", base, { UI.corner(3), stroke, fill, text })
 	return frame, fill, text
 end
 
@@ -277,13 +287,14 @@ function UI.hover(obj: GuiObject, amount: number?)
 	end
 end
 
--- Botón con relieve, borde dorado y letras de fantasía
+-- Botón plano: blanco con texto oscuro, o de color con texto blanco.
+-- Al pasar el ratón se ilumina en naranja.
 function UI.button(props: { [string]: any }): TextButton
 	local base = {
 		BackgroundColor3 = UI.Colors.Good,
 		Font = UI.Fonts.Heading,
-		TextColor3 = Color3.fromRGB(255, 248, 230),
-		TextStrokeTransparency = 0.55,
+		TextColor3 = UI.Colors.White,
+		TextStrokeTransparency = 1,
 		TextScaled = true,
 		AutoButtonColor = true,
 		BorderSizePixel = 0,
@@ -291,26 +302,39 @@ function UI.button(props: { [string]: any }): TextButton
 	for k, v in props do
 		base[k] = v
 	end
+	-- botones claros: texto oscuro para que se lea
+	local bg = base.BackgroundColor3 :: Color3
+	if (bg.R + bg.G + bg.B) / 3 > 0.8 and props.TextColor3 == nil then
+		base.TextColor3 = UI.Colors.Ink
+	end
+	local stroke = UI.stroke(Color3.fromRGB(255, 255, 255), 1.5)
+	stroke.Transparency = 0.3
 	local button = UI.new("TextButton", base, {
-		UI.corner(8),
+		UI.corner(4),
 		UI.padding(6),
 		UI.new("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-				ColorSequenceKeypoint.new(0.48, Color3.fromRGB(225, 225, 225)),
-				ColorSequenceKeypoint.new(0.52, Color3.fromRGB(190, 190, 190)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(215, 215, 215)),
 			}),
 		}),
-		UI.stroke(UI.Colors.Gold, 1.5),
+		stroke,
 	})
-	UI.hover(button)
+	button.MouseEnter:Connect(function()
+		stroke.Color = UI.Colors.Gold
+		stroke.Transparency = 0
+	end)
+	button.MouseLeave:Connect(function()
+		stroke.Color = Color3.fromRGB(255, 255, 255)
+		stroke.Transparency = 0.3
+	end)
+	UI.hover(button, 1.04)
 	return button
 end
 
--- Ventana centrada con cinta de título, sello para cerrar, rombos en las
--- esquinas y animación al abrirse. Devuelve (ventana, contenido, cerrar)
+-- Ventana centrada: panel blanco translúcido con cabecera, línea naranja,
+-- botón redondo para cerrar y animación al abrirse. Devuelve (ventana, contenido, cerrar)
 function UI.window(parent: Instance, title: string, size: Vector2, accent: Color3?): (Frame, Frame, () -> ())
 	local window = UI.new("Frame", {
 		Name = title,
@@ -318,32 +342,24 @@ function UI.window(parent: Instance, title: string, size: Vector2, accent: Color
 		Position = UDim2.fromScale(0.5, 0.52),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = UI.Colors.Panel,
+		BackgroundTransparency = 0.08,
 		Visible = false,
 		Parent = parent,
 	}, {
-		UI.corner(12),
-		UI.stroke(UI.Colors.Gold, 3),
+		UI.corner(6),
+		UI.stroke(Color3.fromRGB(255, 255, 255), 2),
 		UI.panelGradient(),
 	})
 	-- sombra
 	UI.new("Frame", {
 		Name = "Sombra",
-		Size = UDim2.new(1, 24, 1, 24),
-		Position = UDim2.fromOffset(-12, -6),
+		Size = UDim2.new(1, 30, 1, 30),
+		Position = UDim2.fromOffset(-15, -9),
 		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.6,
+		BackgroundTransparency = 0.75,
 		ZIndex = -1,
 		Parent = window,
-	}, { UI.corner(20) })
-	-- segundo borde por dentro
-	UI.new("Frame", {
-		Name = "BordeInterior",
-		Size = UDim2.new(1, -12, 1, -12),
-		Position = UDim2.fromOffset(6, 6),
-		BackgroundTransparency = 1,
-		Parent = window,
-	}, { UI.corner(9), UI.stroke(accent or UI.Colors.GoldDark, 1.5) })
-	UI.cornerGems(window, 6, 14)
+	}, { UI.corner(16) })
 
 	local scale = UI.new("UIScale", { Parent = window })
 	local fitScale = 1
@@ -358,73 +374,81 @@ function UI.window(parent: Instance, title: string, size: Vector2, accent: Color
 	if workspace.CurrentCamera then
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	end
-	-- animación al abrirse
+	-- animación al abrirse: se despliega de arriba abajo
 	window:GetPropertyChangedSignal("Visible"):Connect(function()
 		if window.Visible then
-			scale.Scale = fitScale * 0.86
-			TweenService:Create(scale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fitScale }):Play()
+			scale.Scale = fitScale * 0.92
+			window.BackgroundTransparency = 0.6
+			TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = fitScale }):Play()
+			TweenService:Create(window, TweenInfo.new(0.18), { BackgroundTransparency = 0.08 }):Play()
 		end
 	end)
 
-	-- cinta con el título (sobresale por arriba)
-	local ribbon = UI.new("Frame", {
-		Name = "Cinta",
-		Size = UDim2.fromOffset(0, 42),
-		AutomaticSize = Enum.AutomaticSize.X,
-		Position = UDim2.new(0.5, 0, 0, -16),
-		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundColor3 = UI.Colors.Ribbon,
+	-- cabecera con el título
+	local header = UI.new("Frame", {
+		Name = "Cabecera",
+		Size = UDim2.new(1, 0, 0, 40),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
 		ZIndex = 5,
 		Parent = window,
+	}, { UI.corner(6) })
+	UI.new("Frame", {
+		Size = UDim2.new(1, 0, 0, 2),
+		Position = UDim2.new(0, 0, 1, -2),
+		BackgroundColor3 = accent or UI.Colors.Gold,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+		Parent = header,
 	}, {
-		UI.corner(6),
-		UI.stroke(UI.Colors.Gold, 2),
-		UI.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 200, 200), Color3.fromRGB(150, 110, 110)) }),
-		UI.new("UIPadding", { PaddingLeft = UDim.new(0, 34), PaddingRight = UDim.new(0, 34) }),
+		UI.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.2), NumberSequenceKeypoint.new(1, 1) }) }),
+	})
+	UI.new("Frame", {
+		Size = UDim2.fromOffset(4, 22),
+		Position = UDim2.fromOffset(14, 9),
+		BackgroundColor3 = accent or UI.Colors.Gold,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+		Parent = header,
 	})
 	UI.label({
-		Size = UDim2.fromOffset(0, 42),
-		AutomaticSize = Enum.AutomaticSize.X,
-		Text = title,
+		Size = UDim2.new(1, -90, 0, 40),
+		Position = UDim2.fromOffset(28, 0),
+		Text = string.upper(title),
 		TextScaled = false,
-		TextSize = 30,
+		TextSize = 18,
 		Font = UI.Fonts.Title,
-		TextColor3 = UI.Colors.Gold,
-		TextStrokeTransparency = 0.3,
-		TextStrokeColor3 = Color3.fromRGB(40, 10, 10),
+		TextColor3 = UI.Colors.Ink,
 		ZIndex = 6,
-		Parent = ribbon,
+		Parent = header,
 	})
-	for _, side in { 0, 1 } do
-		UI.gem({ Position = UDim2.new(side, side == 0 and -18 or 18, 0.5, 0), Size = UDim2.fromOffset(10, 10), ZIndex = 7, Parent = ribbon })
-	end
 
-	-- sello de cera para cerrar
+	-- botón redondo para cerrar
 	local close = UI.new("TextButton", {
 		Name = "Cerrar",
-		Size = UDim2.fromOffset(40, 40),
-		Position = UDim2.new(1, -10, 0, 10),
+		Size = UDim2.fromOffset(28, 28),
+		Position = UDim2.new(1, -24, 0, 20),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Color3.fromRGB(165, 30, 35),
+		BackgroundColor3 = UI.Colors.Danger,
 		Text = "✕",
 		TextScaled = true,
 		Font = UI.Fonts.Heading,
-		TextColor3 = Color3.fromRGB(255, 220, 200),
+		TextColor3 = Color3.fromRGB(255, 255, 255),
 		AutoButtonColor = true,
 		ZIndex = 8,
 		Parent = window,
 	}, {
 		UI.new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		UI.stroke(UI.Colors.Gold, 2),
-		UI.padding(9),
-		UI.new("UIGradient", { Rotation = 135, Color = ColorSequence.new(Color3.fromRGB(255, 190, 190), Color3.fromRGB(140, 90, 90)) }),
+		UI.stroke(Color3.fromRGB(255, 255, 255), 2),
+		UI.padding(6),
 	})
 	UI.hover(close, 1.12)
 
 	local content = UI.new("Frame", {
 		Name = "Contenido",
 		Size = UDim2.new(1, -36, 1, -66),
-		Position = UDim2.fromOffset(18, 48),
+		Position = UDim2.fromOffset(18, 52),
 		BackgroundTransparency = 1,
 		Parent = window,
 	})
@@ -452,9 +476,9 @@ function UI.tabs(parent: Instance, names: { string }, onChange: (string) -> ()):
 	})
 	-- línea dorada bajo las pestañas
 	UI.new("Frame", {
-		Size = UDim2.new(1, 0, 0, 2),
+		Size = UDim2.new(1, 0, 0, 1),
 		Position = UDim2.fromOffset(0, 34),
-		BackgroundColor3 = UI.Colors.Gold,
+		BackgroundColor3 = UI.Colors.Muted,
 		BorderSizePixel = 0,
 		Parent = parent,
 	}, { UI.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 0.6) }) }) })
@@ -463,9 +487,9 @@ function UI.tabs(parent: Instance, names: { string }, onChange: (string) -> ()):
 	local function select(name: string)
 		for n, b in buttons do
 			local active = n == name
-			b.BackgroundColor3 = active and UI.Colors.Parchment or UI.Colors.PanelLight
-			b.TextColor3 = active and UI.Colors.Ink or UI.Colors.Muted
-			b.TextStrokeTransparency = active and 1 or 0.6
+			b.BackgroundColor3 = active and UI.Colors.Gold or UI.Colors.PanelLight
+			b.TextColor3 = active and UI.Colors.White or UI.Colors.Muted
+			b.TextStrokeTransparency = 1
 			b.Size = UDim2.fromOffset(b.Size.X.Offset, active and 34 or 28)
 		end
 		onChange(name)
@@ -501,7 +525,7 @@ function UI.itemSlot(item: any, count: number?, rarityColor: Color3, props: { [s
 		base[k] = v
 	end
 	local slot = UI.new("TextButton", base, {
-		UI.corner(8),
+		UI.corner(4),
 		UI.stroke(rarityColor, 2),
 	})
 	-- brillo de la rareza desde abajo
@@ -511,8 +535,8 @@ function UI.itemSlot(item: any, count: number?, rarityColor: Color3, props: { [s
 		BorderSizePixel = 0,
 		Parent = slot,
 	}, {
-		UI.corner(8),
-		UI.new("UIGradient", { Rotation = 270, Transparency = NumberSequence.new(0.45, 1) }),
+		UI.corner(4),
+		UI.new("UIGradient", { Rotation = 270, Transparency = NumberSequence.new(0.55, 1) }),
 	})
 	UI.label({
 		Size = UDim2.new(1, -12, 1, -12),
@@ -528,7 +552,8 @@ function UI.itemSlot(item: any, count: number?, rarityColor: Color3, props: { [s
 			Position = UDim2.new(0, 3, 1, -18),
 			Text = "x" .. count,
 			TextXAlignment = Enum.TextXAlignment.Right,
-			TextStrokeTransparency = 0.1,
+			TextStrokeTransparency = 0.2,
+			TextStrokeColor3 = Color3.new(1, 1, 1),
 			TextColor3 = UI.Colors.Text,
 			ZIndex = 3,
 			Parent = slot,

@@ -33,6 +33,7 @@ Shop.Start(world.ShopPrompt)
 Achievements.Start()
 Party.Start()
 Events.Start()
+require(script.Animations).Start()
 
 -- Cada vez que aparece el personaje: vida y velocidad, arma y armadura visible
 local function setupCharacter(player: Player)

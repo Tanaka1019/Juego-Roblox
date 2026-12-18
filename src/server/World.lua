@@ -819,6 +819,15 @@ type NpcStyle = {
 	Apron: Color3?,
 	Beard: Color3?,
 	Prop: string?, -- "Espada" o "Martillo"
+	Body: string?, -- "Mujer" u "Hombre": cuerpo redondeado de Roblox en vez del de bloques
+	HairAsset: number?, -- pelo del catálogo de Roblox (si no carga, se usa el de piezas)
+	Face: number?,
+}
+
+-- Cuerpos de Roblox (paquetes gratuitos "Woman" y "Man"): Torso, brazos y piernas
+local BODY_PACKS = {
+	Mujer = { Torso = 86500185, LeftArm = 86499666, RightArm = 86499698, LeftLeg = 86499716, RightLeg = 86499753 },
+	Hombre = { Torso = 86500008, LeftArm = 86500036, RightArm = 86500054, LeftLeg = 86500064, RightLeg = 86500078 },
 }
 
 -- NPC de bloques (solo si falla el cuerpo R15)
@@ -939,9 +948,34 @@ local function humanoidNpc(name: string, pos: Vector3, lookAt: Vector3, style: N
 	desc.HeightScale = 1.02
 	desc.DepthScale = 1
 	desc.WidthScale = style.Beard and 1.08 or 0.95
-	local ok, m = pcall(function()
-		return game:GetService("Players"):CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
-	end)
+	local function create()
+		return pcall(function()
+			return game:GetService("Players"):CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		end)
+	end
+	-- primero con cuerpo redondeado y cara; si algo no carga, cada vez más sencillo
+	local pack = style.Body and BODY_PACKS[style.Body]
+	if pack then
+		for k, v in pack do
+			(desc :: any)[k] = v
+		end
+	end
+	if style.Face then
+		desc.Face = style.Face
+	end
+	local ok, m = create()
+	if not ok and style.Face then
+		warn("[World] Cara del NPC " .. name .. " no cargó: " .. tostring(m))
+		desc.Face = 0
+		ok, m = create()
+	end
+	if not ok and pack then
+		warn("[World] Cuerpo del NPC " .. name .. " no cargó: " .. tostring(m))
+		for k in pack do
+			(desc :: any)[k] = 0
+		end
+		ok, m = create()
+	end
 	if not ok or not m then
 		warn("[World] No se pudo crear el NPC humano " .. name .. ": " .. tostring(m))
 		return nil
@@ -975,7 +1009,20 @@ local function humanoidNpc(name: string, pos: Vector3, lookAt: Vector3, style: N
 	-- cinturón con hebilla
 	attach(model, lower, { Name = "Cinturon", Size = Vector3.new(2.05, 0.3, 1.1), Color = Color3.fromRGB(62, 42, 28), Material = Enum.Material.Fabric }, CFrame.new(0, 0.25, 0))
 	attach(model, lower, { Name = "Hebilla", Size = Vector3.new(0.4, 0.3, 0.1), Color = Color3.fromRGB(214, 176, 80), Material = Enum.Material.Metal }, CFrame.new(0, 0.25, -0.58))
-	if style.Hair then
+	local hasHair = false
+	if style.HairAsset then
+		local okHair, asset = pcall(function()
+			return game:GetService("InsertService"):LoadAsset(style.HairAsset :: number)
+		end)
+		local accessory = okHair and asset and asset:FindFirstChildWhichIsA("Accessory", true)
+		if accessory then
+			humanoid:AddAccessory(accessory)
+			hasHair = true
+		else
+			warn("[World] Pelo del NPC " .. name .. " no cargó: " .. tostring(asset))
+		end
+	end
+	if style.Hair and not hasHair then
 		attach(model, head, { Name = "Pelo", Size = Vector3.new(1.3, 0.45, 1.3), Color = style.Hair, Material = Enum.Material.Fabric }, CFrame.new(0, 0.6, 0.05))
 		attach(model, head, { Name = "Melena", Size = Vector3.new(1.3, 1.5, 0.35), Color = style.Hair, Material = Enum.Material.Fabric }, CFrame.new(0, -0.05, 0.55))
 		for _, x in { -1, 1 } do
@@ -984,16 +1031,48 @@ local function humanoidNpc(name: string, pos: Vector3, lookAt: Vector3, style: N
 		attach(model, head, { Name = "Trenza", Size = Vector3.new(0.4, 1.6, 0.4), Color = style.Hair, Material = Enum.Material.Fabric }, CFrame.new(0, -1.2, 0.72) * CFrame.Angles(math.rad(12), 0, 0))
 	end
 	if style.Beard then
-		attach(model, head, { Name = "Barba", Size = Vector3.new(1.15, 0.85, 0.5), Color = style.Beard, Material = Enum.Material.Fabric }, CFrame.new(0, -0.45, -0.45))
+		local beard = attach(model, head, { Name = "Barba", Size = Vector3.new(1.15, 1.1, 0.75), Color = style.Beard, Material = Enum.Material.Fabric }, CFrame.new(0, -0.5, -0.35))
+		if beard then
+			Instance.new("SpecialMesh", beard).MeshType = Enum.MeshType.Sphere
+		end
 		attach(model, head, { Name = "Bigote", Size = Vector3.new(0.8, 0.2, 0.2), Color = style.Beard, Material = Enum.Material.Fabric }, CFrame.new(0, -0.12, -0.62))
-		attach(model, head, { Name = "Pelo", Size = Vector3.new(1.28, 0.3, 1.28), Color = style.Beard, Material = Enum.Material.Fabric }, CFrame.new(0, 0.62, 0.05))
+		if not hasHair then
+			attach(model, head, { Name = "Pelo", Size = Vector3.new(1.28, 0.3, 1.28), Color = style.Beard, Material = Enum.Material.Fabric }, CFrame.new(0, 0.62, 0.05))
+		end
 	end
 	if style.Cape then
 		attach(model, upper, { Name = "Capa", Size = Vector3.new(2.3, 3.8, 0.15), Color = style.Cape, Material = Enum.Material.Fabric }, CFrame.new(0, -1.1, 0.65) * CFrame.Angles(math.rad(8), 0, 0))
-		for _, x in { -1, 1 } do
-			attach(model, upper, { Name = "Hombrera", Size = Vector3.new(1.15, 0.45, 1.25), Color = Color3.fromRGB(176, 178, 186), Material = Enum.Material.Metal, Reflectance = 0.15 }, CFrame.new(x * 1.35, 0.75, 0) * CFrame.Angles(0, 0, x * math.rad(-12)))
+		local steel = Color3.fromRGB(186, 190, 198)
+		local gold = Color3.fromRGB(214, 176, 80)
+		-- peto redondeado con ribete dorado y emblema
+		local chest = attach(model, upper, { Name = "PetoCurvo", Size = Vector3.new(1.85, 1.5, 0.7), Color = steel, Material = Enum.Material.Metal, Reflectance = 0.12 }, CFrame.new(0, 0.15, -0.38))
+		if chest then
+			Instance.new("SpecialMesh", chest).MeshType = Enum.MeshType.Sphere
 		end
-		attach(model, upper, { Name = "Peto", Size = Vector3.new(1.7, 1.3, 0.15), Color = Color3.fromRGB(176, 178, 186), Material = Enum.Material.Metal, Reflectance = 0.15 }, CFrame.new(0, 0.1, -0.55))
+		attach(model, upper, { Name = "Emblema", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.08, 0.5, 0.5), Color = gold, Material = Enum.Material.Metal }, CFrame.new(0, 0.25, -0.74) * CFrame.Angles(0, math.rad(90), 0))
+		attach(model, upper, { Name = "Gorguera", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.35, 1.25, 1.25), Color = steel, Material = Enum.Material.Metal }, CFrame.new(0, 0.8, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		-- hombreras redondas en capas
+		for _, x in { -1, 1 } do
+			for i = 0, 1 do
+				local p = attach(model, upper, { Name = "Espaldar", Size = Vector3.new(1.25 - i * 0.15, 0.7, 1.35 - i * 0.1), Color = i == 0 and steel or gold, Material = Enum.Material.Metal, Reflectance = 0.12 }, CFrame.new(x * (1.3 + i * 0.12), 0.72 - i * 0.32, 0) * CFrame.Angles(0, 0, x * math.rad(-18 - i * 10)))
+				if p then
+					Instance.new("SpecialMesh", p).MeshType = Enum.MeshType.Sphere
+				end
+			end
+		end
+		-- faldar de láminas y brazales
+		for i = 0, 4 do
+			local a = math.rad(-60 + i * 30)
+			attach(model, lower, { Name = "Faldar", Size = Vector3.new(0.55, 0.9, 0.08), Color = i % 2 == 0 and steel or Color3.fromRGB(30, 50, 120), Material = i % 2 == 0 and Enum.Material.Metal or Enum.Material.Fabric }, CFrame.Angles(0, a, 0) * CFrame.new(0, -0.35, -0.62) * CFrame.Angles(math.rad(-8), 0, 0))
+		end
+		for _, armName in { "LeftLowerArm", "RightLowerArm" } do
+			local arm = model:FindFirstChild(armName) :: BasePart?
+			attach(model, arm, { Name = "Brazal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.75, 0.62, 0.62), Color = steel, Material = Enum.Material.Metal }, CFrame.new(0, -0.05, 0) * CFrame.Angles(0, 0, math.rad(90)))
+		end
+		for _, legName in { "LeftLowerLeg", "RightLowerLeg" } do
+			local leg = model:FindFirstChild(legName) :: BasePart?
+			attach(model, leg, { Name = "Greba", Size = Vector3.new(0.5, 0.9, 0.2), Color = steel, Material = Enum.Material.Metal }, CFrame.new(0, 0, -0.3))
+		end
 	end
 	if style.Apron then
 		attach(model, upper, { Name = "Delantal", Size = Vector3.new(1.7, 3.2, 0.12), Color = style.Apron, Material = Enum.Material.Leather }, CFrame.new(0, -1.1, -0.56))
@@ -1433,6 +1512,7 @@ local function buildVillage(): (ProximityPrompt, ProximityPrompt)
 		Hair = Color3.fromRGB(150, 70, 40),
 		Cape = Color3.fromRGB(30, 50, 120),
 		Prop = "Espada",
+		HairAsset = 16630147,
 	}, "Hablar")
 	local shopPrompt = npc("Bruno el Herrero", "Tienda", Vector3.new(-19, 0.4, -8.8), Vector3.new(-19, 0, 20), {
 		Shirt = Color3.fromRGB(150, 110, 80),
@@ -1440,6 +1520,7 @@ local function buildVillage(): (ProximityPrompt, ProximityPrompt)
 		Beard = Color3.fromRGB(90, 55, 30),
 		Apron = Color3.fromRGB(80, 50, 35),
 		Prop = "Martillo",
+		HairAsset = 63690008,
 	}, "Comerciar")
 
 	-- Signo de misión flotante sobre la capitana

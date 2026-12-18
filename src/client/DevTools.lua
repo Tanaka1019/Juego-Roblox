@@ -2,7 +2,7 @@
 --  * Muestra arriba a la izquierda los errores y avisos (del cliente y del servidor).
 --  * F7: cámara a la siguiente vista del mapa; F6: volver a la cámara normal.
 --  * F8: recorrido automático por todas las vistas (5 s cada una), para revisar
---    los gráficos con capturas.
+--    los gráficos con capturas. F4: lo mismo, pero solo las vistas del jugador.
 
 local RunService = game:GetService("RunService")
 local LogService = game:GetService("LogService")
@@ -36,6 +36,14 @@ local VIEWS = {
 	{ Vector3.new(-56, 405.5, 5), Vector3.new(-56, 404.5, 0), "Armadura ligera de cerca" },
 	{ Vector3.new(185, 408, 22), Vector3.new(185, 402, 0), "Slimes, lobo y jabalí" },
 	{ Vector3.new(222, 410, 30), Vector3.new(222, 405, 0), "Esqueleto y Golem" },
+	-- vistas que siguen al jugador (animaciones)
+	{ nil, nil, "Jugador en guardia", "guardia" },
+	{ nil, nil, "Golpe de espada: preparar", "espada1" },
+	{ nil, nil, "Golpe de espada: tajo", "espada2" },
+	{ nil, nil, "Golpe de martillo", "martillo" },
+	{ nil, nil, "Corriendo", "correr" },
+	{ nil, nil, "Saltando", "saltar" },
+	{ Vector3.new(18, 6, 2.5), Vector3.new(18, 4.5, -6), "Capitana Elara de cerca" },
 }
 
 local camera = workspace.CurrentCamera
@@ -54,10 +62,68 @@ local function addLine(text: string, isError: boolean)
 	logBox.Text = table.concat(lines, "\n")
 end
 
+local CharacterAnimator = require(script.Parent.CharacterAnimator)
+local dynamicId = 0
+
+local function touringOrView(): boolean
+	return camera.CameraType == Enum.CameraType.Scriptable
+end
+
+-- Vistas que siguen al jugador y lo mueven para ver las animaciones
+local function runDynamic(mode: string)
+	dynamicId += 1
+	local myId = dynamicId
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not root or not humanoid then
+		return
+	end
+	local start = os.clock()
+	-- a un sitio despejado de la plaza (lejos de la fuente) para verlo bien
+	if mode == "guardia" then
+		root.CFrame = CFrame.new(Vector3.new(8, root.Position.Y + 1, 26)) * CFrame.Angles(0, math.rad(200), 0)
+	end
+	task.spawn(function()
+		while dynamicId == myId and touringOrView() do
+			local t = os.clock() - start
+			local cf = root.CFrame
+			if mode == "correr" or mode == "saltar" then
+				local dir = Vector3.new(math.cos(t * 0.6), 0, math.sin(t * 0.6))
+				-- MoveTo y ChangeState: el control del jugador no los pisa como a Move y Jump
+				humanoid:MoveTo(root.Position + dir * 8)
+				if mode == "saltar" and humanoid.FloorMaterial ~= Enum.Material.Air then
+					humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+				end
+				local side = Vector3.new(-dir.Z, 0, dir.X)
+				camera.CFrame = CFrame.lookAt(root.Position + side * 9 + Vector3.new(0, 2, 0), root.Position + Vector3.new(0, 0.5, 0))
+			else
+				camera.CFrame = CFrame.lookAt((cf * CFrame.new(3.5, 1.5, -8)).Position, (cf * CFrame.new(0, 0.5, 0)).Position)
+				if mode == "espada1" then
+					CharacterAnimator.Freeze(character, "Espada", 0.3)
+				elseif mode == "espada2" then
+					CharacterAnimator.Freeze(character, "Espada", 0.55)
+				elseif mode == "martillo" then
+					CharacterAnimator.Freeze(character, "Martillo", 0.45)
+				end
+			end
+			label.Text = "Vista: " .. mode .. " · " .. CharacterAnimator.Debug(character)
+			task.wait()
+		end
+		humanoid:MoveTo(root.Position)
+		CharacterAnimator.Freeze(character, nil, 0)
+	end)
+end
+
 local function showView(i: number)
 	local v = VIEWS[i]
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = CFrame.lookAt(v[1], v[2])
+	dynamicId += 1
+	if v[4] then
+		runDynamic(v[4])
+	else
+		camera.CFrame = CFrame.lookAt(v[1], v[2])
+	end
 	label.Text = string.format("Vista %d/%d: %s", i, #VIEWS, v[3])
 	label.Visible = true
 end
@@ -92,7 +158,7 @@ function DevTools.Start()
 
 	logBox = Instance.new("TextLabel")
 	logBox.Size = UDim2.new(0.6, 0, 0.5, 0)
-	logBox.Position = UDim2.fromOffset(8, 60)
+	logBox.Position = UDim2.fromOffset(8, 130)
 	logBox.BackgroundTransparency = 1
 	logBox.TextXAlignment = Enum.TextXAlignment.Left
 	logBox.TextYAlignment = Enum.TextYAlignment.Top
@@ -123,14 +189,24 @@ function DevTools.Start()
 			showView(index)
 		elseif input.KeyCode == Enum.KeyCode.F6 then
 			normalCamera()
-		elseif input.KeyCode == Enum.KeyCode.F8 then
+		elseif input.KeyCode == Enum.KeyCode.F8 or input.KeyCode == Enum.KeyCode.F4 then
 			if touring then
 				normalCamera()
 				return
 			end
 			touring = true
+			-- F4: solo las vistas del jugador (animaciones) y las siguientes
+			local first = 1
+			if input.KeyCode == Enum.KeyCode.F4 then
+				for i, v in VIEWS do
+					if v[4] then
+						first = i
+						break
+					end
+				end
+			end
 			task.spawn(function()
-				for i = 1, #VIEWS do
+				for i = first, #VIEWS do
 					if not touring then
 						return
 					end

@@ -60,6 +60,17 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
 8. **Armas, armaduras y animales nuevos** — armas con hoja, filo, guarda, empuñadura forrada y pomo
    (las de rareza alta llevan oro y gema), yelmo con cresta, capucha, peto con hombreras de láminas,
    túnica con esclavina, y lobo y jabalí redondeados con pelo.
+9. **Interfaz estilo Sword Art Online y animaciones** — paneles blancos translúcidos con línea
+   naranja, títulos en Michroma, barra de vida fina por segmentos (verde → amarillo → rojo), botones
+   de acción redondos y avisos en tiras blancas (todo en `UI.lua` y `Hud.lua`). Se oculta la
+   mochila de Roblox y el arma se equipa sola. El juego usa avatares R15 (`default.project.json`).
+   `Animations.lua` (servidor) cambia las animaciones de estar quieto, andar, correr y saltar por las
+   de paquetes de Roblox. `CharacterAnimator.lua` (cliente) pone la pose de guardia según el arma y
+   anima los golpes (tajo de espada, golpe a dos manos, estocada, arco, hechizo, giro de habilidad,
+   esquiva). El servidor avisa con los atributos `SwingType` y `Swing` (`Combat.Swing`).
+   Funciona con Motor6D y con las articulaciones nuevas (AnimationConstraint). NPC con pelo de
+   catálogo y la Capitana Elara con coraza redondeada. En DevTools, F4 recorre solo las vistas del
+   jugador (guardia, golpes, correr, saltar).
 
 ## Mapa del código
 
@@ -82,11 +93,16 @@ Para jugar y abrir el juego, mira el [README](README.md). Para detalles técnico
 | `src/server/Pets.lua` | Abrir huevos de mascota |
 | `src/server/Achievements.lua` | Logros, títulos, cartel sobre la cabeza y recompensa diaria |
 | `src/server/Events.lua` | Lluvia de estrellas |
+| `src/server/Animations.lua` | Animaciones de andar, correr y saltar del personaje |
+| `src/client/CharacterAnimator.lua` | Pose de guardia con el arma y animación de los golpes |
 | `src/client/*` | Interfaz (HUD, mochila, tienda, forja, grupo, diálogos, pesca), efectos, ambiente, animación de enemigos y mascotas |
 
 ## Ideas para seguir
 
 - Probado en Studio el 18/12/2026: arranca sin errores (solo el aviso de DataStore por no estar publicado).
 - Pendiente de lo visual: esqueleto y Golem siguen siendo de bloques; los robles se ven algo redondos.
+- Revisar en Studio la guardia con la espada (F4): la última prueba la sostenía demasiado vertical;
+  se bajó el ángulo pero falta verlo. Los NPC siguen teniendo cuerpo R15 de bloques (el paquete de
+  cuerpo de catálogo no cargaba).
 - Sonidos y música (hay que elegir los audios en la Caja de herramientas de Studio y poner sus ids).
 - Nuevas zonas y jefes, mazmorras para el grupo, comercio entre jugadores, monturas.

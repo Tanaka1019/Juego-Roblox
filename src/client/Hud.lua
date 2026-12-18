@@ -24,42 +24,49 @@ local notifyOrder = 0
 Hud.Gui = nil :: ScreenGui?
 
 ----------------------------------------------------------------------
--- Avisos (arriba en el centro, sobre una franja oscura que se difumina)
+-- Avisos (arriba en el centro, en franjas blancas translúcidas)
 ----------------------------------------------------------------------
 function Hud.Notify(text: string, color: Color3?)
 	notifyOrder += 1
 	local strip = UI.new("Frame", {
-		Size = UDim2.new(1, 0, 0, 32),
-		BackgroundColor3 = Color3.fromRGB(20, 12, 8),
-		BackgroundTransparency = 0.25,
+		Size = UDim2.new(0, 0, 0, 30),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = UI.Colors.Panel,
+		BackgroundTransparency = 0.15,
 		BorderSizePixel = 0,
 		LayoutOrder = notifyOrder,
 		Parent = notifyList,
 	}, {
-		UI.new("UIGradient", {
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.2, 0.1),
-				NumberSequenceKeypoint.new(0.8, 0.1),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-		}),
+		UI.corner(3),
+		UI.new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 16) }),
+	})
+	UI.new("Frame", {
+		Size = UDim2.new(0, 4, 1, 0),
+		Position = UDim2.fromOffset(-18, 0),
+		BackgroundColor3 = color or UI.Colors.Gold,
+		BorderSizePixel = 0,
+		Parent = strip,
 	})
 	local label = UI.label({
-		Size = UDim2.new(1, -40, 1, -6),
-		Position = UDim2.fromOffset(20, 3),
+		Size = UDim2.new(0, 0, 1, 0),
+		AutomaticSize = Enum.AutomaticSize.X,
 		Text = text,
-		TextColor3 = color or UI.Colors.Text,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextStrokeTransparency = 0.4,
+		TextScaled = false,
+		TextSize = 17,
+		TextColor3 = UI.Colors.Ink,
 		Font = UI.Fonts.Heading,
 		Parent = strip,
 	})
-	local scale = UI.new("UIScale", { Scale = 0.7, Parent = strip })
-	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	local scale = UI.new("UIScale", { Scale = 0.8, Parent = strip })
+	TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Quad), { Scale = 1 }):Play()
 	task.delay(3.2, function()
-		local info = TweenInfo.new(0.6)
+		local info = TweenInfo.new(0.5)
 		TweenService:Create(strip, info, { BackgroundTransparency = 1 }):Play()
+		for _, d in strip:GetChildren() do
+			if d:IsA("Frame") then
+				TweenService:Create(d, info, { BackgroundTransparency = 1 }):Play()
+			end
+		end
 		local tween = TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
 		tween:Play()
 		tween.Completed:Wait()
@@ -80,10 +87,10 @@ function Hud.Notify(text: string, color: Color3?)
 	end
 end
 
--- Cartel grande en el centro (zonas y avisos del jefe)
+-- Cartel grande en el centro (zonas y avisos del jefe): letras finas entre dos líneas
 local function bigBanner(title: string, subtitle: string, color: Color3)
 	local frame = UI.new("Frame", {
-		Size = UDim2.fromOffset(640, 120),
+		Size = UDim2.fromOffset(700, 120),
 		Position = UDim2.fromScale(0.5, 0.26),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
@@ -95,28 +102,38 @@ local function bigBanner(title: string, subtitle: string, color: Color3)
 		GroupTransparency = 1,
 		Parent = frame,
 	})
+	for _, y in { 8, 104 } do
+		UI.new("Frame", {
+			Size = UDim2.new(0.8, 0, 0, 1),
+			Position = UDim2.new(0.1, 0, 0, y),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BorderSizePixel = 0,
+			Parent = group,
+		}, { UI.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
+	end
 	UI.label({
-		Size = UDim2.new(1, 0, 0, 62),
-		Text = title,
+		Size = UDim2.new(1, 0, 0, 50),
+		Position = UDim2.fromOffset(0, 16),
+		Text = string.upper(title),
 		TextColor3 = color,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Font = UI.Fonts.Title,
-		TextStrokeTransparency = 0.1,
-		TextStrokeColor3 = Color3.fromRGB(25, 12, 5),
+		TextStrokeTransparency = 0.35,
+		TextStrokeColor3 = Color3.fromRGB(20, 22, 30),
 		Parent = group,
 	})
-	UI.divider({ Size = UDim2.new(0.7, 0, 0, 14), Position = UDim2.new(0.15, 0, 0, 66), Parent = group })
 	UI.label({
-		Size = UDim2.new(1, 0, 0, 30),
-		Position = UDim2.fromOffset(0, 84),
+		Size = UDim2.new(1, 0, 0, 24),
+		Position = UDim2.fromOffset(0, 72),
 		Text = subtitle,
-		TextColor3 = UI.Colors.Text,
+		TextColor3 = UI.Colors.White,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Font = UI.Fonts.Heading,
-		TextStrokeTransparency = 0.3,
+		Font = UI.Fonts.Body,
+		TextStrokeTransparency = 0.4,
+		TextStrokeColor3 = Color3.fromRGB(20, 22, 30),
 		Parent = group,
 	})
-	local scale = UI.new("UIScale", { Scale = 1.15, Parent = frame })
+	local scale = UI.new("UIScale", { Scale = 1.08, Parent = frame })
 	TweenService:Create(group, TweenInfo.new(0.5), { GroupTransparency = 0 }):Play()
 	TweenService:Create(scale, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Scale = 1 }):Play()
 	task.delay(3, function()
@@ -129,106 +146,118 @@ end
 
 -- Cartel grande público (eventos, logros, recompensa diaria)
 function Hud.Banner(title: string, subtitle: string, color: Color3?)
-	bigBanner(title, subtitle, color or UI.Colors.Gold)
+	bigBanner(title, subtitle, color or UI.Colors.White)
 end
 
 function Hud.BossWarning(text: string)
-	bigBanner("¡Cuidado!", text, Color3.fromRGB(255, 80, 60))
+	bigBanner("¡Cuidado!", text, Color3.fromRGB(255, 90, 80))
 end
 
 ----------------------------------------------------------------------
--- Casilla de la barra de acciones: icono, tecla, nombre y enfriamiento
+-- Botón redondo de la barra de acciones: icono, tecla, nombre y enfriamiento
 ----------------------------------------------------------------------
 type ActionSlot = { Button: TextButton, Icon: TextLabel, Name: TextLabel, Cooldown: Frame, Timer: TextLabel, Badge: TextLabel }
 
 local function actionSlot(parent: Instance, order: number, icon: string, key: string, name: string, tint: Color3): ActionSlot
 	local holder = UI.new("Frame", {
-		Size = UDim2.fromOffset(66, 90),
+		Size = UDim2.fromOffset(64, 86),
 		BackgroundTransparency = 1,
 		LayoutOrder = order,
 		Parent = parent,
 	})
+	local ring = UI.stroke(Color3.fromRGB(255, 255, 255), 2)
 	local button = UI.new("TextButton", {
-		Size = UDim2.fromOffset(66, 66),
-		BackgroundColor3 = UI.Colors.Inset,
+		Size = UDim2.fromOffset(60, 60),
+		Position = UDim2.fromOffset(2, 0),
+		BackgroundColor3 = UI.Colors.Panel,
+		BackgroundTransparency = 0.1,
 		Text = "",
 		AutoButtonColor = true,
 		Parent = holder,
 	}, {
-		UI.corner(10),
-		UI.stroke(UI.Colors.Gold, 2),
+		UI.new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		ring,
+		UI.panelGradient(),
 	})
-	-- brillo del color de la acción
+	-- aro de color de la acción por dentro
 	UI.new("Frame", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = tint,
-		BorderSizePixel = 0,
+		Size = UDim2.new(1, -8, 1, -8),
+		Position = UDim2.fromOffset(4, 4),
+		BackgroundTransparency = 1,
 		Parent = button,
-	}, { UI.corner(10), UI.new("UIGradient", { Rotation = 270, Transparency = NumberSequence.new(0.25, 0.9) }) })
+	}, { UI.new("UICorner", { CornerRadius = UDim.new(1, 0) }), UI.stroke(tint, 2) })
 	local iconLabel = UI.label({
-		Size = UDim2.new(1, -16, 1, -16),
-		Position = UDim2.fromOffset(8, 8),
+		Size = UDim2.new(1, -24, 1, -24),
+		Position = UDim2.fromOffset(12, 12),
 		Text = icon,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 2,
 		Parent = button,
 	})
 	local cooldown = UI.new("Frame", {
-		Size = UDim2.fromScale(1, 0),
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Color3.new(0, 0, 0),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(30, 32, 40),
 		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
+		Visible = false,
 		ZIndex = 4,
 		Parent = button,
-	}, { UI.corner(10) })
+	}, { UI.new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 	local timer = UI.label({
 		Size = UDim2.new(1, 0, 0.5, 0),
 		Position = UDim2.fromScale(0, 0.25),
 		Text = "",
+		TextColor3 = UI.Colors.White,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextStrokeTransparency = 0.2,
+		TextStrokeTransparency = 0.4,
 		Font = UI.Fonts.Heading,
 		ZIndex = 5,
 		Parent = button,
 	})
-	-- tecla en una moneda dorada
+	-- tecla en un círculo oscuro
 	local keyLabel = UI.label({
-		Size = UDim2.fromOffset(22, 22),
-		Position = UDim2.fromOffset(-7, -7),
+		Size = UDim2.fromOffset(20, 20),
+		Position = UDim2.fromOffset(-4, -4),
 		BackgroundTransparency = 0,
-		BackgroundColor3 = UI.Colors.Gold,
+		BackgroundColor3 = UI.Colors.Ribbon,
 		Text = key,
-		TextColor3 = UI.Colors.Ink,
+		TextColor3 = UI.Colors.White,
+		TextStrokeTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Font = UI.Fonts.Heading,
 		ZIndex = 6,
 		Parent = button,
 	})
 	UI.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = keyLabel })
-	UI.stroke(Color3.fromRGB(70, 45, 20), 1.5).Parent = keyLabel
+	UI.stroke(Color3.fromRGB(255, 255, 255), 1.5).Parent = keyLabel
 	UI.padding(3).Parent = keyLabel
 	-- cantidad (para las pociones)
 	local badge = UI.label({
-		Size = UDim2.fromOffset(34, 18),
-		Position = UDim2.new(1, -36, 1, -20),
+		Size = UDim2.fromOffset(34, 16),
+		Position = UDim2.new(1, -30, 1, -14),
 		Text = "",
+		TextColor3 = UI.Colors.White,
+		TextStrokeTransparency = 0.3,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		TextStrokeTransparency = 0.1,
 		ZIndex = 6,
 		Parent = button,
 	})
 	local nameLabel = UI.label({
-		Size = UDim2.new(1, 8, 0, 18),
-		Position = UDim2.new(0, -4, 0, 70),
+		Size = UDim2.new(1, 16, 0, 16),
+		Position = UDim2.new(0, -8, 0, 66),
 		Text = name,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextColor3 = UI.Colors.Gold,
+		TextColor3 = UI.Colors.White,
 		Font = UI.Fonts.Heading,
-		TextStrokeTransparency = 0.5,
+		TextStrokeTransparency = 0.45,
 		Parent = holder,
 	})
+	button.MouseEnter:Connect(function()
+		ring.Color = UI.Colors.Gold
+	end)
+	button.MouseLeave:Connect(function()
+		ring.Color = Color3.fromRGB(255, 255, 255)
+	end)
 	UI.hover(button, 1.08)
 	return { Button = button, Icon = iconLabel, Name = nameLabel, Cooldown = cooldown, Timer = timer, Badge = badge }
 end
@@ -245,165 +274,157 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 	})
 
 	------------------------------------------------------------------
-	-- Panel del personaje (arriba a la izquierda)
+	-- Estado del personaje (arriba a la izquierda): nombre, barra de
+	-- vida fina por tramos que pasa de verde a amarillo y rojo, nivel
 	------------------------------------------------------------------
-	local panel = UI.panel({
+	local panel = UI.new("Frame", {
 		Name = "Estado",
-		Size = UDim2.fromOffset(340, 112),
-		Position = UDim2.fromOffset(12, 10),
+		Size = UDim2.fromOffset(440, 84),
+		Position = UDim2.fromOffset(16, 14),
+		BackgroundTransparency = 1,
 		Parent = gui,
 	})
-
-	-- medallón con el nivel
-	local medal = UI.new("Frame", {
-		Size = UDim2.fromOffset(88, 88),
-		Position = UDim2.fromOffset(12, 12),
-		BackgroundColor3 = UI.Colors.Gold,
-		ZIndex = 3,
+	local nameplate = UI.new("Frame", {
+		Size = UDim2.fromOffset(130, 32),
+		BackgroundColor3 = UI.Colors.Dark,
+		BackgroundTransparency = 0.3,
+		BorderSizePixel = 0,
 		Parent = panel,
-	}, {
-		UI.new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		UI.stroke(Color3.fromRGB(70, 45, 20), 2),
-		UI.new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.fromRGB(255, 245, 200), Color3.fromRGB(170, 110, 40)) }),
-	})
-	local medalInner = UI.new("Frame", {
-		Size = UDim2.new(1, -14, 1, -14),
-		Position = UDim2.fromOffset(7, 7),
-		BackgroundColor3 = UI.Colors.Ribbon,
-		ZIndex = 3,
-		Parent = medal,
-	}, {
-		UI.new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		UI.stroke(Color3.fromRGB(90, 55, 20), 1.5),
-		UI.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 190, 190), Color3.fromRGB(120, 80, 80)) }),
-	})
+	}, { UI.corner(3) })
+	UI.new("Frame", { Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = UI.Colors.Gold, BorderSizePixel = 0, Parent = nameplate })
 	UI.label({
-		Size = UDim2.new(1, 0, 0, 14),
-		Position = UDim2.fromOffset(0, 10),
-		Text = "NIVEL",
-		TextColor3 = UI.Colors.Gold,
-		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.new(1, -16, 1, -10),
+		Position = UDim2.fromOffset(10, 5),
+		Text = player.DisplayName,
+		TextColor3 = UI.Colors.White,
+		TextStrokeTransparency = 1,
 		Font = UI.Fonts.Heading,
-		ZIndex = 4,
-		Parent = medalInner,
+		Parent = nameplate,
+	})
+	local hpFrame, hpFill, hpText = UI.bar(UI.Colors.Health, {
+		Size = UDim2.new(1, -140, 0, 18),
+		Position = UDim2.fromOffset(136, 7),
+		Parent = panel,
+	})
+	hpText.Visible = false
+	-- tramos de la barra
+	for i = 1, 19 do
+		UI.new("Frame", {
+			Size = UDim2.new(0, 1, 1, 0),
+			Position = UDim2.fromScale(i / 20, 0),
+			BackgroundColor3 = UI.Colors.Dark,
+			BackgroundTransparency = 0.55,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+			Parent = hpFrame,
+		})
+	end
+	local _, xpFill, xpText = UI.bar(UI.Colors.XP, {
+		Size = UDim2.new(1, -140, 0, 4),
+		Position = UDim2.fromOffset(136, 28),
+		Parent = panel,
+	})
+	xpText.Visible = false
+	local hpNumbers = UI.label({
+		Size = UDim2.new(1, -140, 0, 18),
+		Position = UDim2.fromOffset(136, 36),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = UI.Colors.White,
+		TextStrokeTransparency = 0.4,
+		Font = UI.Fonts.Title,
+		Parent = panel,
+	})
+	local medal = UI.new("Frame", {
+		Size = UDim2.fromOffset(80, 20),
+		Position = UDim2.fromOffset(136, 36),
+		BackgroundTransparency = 1,
+		Parent = panel,
 	})
 	local levelLabel = UI.label({
-		Size = UDim2.new(1, -8, 0, 40),
-		Position = UDim2.fromOffset(4, 24),
-		Text = "1",
-		TextColor3 = Color3.fromRGB(255, 240, 200),
-		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.fromScale(1, 1),
+		Text = "Lv 1",
+		TextColor3 = UI.Colors.White,
+		TextStrokeTransparency = 0.4,
 		Font = UI.Fonts.Title,
-		TextStrokeTransparency = 0.3,
-		ZIndex = 4,
-		Parent = medalInner,
+		Parent = medal,
 	})
-
-	UI.label({
-		Size = UDim2.new(1, -120, 0, 22),
-		Position = UDim2.fromOffset(110, 10),
-		Text = player.DisplayName,
-		TextColor3 = UI.Colors.Gold,
-		Font = UI.Fonts.Heading,
+	local xpSmall = UI.label({
+		Size = UDim2.fromOffset(140, 14),
+		Position = UDim2.fromOffset(212, 39),
+		TextColor3 = Color3.fromRGB(190, 225, 255),
 		TextStrokeTransparency = 0.5,
-		Parent = panel,
-	})
-	local _, hpFill, hpText = UI.bar(UI.Colors.Health, {
-		Size = UDim2.new(1, -122, 0, 24),
-		Position = UDim2.fromOffset(110, 36),
-		Parent = panel,
-	})
-	local _, xpFill, xpText = UI.bar(UI.Colors.XP, {
-		Size = UDim2.new(1, -122, 0, 14),
-		Position = UDim2.fromOffset(110, 64),
+		Font = UI.Fonts.Body,
 		Parent = panel,
 	})
 	local goldLabel = UI.label({
-		Size = UDim2.new(0.5, -60, 0, 18),
-		Position = UDim2.fromOffset(110, 84),
-		TextColor3 = UI.Colors.Gold,
+		Size = UDim2.fromOffset(70, 18),
+		Position = UDim2.fromOffset(2, 38),
+		TextColor3 = Color3.fromRGB(255, 214, 120),
+		TextStrokeTransparency = 0.4,
 		Font = UI.Fonts.Heading,
 		Parent = panel,
 	})
 	local potionLabel = UI.label({
-		Size = UDim2.new(0.5, -66, 0, 18),
-		Position = UDim2.new(0.5, 54, 0, 84),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextColor3 = Color3.fromRGB(255, 160, 175),
+		Size = UDim2.fromOffset(50, 18),
+		Position = UDim2.fromOffset(76, 38),
+		TextColor3 = Color3.fromRGB(255, 170, 185),
+		TextStrokeTransparency = 0.4,
 		Font = UI.Fonts.Heading,
 		Parent = panel,
 	})
 
 	------------------------------------------------------------------
-	-- Pergamino de la misión (a la derecha)
+	-- Misión (a la derecha), panel blanco con cabecera
 	------------------------------------------------------------------
-	local scroll = UI.new("Frame", {
+	local scroll = UI.panel({
 		Name = "Mision",
-		Size = UDim2.fromOffset(270, 132),
+		Size = UDim2.fromOffset(260, 104),
 		Position = UDim2.new(1, -16, 0.2, 0),
 		AnchorPoint = Vector2.new(1, 0),
-		BackgroundTransparency = 1,
 		Parent = gui,
 	})
-	local sheet = UI.parchment({
-		Size = UDim2.new(1, -16, 1, -16),
-		Position = UDim2.fromOffset(8, 8),
-		Parent = scroll,
-	})
+	local sheet = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = scroll })
 	UI.padding(10).Parent = sheet
-	for _, y in { 0, 1 } do
-		-- rodillos de madera arriba y abajo
-		UI.new("Frame", {
-			Size = UDim2.new(1, 0, 0, 14),
-			Position = UDim2.new(0, 0, y, y == 0 and 2 or -16),
-			BackgroundColor3 = Color3.fromRGB(96, 62, 36),
-			ZIndex = 3,
-			Parent = scroll,
-		}, {
-			UI.new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			UI.stroke(UI.Colors.GoldDark, 1.5),
-			UI.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 230, 200), Color3.fromRGB(120, 90, 70)) }),
-		})
-	end
 	UI.label({
-		Size = UDim2.new(1, 0, 0, 16),
-		Position = UDim2.fromOffset(0, 4),
-		Text = "📜 Misión",
-		TextColor3 = Color3.fromRGB(130, 30, 30),
+		Size = UDim2.new(1, 0, 0, 13),
+		Position = UDim2.fromOffset(0, 2),
+		Text = "MISIÓN",
+		TextColor3 = UI.Colors.Gold,
+		TextStrokeTransparency = 1,
 		Font = UI.Fonts.Title,
 		Parent = sheet,
 	})
 	local questTitle = UI.label({
-		Size = UDim2.new(1, 0, 0, 20),
-		Position = UDim2.fromOffset(0, 22),
+		Size = UDim2.new(1, 0, 0, 18),
+		Position = UDim2.fromOffset(0, 20),
 		TextColor3 = UI.Colors.Ink,
 		Font = UI.Fonts.Heading,
 		Parent = sheet,
 	})
 	local questText = UI.label({
-		Size = UDim2.new(1, 0, 0, 16),
-		Position = UDim2.fromOffset(0, 46),
+		Size = UDim2.new(1, 0, 0, 15),
+		Position = UDim2.fromOffset(0, 42),
 		TextColor3 = UI.Colors.Ink,
 		Font = UI.Fonts.Body,
 		Parent = sheet,
 	})
 	local questBar = UI.new("Frame", {
-		Size = UDim2.new(1, 0, 0, 6),
-		Position = UDim2.fromOffset(0, 66),
-		BackgroundColor3 = Color3.fromRGB(190, 165, 120),
+		Size = UDim2.new(1, 0, 0, 4),
+		Position = UDim2.fromOffset(0, 62),
+		BackgroundColor3 = UI.Colors.PanelLight,
 		BorderSizePixel = 0,
 		Parent = sheet,
-	}, { UI.corner(3) })
+	}, { UI.corner(2) })
 	local questFill = UI.new("Frame", {
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Color3.fromRGB(140, 40, 35),
+		BackgroundColor3 = UI.Colors.Gold,
 		BorderSizePixel = 0,
 		Parent = questBar,
-	}, { UI.corner(3) })
+	}, { UI.corner(2) })
 	local questWhere = UI.label({
-		Size = UDim2.new(1, 0, 0, 14),
-		Position = UDim2.fromOffset(0, 76),
-		TextColor3 = Color3.fromRGB(120, 90, 60),
+		Size = UDim2.new(1, 0, 0, 13),
+		Position = UDim2.fromOffset(0, 70),
+		TextColor3 = UI.Colors.Muted,
 		Font = UI.Fonts.Body,
 		Parent = sheet,
 	})
@@ -411,23 +432,23 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 	------------------------------------------------------------------
 	-- Barra de acciones (abajo en el centro, también para móvil)
 	------------------------------------------------------------------
-	local plaque = UI.panel({
+	local plaque = UI.new("Frame", {
 		Name = "Acciones",
-		Size = UDim2.fromOffset(412, 108),
-		Position = UDim2.new(0.5, 0, 1, -8),
+		Size = UDim2.fromOffset(420, 92),
+		Position = UDim2.new(0.5, 0, 1, -10),
 		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundTransparency = 1,
 		Parent = gui,
 	})
 	local row = UI.new("Frame", {
-		Size = UDim2.new(1, -24, 0, 90),
-		Position = UDim2.fromOffset(12, 12),
+		Size = UDim2.new(1, 0, 0, 90),
 		BackgroundTransparency = 1,
 		Parent = plaque,
 	}, {
 		UI.new("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, 14),
+			Padding = UDim.new(0, 16),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
@@ -449,7 +470,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 	local buffBar = UI.new("Frame", {
 		Name = "Mejoras",
 		Size = UDim2.fromOffset(520, 30),
-		Position = UDim2.new(0.5, 0, 1, -124),
+		Position = UDim2.new(0.5, 0, 1, -108),
 		AnchorPoint = Vector2.new(0.5, 1),
 		BackgroundTransparency = 1,
 		Parent = gui,
@@ -480,18 +501,18 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 				local label = buffLabels[stat]
 				if not label then
 					label = UI.label({
-						Size = UDim2.fromOffset(160, 28),
-						BackgroundTransparency = 0.1,
-						BackgroundColor3 = Color3.fromRGB(32, 52, 34),
+						Size = UDim2.fromOffset(160, 26),
+						BackgroundTransparency = 0.15,
+						BackgroundColor3 = UI.Colors.Panel,
 						TextXAlignment = Enum.TextXAlignment.Center,
-						TextColor3 = Color3.fromRGB(200, 255, 200),
+						TextColor3 = Color3.fromRGB(40, 130, 60),
 						TextScaled = false,
 						TextSize = 14,
 						Font = UI.Fonts.Heading,
 						Parent = buffBar,
 					})
-					UI.corner(14).Parent = label
-					UI.stroke(UI.Colors.Gold, 1.5).Parent = label
+					UI.corner(13).Parent = label
+					UI.stroke(Color3.fromRGB(255, 255, 255), 1.5).Parent = label
 					buffLabels[stat] = label
 				end
 				label.Text = string.format("✨ %s · %d:%02d", Items.FormatStat(stat, b.a or 0), left // 60, left % 60)
@@ -531,10 +552,10 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 			BackgroundTransparency = 0.08,
 			LayoutOrder = lootOrder,
 			Parent = lootList,
-		}, { UI.corner(8), UI.stroke(UI.Colors.GoldDark, 1.5), UI.panelGradient() })
+		}, { UI.corner(3), UI.stroke(Color3.fromRGB(255, 255, 255), 1), UI.panelGradient() })
 		UI.new("Frame", {
-			Size = UDim2.new(0, 6, 1, -8),
-			Position = UDim2.fromOffset(4, 4),
+			Size = UDim2.new(0, 4, 1, 0),
+			Position = UDim2.fromOffset(0, 0),
 			BackgroundColor3 = color,
 			BorderSizePixel = 0,
 			Parent = toast,
@@ -550,9 +571,8 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 			Size = UDim2.new(1, -60, 1, -12),
 			Position = UDim2.fromOffset(50, 6),
 			Text = string.format("%s  ×%d", item.Name, amount or 1),
-			TextColor3 = color,
+			TextColor3 = UI.Colors.Ink,
 			Font = UI.Fonts.Heading,
-			TextStrokeTransparency = 0.5,
 			Parent = toast,
 		})
 		local scale = UI.new("UIScale", { Scale = 0.6, Parent = toast })
@@ -645,9 +665,10 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 		local level = player:GetAttribute("Level") or 1
 		local xp = player:GetAttribute("XP") or 0
 		local xpNext = player:GetAttribute("XPNext") or 1
-		levelLabel.Text = tostring(level)
+		levelLabel.Text = "Lv " .. tostring(level)
 		UI.setBar(xpFill, xp / xpNext)
 		xpText.Text = string.format("%d / %d exp.", xp, xpNext)
+		xpSmall.Text = string.format("EXP %d / %d", xp, xpNext)
 		goldLabel.Text = "💰 " .. (player:GetAttribute("Gold") or 0)
 		local potions = player:GetAttribute("Potions") or 0
 		potionLabel.Text = "🧪 " .. potions
@@ -696,6 +717,10 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 			local ratio = humanoid.Health / humanoid.MaxHealth
 			UI.setBar(hpFill, ratio)
 			hpText.Text = string.format("%d / %d", math.ceil(humanoid.Health), humanoid.MaxHealth)
+			hpNumbers.Text = hpText.Text
+			-- verde, amarillo o rojo según la vida que quede
+			local barColor = ratio > 0.5 and UI.Colors.Health or (ratio > 0.2 and Color3.fromRGB(240, 210, 40) or Color3.fromRGB(230, 50, 50))
+			TweenService:Create(hpFill, TweenInfo.new(0.25), { BackgroundColor3 = barColor }):Play()
 			lowHealth = humanoid.Health > 0 and ratio < 0.3
 			if humanoid.Health < last - 0.5 then
 				hurt.BackgroundTransparency = 0.75
@@ -719,7 +744,8 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 	-- Enfriamientos, viñeta y brillo del medallón
 	local function cooldown(slot: ActionSlot, readyAt: any, total: number)
 		local left = type(readyAt) == "number" and readyAt - workspace:GetServerTimeNow() or 0
-		slot.Cooldown.Size = UDim2.fromScale(1, math.clamp(left / total, 0, 1))
+		slot.Cooldown.Visible = left > 0
+		slot.Cooldown.BackgroundTransparency = 0.25 + 0.5 * (1 - math.clamp(left / total, 0, 1))
 		slot.Timer.Text = left > 0 and string.format("%.1f", left) or ""
 	end
 	RunService.RenderStepped:Connect(function()
@@ -761,7 +787,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 				end
 				if found ~= current then
 					if found then
-						bigBanner(found.Name, found.Sub, found.Safe and Color3.fromRGB(170, 255, 210) or UI.Colors.Gold)
+						bigBanner(found.Name, found.Sub, found.Safe and Color3.fromRGB(200, 255, 230) or Color3.fromRGB(255, 255, 255))
 					end
 					current = found
 				end
@@ -777,7 +803,7 @@ function Hud.Start(onAbility: () -> (), onPotion: () -> (), onDodge: () -> (), o
 	Remotes.Achievement.OnClientEvent:Connect(function(id)
 		for _, ach in Config.Achievements do
 			if ach.Id == id then
-				bigBanner("🏆 " .. ach.Name, "Nuevo título: «" .. ach.Title .. "»" .. (ach.Gold and ("  ·  +" .. ach.Gold .. " oro") or ""), UI.Colors.Gold)
+				bigBanner("🏆 " .. ach.Name, "Nuevo título: «" .. ach.Title .. "»" .. (ach.Gold and ("  ·  +" .. ach.Gold .. " oro") or ""), Color3.fromRGB(255, 214, 120))
 			end
 		end
 	end)

@@ -116,6 +116,13 @@ local function shootProjectile(player: Player, root: BasePart, item: any, wt: an
 	end)
 end
 
+-- Avisa a los clientes de que este personaje hace un movimiento (golpe,
+-- habilidad o esquiva) para que lo animen
+function Combat.Swing(character: Model, kind: string)
+	character:SetAttribute("SwingType", kind)
+	character:SetAttribute("Swing", ((character:GetAttribute("Swing") :: number?) or 0) + 1)
+end
+
 local function attack(player: Player, tool: Tool)
 	local data = PlayerData.Get(player)
 	local character, root = getCharacter(player)
@@ -133,14 +140,8 @@ local function attack(player: Player, tool: Tool)
 	end
 	lastAttack[player] = now
 
-	-- animación de la plantilla de Roblox ("Slash" o "Lunge")
-	local anim = Instance.new("StringValue")
-	anim.Name = "toolanim"
-	anim.Value = wt.Anim
-	anim.Parent = tool
-	task.delay(0.3, function()
-		anim:Destroy()
-	end)
+	-- el cliente anima el golpe según el tipo de arma (CharacterAnimator)
+	Combat.Swing(character, item.WeaponType)
 	local handle = tool:FindFirstChild("Handle")
 	if handle then
 		if wt.Projectile then
@@ -777,6 +778,7 @@ local function useAbility(player: Player)
 		return -- no se pudo usar (por ejemplo, sin objetivo): no gasta el tiempo de espera
 	end
 	lastAbility[player] = now
+	Combat.Swing(character, "Habilidad")
 	player:SetAttribute("AbilityCooldown", ability.Cooldown)
 	player:SetAttribute("AbilityReadyAt", workspace:GetServerTimeNow() + ability.Cooldown)
 end
@@ -881,6 +883,7 @@ local function dodge(player: Player)
 	end
 	lastDodge[player] = now
 	Stats.SetInvulnerable(player, Config.Dodge.Invulnerable)
+	Combat.Swing(character, "Esquiva")
 	player:SetAttribute("DodgeReadyAt", workspace:GetServerTimeNow() + Config.Dodge.Cooldown)
 end
 
