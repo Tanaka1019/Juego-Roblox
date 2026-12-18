@@ -50,7 +50,7 @@ local function row(order: number, item: any, subtitle: string, buttons: { { Text
 		Position = UDim2.fromOffset(66, 6),
 		Text = item.Name,
 		TextColor3 = rarity.Color,
-		Font = Enum.Font.FredokaOne,
+		Font = UI.Fonts.Heading,
 		Parent = frame,
 	})
 	UI.label({
@@ -61,7 +61,7 @@ local function row(order: number, item: any, subtitle: string, buttons: { { Text
 		TextSize = 13,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Font = Enum.Font.GothamMedium,
+		Font = UI.Fonts.Body,
 		TextColor3 = UI.Colors.Muted,
 		Parent = frame,
 	})
@@ -195,11 +195,11 @@ function ShopUI.Start(gui: ScreenGui)
 	local content
 	window, content = UI.window(gui, "⚒️ Tienda de Bruno", Vector2.new(620, 480), Color3.fromRGB(220, 160, 70))
 	goldLabel = UI.label({
-		Size = UDim2.fromOffset(140, 30),
-		Position = UDim2.new(1, -196, 0, 10),
+		Size = UDim2.fromOffset(130, 26),
+		Position = UDim2.fromOffset(26, 14),
 		Text = "💰 0",
 		TextColor3 = UI.Colors.Gold,
-		TextXAlignment = Enum.TextXAlignment.Right,
+		TextStrokeTransparency = 0.5,
 		Parent = window,
 	})
 	local selectTab = UI.tabs(content, { "Comprar", "Vender" }, function(name)

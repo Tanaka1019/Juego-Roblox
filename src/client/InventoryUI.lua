@@ -55,7 +55,7 @@ local function showDetails()
 			TextSize = 16,
 			TextWrapped = true,
 			TextColor3 = UI.Colors.Muted,
-			Font = Enum.Font.GothamMedium,
+			Font = UI.Fonts.Body,
 			Parent = details,
 		})
 		return
@@ -70,7 +70,7 @@ local function showDetails()
 		Size = UDim2.new(1, 0, 0, 26),
 		Text = item.Name .. (up > 0 and (" +" .. up) or ""),
 		TextColor3 = rarity.Color,
-		Font = Enum.Font.FredokaOne,
+		Font = UI.Fonts.Heading,
 		LayoutOrder = 2,
 		Parent = details,
 	})
@@ -78,7 +78,7 @@ local function showDetails()
 		Size = UDim2.new(1, 0, 0, 16),
 		Text = rarity.Name .. " · " .. Items.Categories[item.Category].Name,
 		TextColor3 = UI.Colors.Muted,
-		Font = Enum.Font.Gotham,
+		Font = UI.Fonts.Body,
 		LayoutOrder = 3,
 		Parent = details,
 	})
@@ -88,7 +88,7 @@ local function showDetails()
 			Size = UDim2.new(1, 0, 0, 18),
 			Text = line,
 			TextColor3 = Color3.fromRGB(150, 255, 170),
-			Font = Enum.Font.GothamMedium,
+			Font = UI.Fonts.Body,
 			LayoutOrder = order,
 			Parent = details,
 		})
@@ -102,7 +102,7 @@ local function showDetails()
 			TextSize = 14,
 			TextWrapped = true,
 			TextYAlignment = Enum.TextYAlignment.Top,
-			Font = Enum.Font.Gotham,
+			Font = UI.Fonts.Body,
 			TextColor3 = UI.Colors.Text,
 			LayoutOrder = order,
 			Parent = details,
@@ -114,7 +114,7 @@ local function showDetails()
 			Size = UDim2.new(1, 0, 0, 16),
 			Text = "Nivel necesario: " .. item.Level,
 			TextColor3 = level >= item.Level and UI.Colors.Muted or Color3.fromRGB(255, 110, 110),
-			Font = Enum.Font.Gotham,
+			Font = UI.Fonts.Body,
 			LayoutOrder = order,
 			Parent = details,
 		})
@@ -124,7 +124,7 @@ local function showDetails()
 		Size = UDim2.new(1, 0, 0, 16),
 		Text = "Bruno te lo compra por " .. item.Sell .. " de oro",
 		TextColor3 = UI.Colors.Gold,
-		Font = Enum.Font.Gotham,
+		Font = UI.Fonts.Body,
 		LayoutOrder = order,
 		Parent = details,
 	})
@@ -197,7 +197,7 @@ local function refreshGrid()
 					showDetails()
 				end)
 			else
-				slotButton = UI.new("Frame", { Size = UDim2.fromOffset(64, 64), BackgroundColor3 = Color3.fromRGB(30, 30, 40), Parent = holder }, { UI.corner(8), UI.stroke(Color3.fromRGB(70, 70, 85), 1.5) })
+				slotButton = UI.new("Frame", { Size = UDim2.fromOffset(64, 64), BackgroundColor3 = UI.Colors.Inset, BackgroundTransparency = 0.3, Parent = holder }, { UI.corner(8), UI.stroke(UI.Colors.GoldDark, 1.5) })
 			end
 			UI.label({
 				Size = UDim2.new(1, 0, 0, 16),
@@ -205,7 +205,7 @@ local function refreshGrid()
 				Text = Items.SlotNames[slot],
 				TextXAlignment = Enum.TextXAlignment.Center,
 				TextColor3 = UI.Colors.Muted,
-				Font = Enum.Font.GothamMedium,
+				Font = UI.Fonts.Body,
 				Parent = holder,
 			})
 		end
@@ -234,7 +234,7 @@ local function refreshGrid()
 			Size = UDim2.new(1, -10, 0, 40),
 			Text = "Aquí no tienes nada todavía.",
 			TextColor3 = UI.Colors.Muted,
-			Font = Enum.Font.GothamMedium,
+			Font = UI.Fonts.Body,
 			TextScaled = false,
 			TextSize = 16,
 			Parent = grid,
@@ -276,19 +276,19 @@ local function refreshCharacter()
 			Size = UDim2.new(1, -10, 0, size or 20),
 			Text = text,
 			TextColor3 = color or UI.Colors.Text,
-			Font = font or Enum.Font.GothamMedium,
+			Font = font or UI.Fonts.Body,
 			LayoutOrder = order,
 			Parent = character,
 		})
 	end
-	line("Estadísticas", UI.Colors.Gold, 24, Enum.Font.FredokaOne)
+	line("Estadísticas", UI.Colors.Gold, 24, UI.Fonts.Heading)
 	line(string.format("⚔️ Daño: %d      🛡️ Defensa: %d      ❤️ Vida máxima: %d", stats.Damage or 0, stats.Defense or 0, stats.MaxHealth or 0))
 	line(string.format("🎯 Crítico: %d %%      👟 Velocidad: +%d      💚 Regeneración: %d/s", math.floor((stats.Crit or 0) * 100 + 0.5), stats.Speed or 0, stats.Regen or 0))
 	if (stats.XP or 0) > 0 or (stats.Gold or 0) > 0 then
 		line(string.format("📜 Experiencia: +%d %%      💰 Oro: +%d %%", math.floor((stats.XP or 0) * 100 + 0.5), math.floor((stats.Gold or 0) * 100 + 0.5)))
 	end
 
-	line("Mejoras activas", UI.Colors.Gold, 24, Enum.Font.FredokaOne)
+	line("Mejoras activas", UI.Colors.Gold, 24, UI.Fonts.Heading)
 	local any = false
 	local now = workspace:GetServerTimeNow()
 	for stat, b in PlayerState.Buffs() do
@@ -302,13 +302,13 @@ local function refreshCharacter()
 		line("Ninguna. Come algo o bebe un elixir.", UI.Colors.Muted)
 	end
 
-	line("Oficios", UI.Colors.Gold, 24, Enum.Font.FredokaOne)
+	line("Oficios", UI.Colors.Gold, 24, UI.Fonts.Heading)
 	local skills = PlayerState.Skills()
 	for _, s in Config.Skills do
 		local level, xp, need = Config.SkillLevel(skills[s.Id] or 0)
 		order += 1
 		local row = UI.new("Frame", { Size = UDim2.new(1, -10, 0, 26), BackgroundTransparency = 1, LayoutOrder = order, Parent = character })
-		UI.label({ Size = UDim2.new(0.42, 0, 1, 0), Text = string.format("%s %s  Nv %d", s.Icon, s.Name, level), Font = Enum.Font.GothamBold, Parent = row })
+		UI.label({ Size = UDim2.new(0.42, 0, 1, 0), Text = string.format("%s %s  Nv %d", s.Icon, s.Name, level), Font = UI.Fonts.Bold, Parent = row })
 		local _, fill, text = UI.bar(Color3.fromRGB(90, 200, 150), { Size = UDim2.new(0.56, 0, 0, 18), Position = UDim2.new(0.44, 0, 0, 4), Parent = row })
 		fill.Size = UDim2.fromScale(level >= Config.SkillMaxLevel and 1 or math.clamp(xp / need, 0, 1), 1)
 		text.Text = level >= Config.SkillMaxLevel and "MÁXIMO" or string.format("%d / %d", xp, need)
@@ -379,8 +379,8 @@ function InventoryUI.Start(gui: ScreenGui)
 	details = UI.new("Frame", {
 		Size = UDim2.new(0, 236, 1, -40),
 		Position = UDim2.new(1, -236, 0, 40),
-		BackgroundColor3 = Color3.fromRGB(20, 20, 28),
-		BackgroundTransparency = 0.2,
+		BackgroundColor3 = UI.Colors.Inset,
+		BackgroundTransparency = 0.1,
 		Parent = content,
 	}, {
 		UI.corner(10),

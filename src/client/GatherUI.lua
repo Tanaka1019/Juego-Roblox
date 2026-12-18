@@ -97,27 +97,26 @@ function GatherUI.Start(gui: ScreenGui)
 	adjustAll()
 
 	-- pesca
-	panel = UI.new("Frame", {
+	panel = UI.panel({
 		Name = "Pesca",
-		Size = UDim2.fromOffset(320, 110),
-		Position = UDim2.fromScale(0.5, 0.68),
+		Size = UDim2.fromOffset(330, 116),
+		Position = UDim2.fromScale(0.5, 0.64),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = UI.Colors.Panel,
-		BackgroundTransparency = 0.1,
 		Visible = false,
 		Parent = gui,
-	}, { UI.corner(12), UI.stroke(Color3.fromRGB(110, 190, 255), 2), UI.panelGradient(), UI.new("UIScale") })
+	})
+	UI.new("UIScale", { Parent = panel })
 	status = UI.label({
-		Size = UDim2.new(1, -20, 0, 30),
-		Position = UDim2.fromOffset(10, 8),
+		Size = UDim2.new(1, -28, 0, 30),
+		Position = UDim2.fromOffset(14, 10),
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Font = Enum.Font.FredokaOne,
+		Font = UI.Fonts.Heading,
 		Parent = panel,
 	})
 	reelButton = UI.button({
-		Size = UDim2.new(1, -40, 0, 50),
-		Position = UDim2.fromOffset(20, 48),
+		Size = UDim2.new(1, -48, 0, 50),
+		Position = UDim2.fromOffset(24, 50),
 		Text = "Espera...",
 		Parent = panel,
 	})

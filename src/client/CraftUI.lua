@@ -93,7 +93,7 @@ local function matsList(parent: Instance, mats: { [string]: number }, gold: numb
 		local need = mats[id]
 		local rowFrame = UI.new("Frame", {
 			Size = UDim2.new(1, 0, 0, 30),
-			BackgroundColor3 = Color3.fromRGB(35, 35, 48),
+			BackgroundColor3 = UI.Colors.Inset,
 			LayoutOrder = order + i,
 			Parent = parent,
 		}, { UI.corner(6) })
@@ -102,7 +102,7 @@ local function matsList(parent: Instance, mats: { [string]: number }, gold: numb
 			Position = UDim2.fromOffset(6, 3),
 			Text = (item and item.Icon or "❔") .. " " .. (item and item.Name or id),
 			TextColor3 = item and Items.RarityColor(item) or UI.Colors.Text,
-			Font = Enum.Font.GothamMedium,
+			Font = UI.Fonts.Body,
 			Parent = rowFrame,
 		})
 		UI.label({
@@ -134,7 +134,7 @@ local function text(parent: Instance, value: string, order: number, color: Color
 		TextScaled = false,
 		TextSize = size or 14,
 		TextWrapped = true,
-		Font = Enum.Font.GothamMedium,
+		Font = UI.Fonts.Body,
 		TextColor3 = color or UI.Colors.Muted,
 		LayoutOrder = order,
 		Parent = parent,
@@ -158,7 +158,7 @@ local function showRecipe()
 		Size = UDim2.new(1, 0, 0, 24),
 		Text = item.Name .. (recipe.Amount > 1 and (" ×" .. recipe.Amount) or ""),
 		TextColor3 = rarity.Color,
-		Font = Enum.Font.FredokaOne,
+		Font = UI.Fonts.Heading,
 		LayoutOrder = 2,
 		Parent = details,
 	})
@@ -205,7 +205,7 @@ local function refreshList()
 				LayoutOrder = order,
 				Text = "",
 				AutoButtonColor = true,
-				BackgroundColor3 = selected == recipe.Id and Color3.fromRGB(80, 70, 50) or UI.Colors.PanelLight,
+				BackgroundColor3 = selected == recipe.Id and Color3.fromRGB(120, 86, 40) or UI.Colors.PanelLight,
 				Parent = list,
 			}, { UI.corner(6) })
 			UI.label({
@@ -220,7 +220,7 @@ local function refreshList()
 				Position = UDim2.fromOffset(6, 25),
 				Text = ok and "✅ Puedes fabricarlo" or ("🔒 " .. (why or "")),
 				TextColor3 = ok and Color3.fromRGB(140, 230, 140) or UI.Colors.Muted,
-				Font = Enum.Font.GothamMedium,
+				Font = UI.Fonts.Body,
 				Parent = b,
 			})
 			b.Activated:Connect(function()
@@ -254,7 +254,7 @@ local function showUpgrades()
 				Size = UDim2.new(1, -8, 0, 52),
 				LayoutOrder = order,
 				Text = "",
-				BackgroundColor3 = selected == slot and Color3.fromRGB(80, 70, 50) or UI.Colors.PanelLight,
+				BackgroundColor3 = selected == slot and Color3.fromRGB(120, 86, 40) or UI.Colors.PanelLight,
 				Parent = list,
 			}, { UI.corner(6) })
 			UI.label({
@@ -269,7 +269,7 @@ local function showUpgrades()
 				Position = UDim2.fromOffset(6, 30),
 				Text = Items.SlotNames[slot] .. " · " .. string.rep("★", level) .. string.rep("☆", Items.MaxUpgrade - level),
 				TextColor3 = UI.Colors.Gold,
-				Font = Enum.Font.GothamMedium,
+				Font = UI.Fonts.Body,
 				Parent = b,
 			})
 			b.Activated:Connect(function()
@@ -298,7 +298,7 @@ local function showUpgrades()
 		Size = UDim2.new(1, 0, 0, 24),
 		Text = item.Name .. (level > 0 and (" +" .. level) or ""),
 		TextColor3 = rarity.Color,
-		Font = Enum.Font.FredokaOne,
+		Font = UI.Fonts.Heading,
 		LayoutOrder = 2,
 		Parent = details,
 	})
@@ -361,12 +361,11 @@ local function build(name: string)
 	local def = STATIONS[name]
 	local w, content = UI.window(gui, def.Title, Vector2.new(700, 500), def.Accent)
 	local skill = UI.label({
-		Size = UDim2.fromOffset(300, 22),
-		Position = UDim2.new(1, -360, 0, 14),
+		Size = UDim2.fromOffset(200, 20),
+		Position = UDim2.fromOffset(26, 16),
 		Text = "",
-		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = UI.Colors.Muted,
-		Font = Enum.Font.GothamMedium,
+		Font = UI.Fonts.Body,
 		Parent = w,
 	})
 	local l = UI.new("ScrollingFrame", {
@@ -382,7 +381,7 @@ local function build(name: string)
 	local d = UI.new("ScrollingFrame", {
 		Size = UDim2.new(0.55, -6, 1, -42),
 		Position = UDim2.new(0.45, 6, 0, 42),
-		BackgroundColor3 = Color3.fromRGB(20, 20, 28),
+		BackgroundColor3 = UI.Colors.Inset,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
 		CanvasSize = UDim2.new(),

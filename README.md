@@ -81,6 +81,9 @@ Hay 5 misiones de historia y, al terminarlas, cacerías que se repiten. En la pr
   fuente con chorro de agua, templo en ruinas con estatua, cristales mágicos y grietas de lava.
 - **Enemigos animados**: andan moviendo las patas, mueven la cola, respiran, atacan con la espada
   y explotan en partículas al morir. El Golem levanta los brazos antes de golpear el suelo.
+- **Interfaz de fantasía**: ventanas de madera con bordes dorados, cinta roja con el título y sello
+  de cera para cerrar; pergamino para la misión y los diálogos; medallón con tu nivel; barra de
+  acciones con teclas; letras de estilo medieval y animaciones al abrir ventanas y pasar el ratón.
 - **Combate con efectos**: estela en la espada, chispas al golpear, críticos dorados y temblor de cámara.
 
 > Para que se vea lo mejor posible, en Roblox pon **Calidad gráfica** al máximo
