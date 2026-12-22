@@ -102,6 +102,22 @@ local function nlerp(a: Vector3, b: Vector3, t: number): Vector3
 	return v.Unit
 end
 
+-- Interpolación esférica: gira a velocidad constante (sin saltos aunque los vectores sean casi opuestos)
+local function slerp(a: Vector3, b: Vector3, t: number): Vector3
+	local ang = math.acos(math.clamp(a:Dot(b), -1, 1))
+	if ang < 1e-4 then
+		return b
+	end
+	local axis = a:Cross(b)
+	if axis.Magnitude < 1e-4 then
+		axis = a:Cross(Vector3.yAxis)
+		if axis.Magnitude < 1e-4 then
+			axis = a:Cross(Vector3.xAxis)
+		end
+	end
+	return (CFrame.fromAxisAngle(axis.Unit, ang * t) * a).Unit
+end
+
 local keys: { [string]: { Key } } = {}
 
 local function findSegment(list: { Key }, t: number): (Key, Key, number)
@@ -140,6 +156,8 @@ local function buildDistances(name: string)
 	distTable[name] = d
 end
 
+local SHOULDER = Vector3.new(1.5, 0.5, 0)
+
 local function rawSample(name: string, t: number): Muneco.Pose
 	local list = keys[name]
 	local a, b, alpha = findSegment(list, t)
@@ -153,11 +171,11 @@ local function rawSample(name: string, t: number): Muneco.Pose
 	if not air then
 		local p2 = rawPos(list, t + 0.03)
 		local speed = (Vector3.new(p2.X, 0, p2.Z) - Vector3.new(pos.X, 0, pos.Z)).Magnitude / 0.03
-		if speed > 2.5 and speed < 16 then
+		if speed > 0.8 and speed < 16 then
 			local d = distTable[name]
 			local i = math.clamp(math.floor(t / STEP) + 1, 1, #d)
 			local phase = d[i] * 0.9
-			local amp = math.clamp((speed - 2.5) / 6, 0, 1)
+			local amp = math.clamp((speed - 0.8) / 5, 0, 1)
 			pd = pd:Lerp(Vector3.new(math.sin(phase) * 45, 0, 4), amp)
 			pi = pi:Lerp(Vector3.new(-math.sin(phase) * 45, 0, 4), amp)
 			brazoI = Vector3.new(math.sin(phase) * 40, 0, 8)
@@ -174,8 +192,8 @@ local function rawSample(name: string, t: number): Muneco.Pose
 		Pos = pos,
 		Yaw = a.yaw + (b.yaw - a.yaw) * alpha,
 		Lean = lean,
-		Mano = a.mano:Lerp(b.mano, alpha),
-		Hoja = nlerp(a.hoja, b.hoja, alpha),
+		Mano = SHOULDER + slerp((a.mano - SHOULDER).Unit, (b.mano - SHOULDER).Unit, alpha) * 1.85,
+		Hoja = slerp(a.hoja, b.hoja, alpha),
 		DosManos = if alpha < 0.5 then a.dos else b.dos,
 		Izq = izq,
 		BrazoI = brazoI,
@@ -188,6 +206,14 @@ end
 
 local rigs: { [string]: Muneco.Rig } = {}
 
+----------------------------------------------------------------------
+-- Física de la pelea: cada fotograma se corrige lo que diga el guion para que
+--   · los cuerpos nunca se metan uno en otro (se separan)
+--   · en un choque las hojas se toquen de verdad mientras dura (quien para, apunta su hoja
+--     al punto de contacto de la otra)
+--   · las hojas no atraviesen cuerpos (se giran lo mínimo); en un golpe solo pueden rozar
+--   · fuera de un choque las hojas no se crucen
+----------------------------------------------------------------------
 local SIZES = {
 	Torso = Vector3.new(2, 2, 1),
 	Head = Vector3.new(1.25, 1.25, 1.25),
@@ -196,12 +222,33 @@ local SIZES = {
 	RightLeg = Vector3.new(1, 2, 1),
 	LeftLeg = Vector3.new(1, 2, 1),
 }
+local OWN = { "Torso", "Head", "RightLeg", "LeftLeg" }
+local BODY = { "Torso", "Head", "RightArm", "LeftArm", "RightLeg", "LeftLeg" }
+local HIT_DEPTH = 0.3 -- en un golpe la hoja puede entrar esto en el cuerpo (el corte)
+
+local function closestSegments(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3): (Vector3, Vector3, number, number)
+	local d1, d2, r = q1 - p1, q2 - p2, p1 - p2
+	local a, e, f = d1:Dot(d1), d2:Dot(d2), d2:Dot(r)
+	local c = d1:Dot(r)
+	local b = d1:Dot(d2)
+	local denom = a * e - b * b
+	local s = if denom > 1e-6 then math.clamp((b * f - c * e) / denom, 0, 1) else 0
+	local t = (b * s + f) / e
+	if t < 0 then
+		t = 0
+		s = math.clamp(-c / a, 0, 1)
+	elseif t > 1 then
+		t = 1
+		s = math.clamp((b - c) / a, 0, 1)
+	end
+	return p1 + d1 * s, p2 + d2 * t, s, t
+end
 
 -- ¿Cuánto se mete la hoja dentro de una pieza? (0 si no la toca)
 local function bladeInside(cf: CFrame, size: Vector3, b0: Vector3, b1: Vector3, margin: number): number
 	local deepest = 0
-	for i = 0, 14 do
-		local p = cf:PointToObjectSpace(b0:Lerp(b1, i / 14))
+	for i = 0, 16 do
+		local p = cf:PointToObjectSpace(b0:Lerp(b1, i / 16))
 		local dx = size.X / 2 + margin - math.abs(p.X)
 		local dy = size.Y / 2 + margin - math.abs(p.Y)
 		local dz = size.Z / 2 + margin - math.abs(p.Z)
@@ -210,6 +257,87 @@ local function bladeInside(cf: CFrame, size: Vector3, b0: Vector3, b1: Vector3, 
 		end
 	end
 	return deepest
+end
+
+-- Choque entre dos cajas orientadas (teorema del eje separador)
+local function obbOverlap(c1: CFrame, s1: Vector3, c2: CFrame, s2: Vector3): boolean
+	local d = c2.Position - c1.Position
+	if d.Magnitude > (s1.Magnitude + s2.Magnitude) / 2 then
+		return false
+	end
+	local a = { c1.RightVector, c1.UpVector, c1.LookVector }
+	local b = { c2.RightVector, c2.UpVector, c2.LookVector }
+	local ea = { s1.X / 2, s1.Y / 2, s1.Z / 2 }
+	local eb = { s2.X / 2, s2.Y / 2, s2.Z / 2 }
+	local function separated(axis: Vector3): boolean
+		if axis.Magnitude < 1e-5 then
+			return false
+		end
+		axis = axis.Unit
+		local ra = ea[1] * math.abs(a[1]:Dot(axis)) + ea[2] * math.abs(a[2]:Dot(axis)) + ea[3] * math.abs(a[3]:Dot(axis))
+		local rb = eb[1] * math.abs(b[1]:Dot(axis)) + eb[2] * math.abs(b[2]:Dot(axis)) + eb[3] * math.abs(b[3]:Dot(axis))
+		return math.abs(d:Dot(axis)) > ra + rb
+	end
+	for i = 1, 3 do
+		if separated(a[i]) or separated(b[i]) then
+			return false
+		end
+	end
+	for i = 1, 3 do
+		for j = 1, 3 do
+			if separated(a[i]:Cross(b[j])) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+local function bodiesOverlap(ca: { [string]: CFrame }, cb: { [string]: CFrame }, shrink: number): boolean
+	for _, p in BODY do
+		for _, q in BODY do
+			if obbOverlap(ca[p], SIZES[p] - Vector3.one * shrink, cb[q], SIZES[q] - Vector3.one * shrink) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Ventana de un choque: desde un poco antes hasta "hasta" (si la hay) y un poco después
+local function clashAt(t: number): any?
+	for _, ev in G.Eventos do
+		if ev.tipo == "choque" then
+			local t0 = ev.t - (ev.antes or 0.1)
+			local t1 = (ev.hasta or ev.t) + (ev.despues or 0.1)
+			if t >= t0 and t <= t1 then
+				return ev
+			end
+		end
+	end
+	return nil
+end
+
+local function clashWeight(t: number): number
+	local ev = clashAt(t)
+	if not ev then
+		return 0
+	end
+	local t0 = ev.t - (ev.antes or 0.1)
+	local t1 = (ev.hasta or ev.t) + (ev.despues or 0.1)
+	local wIn = math.clamp((t - t0) / math.max(ev.t - t0, 1e-3), 0, 1)
+	local wOut = math.clamp((t1 - t) / 0.06, 0, 1)
+	return math.min(wIn, wOut)
+end
+
+-- ¿Está "who" dando un golpe ahora?
+local function hitAt(t: number, who: string): boolean
+	for _, ev in G.Eventos do
+		if ev.tipo == "golpe" and ev.por == who and math.abs(ev.t - t) <= 0.1 then
+			return true
+		end
+	end
+	return false
 end
 
 local function inWindow(t: number, tipo: string, extra: number): boolean
@@ -221,38 +349,28 @@ local function inWindow(t: number, tipo: string, extra: number): boolean
 	return false
 end
 
--- Que la hoja no atraviese cuerpos: si se mete en el suyo o en el del rival (fuera de un golpe),
--- se gira la hoja alrededor de la mano lo mínimo para que deje de tocarlo
-local OWN = { "Torso", "Head", "RightLeg", "LeftLeg" }
-local ALL = { "Torso", "Head", "RightArm", "LeftArm", "RightLeg", "LeftLeg" }
-
-local function penetration(name: string, pose: Muneco.Pose, other: { [string]: CFrame }?): number
+-- Coste de una pose de espada: cuánto atraviesa cuerpos (y la otra hoja, si se pide)
+local function swordCost(name: string, pose: Muneco.Pose, other: { [string]: CFrame }, allow: number, otherBlade: { Vector3 }?): number
 	local cfs, swordCF = Muneco.Solve(rigs[name], pose)
 	local b0, b1 = Muneco.Blade(rigs[name], swordCF)
 	local total = 0
 	for _, part in OWN do
-		total += bladeInside(cfs[part], SIZES[part], b0, b1, 0.08)
+		total += bladeInside(cfs[part], SIZES[part], b0, b1, 0.06)
 	end
-	if other then
-		for _, part in ALL do
-			total += bladeInside(other[part], SIZES[part], b0, b1, 0.08)
-		end
+	for _, part in BODY do
+		total += math.max(0, bladeInside(other[part], SIZES[part], b0, b1, 0.06) - allow)
+	end
+	if otherBlade then
+		local p, q = closestSegments(b0, b1, otherBlade[1], otherBlade[2])
+		total += math.max(0, 0.2 - (p - q).Magnitude) * 3
 	end
 	return total
 end
 
-local function sample(name: string, t: number): Muneco.Pose
-	local pose = rawSample(name, t)
-	if not rigs[name] then
-		return pose
-	end
-	local otherName = if name == "A" then "B" else "A"
-	local other = nil
-	if not inWindow(t, "golpe", 0.12) then
-		other = (Muneco.Solve(rigs[otherName], rawSample(otherName, t)))
-	end
-	if penetration(name, pose, other) <= 0 then
-		return pose
+-- Gira la hoja alrededor de la mano lo mínimo para que el coste sea 0
+local function deflect(name: string, pose: Muneco.Pose, cost: (Muneco.Pose) -> number, away: Vector3?)
+	if cost(pose) <= 0 then
+		return
 	end
 	local base = pose.Hoja
 	local perp1 = base:Cross(Vector3.yAxis)
@@ -261,25 +379,148 @@ local function sample(name: string, t: number): Muneco.Pose
 	end
 	perp1 = perp1.Unit
 	local perp2 = base:Cross(perp1).Unit
-	for _, deg in { 8, 16, 25, 35, 50, 65, 80 } do
-		local best, bestDir = math.huge, nil
-		for i = 0, 11 do
-			local a = i / 12 * math.pi * 2
+	local best, bestDir = math.huge, base
+	for _, deg in { 6, 12, 20, 30, 42, 56, 72, 90 } do
+		for i = 0, 15 do
+			local a = i / 16 * math.pi * 2
 			local axis = perp1 * math.cos(a) + perp2 * math.sin(a)
 			local dir = (CFrame.fromAxisAngle(axis, math.rad(deg)) * base).Unit
 			local test = table.clone(pose)
 			test.Hoja = dir
-			local p = penetration(name, test, other)
-			if p < best then
-				best, bestDir = p, dir
+			-- a igual coste, mejor la que se aparta hacia "away" (así el desvío es suave)
+			local c = cost(test) - (if away then dir:Dot(away) * 1e-3 else 0)
+			if c < best then
+				best, bestDir = c, dir
 			end
 		end
-		if best <= 0 and bestDir then
-			pose.Hoja = bestDir
-			return pose
+		if best <= 1e-3 then
+			break
 		end
 	end
-	return pose
+	pose.Hoja = bestDir
+end
+
+export type Frame = {
+	poses: { [string]: Muneco.Pose },
+	cfs: { [string]: { [string]: CFrame } },
+	blade: { [string]: { Vector3 } },
+}
+
+function Combate.Giros(): string
+	local out = {}
+	for name, list in keys do
+		for i = 2, #list do
+			local a, b = list[i - 1], list[i]
+			local ang = math.deg(math.acos(math.clamp(a.hoja:Dot(b.hoja), -1, 1)))
+			local hand = math.deg(math.acos(math.clamp((a.mano - SHOULDER).Unit:Dot((b.mano - SHOULDER).Unit), -1, 1)))
+			local rate = math.max(ang, hand) / (b.t - a.t)
+			if rate > 1500 then
+				table.insert(out, string.format("%s %.2f->%.2f hoja %.0f mano %.0f (%.0f grados/s)", name, a.t, b.t, ang, hand, rate))
+			end
+		end
+	end
+	return table.concat(out, "\n")
+end
+
+function Combate.Frame(t: number): Frame
+	local poses = { A = rawSample("A", t), B = rawSample("B", t) }
+	-- 1) separar los cuerpos si se meten uno en otro (se aparta más el que se está moviendo)
+	local function speed(name: string): number
+		local p0 = rawPos(keys[name], t)
+		local p1 = rawPos(keys[name], t + 0.03)
+		return (p1 - p0).Magnitude / 0.03
+	end
+	local sa, sb = speed("A"), speed("B")
+	local wA = if sa + sb > 0.5 then sa / (sa + sb) else 0.5
+	local ca = (Muneco.Solve(rigs.A, poses.A))
+	local cb = (Muneco.Solve(rigs.B, poses.B))
+	for _ = 1, 14 do
+		if not bodiesOverlap(ca, cb, 0.04) then
+			break
+		end
+		local d = ca.Torso.Position - cb.Torso.Position
+		d = Vector3.new(d.X, 0, d.Z)
+		if d.Magnitude < 1e-3 then
+			d = Vector3.xAxis
+		end
+		d = d.Unit * 0.24
+		poses.A.Pos += d * wA
+		poses.B.Pos -= d * (1 - wA)
+		ca = (Muneco.Solve(rigs.A, poses.A))
+		cb = (Muneco.Solve(rigs.B, poses.B))
+	end
+	local cfsOf = { A = ca, B = cb }
+	local function bladeOf(name: string): { Vector3 }
+		local _, swordCF = Muneco.Solve(rigs[name], poses[name])
+		local b0, b1 = Muneco.Blade(rigs[name], swordCF)
+		return { b0, b1 }
+	end
+	-- 2) espadas
+	local clash = clashAt(t)
+	local order = { "B", "A" }
+	if clash then
+		local defender = clash.ajusta or "A"
+		order = { if defender == "A" then "B" else "A", defender }
+	end
+	for i, name in order do
+		local otherName = if name == "A" then "B" else "A"
+		local pose = poses[name]
+		local allow = if hitAt(t, name) then HIT_DEPTH else 0
+		local isDefender = clash and i == 2
+		if isDefender then
+			-- apunta la hoja al punto de la otra hoja donde chocan
+			-- busca el punto de la otra hoja que puede tocar sin que su propia hoja se meta
+			-- en ningún cuerpo, lo más cerca posible de la mitad de las dos hojas
+			local ob = bladeOf(otherName)
+			local _, swordCF = Muneco.Solve(rigs[name], pose)
+			local hand = swordCF.Position
+			local rig = rigs[name]
+			local len = (rig.BladeTip - rig.BladeBase).Magnitude
+			local w = clashWeight(t)
+			local bestScore, bestDir = math.huge, nil
+			for k = 0, 14 do
+				local u = 0.25 + k * 0.05
+				local target = ob[1]:Lerp(ob[2], u)
+				local to = target - hand
+				local along = to.Magnitude - rig.BladeBase.Magnitude
+				if along > len * 0.15 and along < len * 0.95 then
+					local dir = slerp(pose.Hoja, cfsOf[name].Torso:VectorToObjectSpace(to.Unit), w)
+					local test = table.clone(pose)
+					test.Hoja = dir
+					-- que se crucen en X (no en línea), sin cambiar mucho la postura de quien para
+					local worldDir = cfsOf[name].Torso:VectorToWorldSpace(dir)
+					local otherDir = (ob[2] - ob[1]).Unit
+					local cross = math.max(0, math.abs(worldDir:Dot(otherDir)) - 0.7) * 6
+					local change = math.acos(math.clamp(dir:Dot(pose.Hoja), -1, 1))
+					local score = swordCost(name, test, cfsOf[otherName], allow, nil) * 10 + math.abs(u - 0.6) * 0.5 + math.abs(along / len - 0.55) * 0.5 + change * 1.2 + cross
+					if score < bestScore then
+						bestScore, bestDir = score, dir
+					end
+				end
+			end
+			if bestDir then
+				pose.Hoja = bestDir
+			end
+			deflect(name, pose, function(p)
+				return swordCost(name, p, cfsOf[otherName], allow, nil)
+			end)
+		else
+			local otherBlade = if i == 2 then bladeOf(otherName) else nil
+			local away = cfsOf[name].Torso.Position - cfsOf[otherName].Torso.Position
+			deflect(name, pose, function(p)
+				return swordCost(name, p, cfsOf[otherName], allow, otherBlade)
+			end, if away.Magnitude > 0 then cfsOf[name].Torso:VectorToObjectSpace((Vector3.new(0, 0.6, 0) + away.Unit).Unit) else nil)
+		end
+	end
+	return {
+		poses = poses,
+		cfs = { A = (Muneco.Solve(rigs.A, poses.A)), B = (Muneco.Solve(rigs.B, poses.B)) },
+		blade = { A = bladeOf("A"), B = bladeOf("B") },
+	}
+end
+
+local function sample(name: string, t: number): Muneco.Pose
+	return Combate.Frame(t).poses[name]
 end
 
 ----------------------------------------------------------------------
@@ -407,36 +648,15 @@ function Combate.Setup(): Model
 end
 
 function Combate.PoseAt(t: number)
+	local f = Combate.Frame(t)
 	for name, rig in rigs do
-		Muneco.Apply(rig, sample(name, t))
+		Muneco.Apply(rig, f.poses[name])
 	end
-end
-
-----------------------------------------------------------------------
--- Geometría: segmentos, cajas
-----------------------------------------------------------------------
-local function closestSegments(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3): (Vector3, Vector3, number, number)
-	local d1, d2, r = q1 - p1, q2 - p2, p1 - p2
-	local a, e, f = d1:Dot(d1), d2:Dot(d2), d2:Dot(r)
-	local c = d1:Dot(r)
-	local b = d1:Dot(d2)
-	local denom = a * e - b * b
-	local s = if denom > 1e-6 then math.clamp((b * f - c * e) / denom, 0, 1) else 0
-	local t = (b * s + f) / e
-	if t < 0 then
-		t = 0
-		s = math.clamp(-c / a, 0, 1)
-	elseif t > 1 then
-		t = 1
-		s = math.clamp((b - c) / a, 0, 1)
-	end
-	return p1 + d1 * s, p2 + d2 * t, s, t
 end
 
 local function solved(name: string, t: number): ({ [string]: CFrame }, Vector3, Vector3)
-	local cfs, swordCF = Muneco.Solve(rigs[name], sample(name, t))
-	local b0, b1 = Muneco.Blade(rigs[name], swordCF)
-	return cfs, b0, b1
+	local f = Combate.Frame(t)
+	return f.cfs[name], f.blade[name][1], f.blade[name][2]
 end
 
 ----------------------------------------------------------------------
@@ -540,26 +760,34 @@ function Combate.Revisar(): string
 		lastKind[kind] = { t = t, t0 = t, i = #problems }
 	end
 	local t = 0
+	local lastDir: { [string]: Vector3 } = {}
 	while t <= G.Duracion do
-		local ca, a0, a1 = solved("A", t)
-		local cb, b0, b1 = solved("B", t)
+		local f = Combate.Frame(t)
+		local ca, cb = f.cfs.A, f.cfs.B
+		local a0, a1 = f.blade.A[1], f.blade.A[2]
+		local b0, b1 = f.blade.B[1], f.blade.B[2]
 		-- las hojas se cruzan fuera de un choque
 		local pa, pb = closestSegments(a0, a1, b0, b1)
-		if (pa - pb).Magnitude < 0.2 and not inWindow(t, "choque", 0.2) then
+		if (pa - pb).Magnitude < 0.12 and not clashAt(t) then
 			report("hojas", t, string.format("%.2f", (pa - pb).Magnitude))
 		end
-		-- hoja dentro del otro fuera de un golpe
+		-- en un choque, que las hojas se toquen de verdad
+		if clashAt(t) and clashWeight(t) > 0.99 and (pa - pb).Magnitude > 0.15 then
+			report("choque_sin_contacto", t, string.format("%.2f", (pa - pb).Magnitude))
+		end
+		-- hoja dentro del rival (en un golpe se permite rozar)
 		for _, pair in { { "A", a0, a1, cb }, { "B", b0, b1, ca } } do
+			local allow = if hitAt(t, pair[1]) then HIT_DEPTH + 0.05 else 0.05
 			for part, size in SIZES do
 				local d = bladeInside(pair[4][part], size, pair[2], pair[3], 0)
-				if d > 0.05 and not inWindow(t, "golpe", 0.12) then
+				if d > allow then
 					report("atraviesa_" .. pair[1], t, part .. string.format(" %.2f", d))
 				end
 			end
 		end
 		-- su propia hoja dentro de su cuerpo
 		for _, pair in { { "A", a0, a1, ca }, { "B", b0, b1, cb } } do
-			for _, part in { "Torso", "Head", "RightLeg", "LeftLeg" } do
+			for _, part in OWN do
 				local d = bladeInside(pair[4][part], SIZES[part], pair[2], pair[3], 0)
 				if d > 0.05 then
 					report("propia_" .. pair[1], t, part .. string.format(" %.2f", d))
@@ -567,9 +795,16 @@ function Combate.Revisar(): string
 			end
 		end
 		-- cuerpos metidos uno en otro
-		local dist = (ca.Torso.Position - cb.Torso.Position).Magnitude
-		if dist < 2.0 and not inWindow(t, "golpe", 0.2) then
-			report("cuerpos", t, string.format("%.2f", dist))
+		if bodiesOverlap(ca, cb, 0.06) then
+			report("cuerpos", t, "")
+		end
+		-- giros bruscos de la hoja (más de 40 grados en un fotograma a 60 fps)
+		for name, bl in f.blade do
+			local dir = (bl[2] - bl[1]).Unit
+			if lastDir[name] and math.deg(math.acos(math.clamp(dir:Dot(lastDir[name]), -1, 1))) > 40 then
+				report("giro_" .. name, t, "")
+			end
+			lastDir[name] = dir
 		end
 		t += 1 / 60
 	end

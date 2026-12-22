@@ -53,7 +53,7 @@ Una escena de unos 18 segundos entre dos muñecos R6 del propio Roblox sobre la 
 
 - `Muneco.lua`: personaje R6 animado por código. La espada se coloca diciendo dónde va la mano y hacia dónde apunta la hoja; el brazo apunta solo a la mano y el canto mira hacia delante.
 - `Guion.lua`: posturas, fotogramas clave, efectos, cámara con cortes y cámara lenta.
-- `Combate.lua`: reproduce el guion. En cada choque ajusta las manos para que las hojas se toquen de verdad, en cada golpe la hoja toca el cuerpo, y fuera de ellos desvía la hoja si fuese a atravesar un cuerpo. `Combate.Revisar()` recorre la escena a 60 fps y avisa de hojas que se cruzan, cuerpos que se atraviesan, etc.
+- `Combate.lua`: reproduce el guion con una física propia. En cada fotograma separa los cuerpos si se tocan, y en los choques mantiene las hojas en contacto, cruzadas en X: quien ataca se adapta al bloqueo. Las hojas nunca atraviesan cuerpos: se desvían lo mínimo, y en un golpe solo pueden entrar un poco, lo que es el corte. Las espadas giran con interpolación esférica, sin saltos. `Combate.Revisar()` recorre la escena a 60 fps buscando cuerpos que se tocan, hojas que se cruzan fuera de un choque, choques sin contacto, hojas dentro de cuerpos y giros bruscos.
 - `Impactos.lua`: trozos que saltan, cráteres, fantasmas en los dash, tajos en media luna, cadenas, pinchos y rocas flotando.
 - `EspadaCarmesi.lua`: la espada dentada.
 - Efectos de pantalla: rayas de glitch, fotogramas de impacto en blanco y negro, destellos, temblor y desenfoque, y el "dominio" que vuelve el mundo rojo.
