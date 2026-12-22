@@ -1,9 +1,30 @@
 # Juego-Roblox
 
-Juego de Roblox empezado de cero. Por ahora tiene **dos espadas** hechas solo con piezas de
-Roblox (sin mallas ni modelos subidos), expuestas en una sala.
+Juego de Roblox empezado de cero: espadas, una pelea entre dos muñecos y una habilidad con la
+katana. Las tres espadas de la pelea y la habilidad (Aurora, Carmesí y la katana Getsuei) están
+**modeladas en Blender** por código; la del Eclipse sigue hecha con piezas de Roblox.
 
-## La espada (`src/shared/Espada.lua`)
+## Modelos de Blender (`herramientas/blender`)
+- `katana.py`, `espada.py` y `carmesi.py` modelan cada espada con `bpy`/`bmesh` (hojas por
+  secciones con aristas vivas, tubos, tornos, gemas talladas, calados con booleanas, colores por
+  vértice) y `piezas.py` tiene las piezas comunes. Uso:
+  `blender --background --factory-startup --python katana.py -- src/shared/MallaKatana.lua [render.png]`
+  (con `render.png` también saca unas vistas en Eevee para revisarla).
+- `exportar.py` guarda cada modelo como `src/shared/Malla<Nombre>.lua`: las piezas con su
+  material de Roblox, y la geometría en binario (base64) repartida en `Malla<Nombre>_1.._N`,
+  porque cada script de Roblox tiene un tamaño máximo.
+- `src/shared/Malla.lua` la reconstruye en el juego. Si la pieza está subida a Roblox
+  (`MallaIds.lua`) la carga por su id; si no, la crea con `EditableMesh` (solo funciona en el
+  servidor o en Studio). Si no puede ninguna de las dos, cada espada usa su versión hecha con
+  piezas (`KatanaPiezas.lua`, `EspadaPiezas.lua`, `EspadaCarmesiPiezas.lua`).
+- Para subir una malla nueva o cambiada: `herramientas/subir_mallas.js` (desde Studio, con el
+  permiso «Publicar y administrar recursos» de una experiencia propia), y luego anotar los ids en
+  `MallaIds.lua`.
+
+## La espada Aurora (`src/shared/Espada.lua`, versión de piezas en `EspadaPiezas.lua`)
+En Blender: hoja de doble filo con acanaladura redonda y runas de luz azul, guarda dorada con
+lengüetas en hoja de laurel y gemas talladas, puño con tiras cruzadas en espiral. La versión de
+piezas:
 - **Hoja**: malla de triángulos de verdad (cada triángulo son dos `WedgePart`), con sección de
   rombo achatado: filo biselado claro a cada lado, caras de acero, acanaladura central oscura y
   punta en ojiva.
@@ -24,7 +45,8 @@ Espadón negro con aspecto de arma legendaria:
 - **Aura** de brasas que suben y humo oscuro, y luz roja.
 
 ## Katana Getsuei (`src/shared/Katana.lua`)
-Katana de un solo filo ("sombra de luna"), hecha también solo con piezas de Roblox:
+Katana de un solo filo ("sombra de luna"). En Blender la tsuba lleva la media luna y las
+estrellas caladas y el trenzado deja las ventanas en rombo de verdad:
 - **Hoja curva** (sori) con sección shinogi-zukuri: el filo a un lado y el lomo (mune) con arista al
   otro, la línea del shinogi y un canal oscuro (bo-hi).
 - **Hamon** (la línea del temple) ondulado e irregular, brillante en color luz de luna.
@@ -66,7 +88,7 @@ Técnica de la katana Getsuei, contra el muñeco negro:
 
 El cliente reproduce la pelea y la habilidad una detrás de otra. En Studio, el atributo `Escena` del workspace (`Pelea` o `Habilidad`) deja solo una.
 - `Impactos.lua`: trozos que saltan, cráteres, fantasmas en los dash, tajos en media luna, cadenas, pinchos y rocas flotando.
-- `EspadaCarmesi.lua`: la espada dentada.
+- `EspadaCarmesi.lua`: la espada dentada (modelada en Blender, `herramientas/blender/carmesi.py`).
 - Efectos de pantalla: rayas de glitch, fotogramas de impacto en blanco y negro, destellos, temblor y desenfoque, y el "dominio" que vuelve el mundo rojo.
 
 Al darle a Play en Studio la pelea se repite en bucle.
