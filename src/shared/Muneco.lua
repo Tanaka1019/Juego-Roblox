@@ -24,6 +24,7 @@ export type Pose = {
 	PiernaI: Vector3,
 	Cabeza: Vector3,
 	Suelo: boolean, -- pies en el suelo: ajusta la altura para que el pie más bajo toque Y=0
+	SobreSuelo: boolean?, -- en el aire: si algún pie quedase bajo el suelo, lo sube
 	Visible: boolean?,
 }
 
@@ -202,7 +203,7 @@ function Muneco.Solve(rig: Rig, pose: Pose): ({ [string]: CFrame }, CFrame)
 		return cfs, swordCF
 	end
 	local cfs, swordCF = build(pose.Pos)
-	if pose.Suelo then
+	if pose.Suelo or pose.SobreSuelo then
 		local lowest = math.huge
 		for _, n in { "RightLeg", "LeftLeg" } do
 			local c = cfs[n]
@@ -212,7 +213,9 @@ function Muneco.Solve(rig: Rig, pose: Pose): ({ [string]: CFrame }, CFrame)
 				end
 			end
 		end
-		cfs, swordCF = build(pose.Pos + Vector3.new(0, -lowest, 0))
+		if pose.Suelo or lowest < 0 then
+			cfs, swordCF = build(pose.Pos + Vector3.new(0, -lowest, 0))
+		end
 	end
 	return cfs, swordCF
 end

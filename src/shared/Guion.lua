@@ -40,6 +40,8 @@ G.Brazos = {
 	corte_pre = { mano = { 1.2, 0.6, -1.6 }, hoja = { 0.3, 0.1, -1 } },
 	corte_der = { mano = { 1.95, 0.3, -0.6 }, hoja = { 0.8, 0.05, -0.6 } },
 	der_fin = { mano = { 1.7, 0.3, 0.7 }, hoja = { 0.7, 0, 0.7 } },
+	-- hoja levantada por encima del hombro (para pasar de un lado a otro sin cruzar el cuerpo)
+	vuelta = { mano = { 1.2, 1.5, -0.4 }, hoja = { 0.2, 0.95, 0.25 } },
 	izq_corte = { mano = { -0.6, 0.3, -1.6 }, hoja = { -0.85, 0.05, -0.5 } },
 }
 
@@ -120,9 +122,9 @@ G.A = {
 	{ t = 1.3, brazo = "guardia", piernas = "guardia" },
 	-- dash al centro
 	{ t = 1.38, x = -9.6, brazo = "der", piernas = "estocada", lean = { 22, -10, 0 } },
-	{ t = 1.75, x = -3.2, brazo = "cruce", piernas = "estocada", lean = { 12, 0, 0 }, ease = "in" },
-	{ t = 2.0, x = -3.1, brazo = "cruce", lean = { 14, 0, 0 } },
-	{ t = 2.25, x = -3.0, brazo = "cruce", lean = { 14, 0, 0 } },
+	{ t = 1.75, x = -3.3, brazo = "cruce", piernas = "estocada", lean = { 12, 0, 0 }, ease = "in" },
+	{ t = 2.0, x = -3.25, brazo = "cruce", lean = { 14, 0, 0 } },
+	{ t = 2.25, x = -3.2, brazo = "cruce", lean = { 14, 0, 0 } },
 	-- empujado hacia atrás
 	{ t = 2.45, x = -5.0, brazo = "guardia", piernas = "guardia", lean = { -6, 0, 0 }, ease = "out" },
 	-- para el ataque desde arriba
@@ -130,10 +132,12 @@ G.A = {
 	{ t = 2.78, x = -5.0, brazo = "bloq_alto", piernas = "ancho", lean = { -4, 0, 0 }, ease = "out" },
 	{ t = 2.87, x = -5.1, brazo = "bloq_alto", piernas = "ancho" },
 	-- tajo horizontal
+	{ t = 2.93, x = -5.0, brazo = "vuelta", piernas = "ancho", lean = { 0, -15, 0 } },
 	{ t = 2.98, x = -4.8, brazo = "der", piernas = "guardia", lean = { 6, -30, 0 } },
 	{ t = 3.08, x = -4.2, brazo = "tajo_medio", piernas = "estocada", lean = { 12, 0, 0 }, ease = "linear" },
 	{ t = 3.2, x = -4.0, brazo = "izq_fin", piernas = "estocada", lean = { 10, 30, 0 }, ease = "out" },
 	-- estocada (B la esquiva)
+	{ t = 3.31, x = -4.1, brazo = "vuelta", piernas = "guardia", lean = { 4, 0, 0 } },
 	{ t = 3.42, x = -4.2, brazo = "atras", piernas = "guardia", lean = { 0, -20, 0 } },
 	{ t = 3.62, x = -1.2, brazo = "estocada", piernas = "estocada", lean = { 18, 0, 0 }, ease = "out" },
 	-- el corte de B le alcanza
@@ -172,14 +176,14 @@ G.Eventos = {
 	{ t = 1.38, tipo = "polvo", quien = "B" },
 	{ t = 1.4, tipo = "fantasma", quien = "A", hasta = 1.74 },
 	{ t = 1.4, tipo = "fantasma", quien = "B", hasta = 1.74 },
-	{ t = 1.75, tipo = "choque", tam = 1.8, ajusta = "A", hasta = 2.25 },
+	{ t = 1.75, tipo = "choque", tam = 1.8, ajusta = "A", hasta = 2.25, despues = 0.2 },
 	{ t = 1.75, tipo = "impacto", dur = 0.07 },
 	{ t = 1.75, tipo = "temblor", fuerza = 1.0 },
 	{ t = 1.75, tipo = "glitch", dur = 0.22, fuerza = 1 },
 	{ t = 2.0, tipo = "choque", tam = 0.5, ajusta = "A" },
 	{ t = 2.25, tipo = "choque", tam = 0.6, ajusta = "A" },
 	{ t = 2.45, tipo = "polvo", quien = "A" },
-	{ t = 2.78, tipo = "choque", tam = 1.5, ajusta = "B", hasta = 2.88 },
+	{ t = 2.78, tipo = "choque", tam = 1.5, ajusta = "B", hasta = 2.88, despues = 0.08 },
 	{ t = 2.78, tipo = "crater", quien = "A", r = 2.6 },
 	{ t = 2.78, tipo = "temblor", fuerza = 0.8 },
 	{ t = 2.78, tipo = "glitch", dur = 0.2, fuerza = 0.7 },

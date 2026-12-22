@@ -3,8 +3,6 @@
 Juego de Roblox empezado de cero. Por ahora tiene **dos espadas** hechas solo con piezas de
 Roblox (sin mallas ni modelos subidos), expuestas en una sala.
 
-![Las dos espadas](docs/imagenes/las-dos-espadas.png)
-
 ## La espada (`src/shared/Espada.lua`)
 - **Hoja**: malla de triángulos de verdad (cada triángulo son dos `WedgePart`), con sección de
   rombo achatado: filo biselado claro a cada lado, caras de acero, acanaladura central oscura y
@@ -15,10 +13,6 @@ Roblox (sin mallas ni modelos subidos), expuestas en una sala.
 - `Espada.Build()` devuelve un `Model` con `PrimaryPart` "Handle" (centro del puño) y todas las
   piezas soldadas a él. La hoja apunta hacia +Y. Unas 370 piezas, ~4,7 studs de largo.
 
-| Guarda y puño | Hoja |
-| --- | --- |
-| ![](docs/imagenes/espada-guarda-y-puno.png) | ![](docs/imagenes/espada-hoja.png) |
-
 ## Espada del Eclipse (`src/shared/EspadaEclipse.lua`)
 Espadón negro con aspecto de arma legendaria:
 - Hoja negra ancha que se ensancha hacia la punta, filo de acero oscuro y **núcleo rojo
@@ -28,10 +22,6 @@ Espadón negro con aspecto de arma legendaria:
   rasgada en cada cara.
 - Puño granate con tiras negras, virolas con anillo incandescente y **pomo con cuatro pinchos**.
 - **Aura** de brasas que suben y humo oscuro, y luz roja.
-
-| Eclipse entera | Guarda y púas |
-| --- | --- |
-| ![](docs/imagenes/eclipse-entera.png) | ![](docs/imagenes/eclipse-guarda.png) |
 
 ## Forja (`src/shared/Forja.lua`)
 Piezas comunes para hacer armas: triángulos y pirámides con `WedgePart`, hojas a partir de
@@ -53,7 +43,7 @@ Una escena de unos 18 segundos entre dos muñecos R6 del propio Roblox sobre la 
 
 - `Muneco.lua`: personaje R6 animado por código. La espada se coloca diciendo dónde va la mano y hacia dónde apunta la hoja; el brazo apunta solo a la mano y el canto mira hacia delante.
 - `Guion.lua`: posturas, fotogramas clave, efectos, cámara con cortes y cámara lenta.
-- `Combate.lua`: reproduce el guion con una física propia. En cada fotograma separa los cuerpos si se tocan, y en los choques mantiene las hojas en contacto, cruzadas en X: quien ataca se adapta al bloqueo. Las hojas nunca atraviesan cuerpos: se desvían lo mínimo, y en un golpe solo pueden entrar un poco, lo que es el corte. Las espadas giran con interpolación esférica, sin saltos. `Combate.Revisar()` recorre la escena a 60 fps buscando cuerpos que se tocan, hojas que se cruzan fuera de un choque, choques sin contacto, hojas dentro de cuerpos y giros bruscos.
+- `Combate.lua`: calcula la escena entera de antemano, a 120 fotogramas por segundo, con física propia: espadas y cuerpos sólidos. Las hojas tienen grosor y cada una recuerda a qué lado de la otra está, así que se tocan por la superficie y nunca se atraviesan. En los choques, quien bloquea mantiene la postura y el otro apoya su hoja sobre ella, deslizando el punto de contacto poco a poco. Los cuerpos se separan si se tocan, y ninguna hoja entra en un cuerpo, salvo un poco en los golpes. Los giros siguen curvas suaves, con un límite de giro por fotograma y un pulido final que quita saltos. `Combate.Revisar()` lo comprueba todo, fotograma a fotograma.
 - `Impactos.lua`: trozos que saltan, cráteres, fantasmas en los dash, tajos en media luna, cadenas, pinchos y rocas flotando.
 - `EspadaCarmesi.lua`: la espada dentada.
 - Efectos de pantalla: rayas de glitch, fotogramas de impacto en blanco y negro, destellos, temblor y desenfoque, y el "dominio" que vuelve el mundo rojo.
