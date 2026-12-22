@@ -46,3 +46,14 @@ secciones, elipsoides, cilindros, tubos curvos, anillos y el `Handle` con todo s
 - `src/shared` → `ReplicatedStorage.Shared` (módulos)
 - `src/server/init.server.lua` → `ServerScriptService.Server`
 - `src/client/init.client.lua` → `StarterPlayer.StarterPlayerScripts.Client` (aún no hay)
+
+## La pelea: Aurora contra Eclipse
+
+Una escena coreografiada de unos 25 segundos entre dos caballeros, cada uno con una de las espadas:
+
+- `Luchador.lua`: esqueleto propio (huesos anclados que se mueven con `BulkMoveTo`), armaduras, capa que ondea según la velocidad, piernas con IK de dos huesos.
+- `Coreografia.lua`: poses, posturas, fotogramas clave de cada caballero, efectos en el tiempo, cámara y tramos de cámara lenta.
+- `Pelea.lua`: arena, reproducción, ajuste automático para que las hojas se toquen de verdad en cada choque, cámara de cine con temblor, franjas negras y títulos.
+- `Efectos.lua`: chispas, destellos, polvo, carga de energía, onda cortante y estelas.
+
+Al darle a Play en Studio la pelea se repite en bucle.
