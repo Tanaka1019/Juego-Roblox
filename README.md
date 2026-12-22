@@ -1,9 +1,9 @@
 # Juego-Roblox
 
-Juego de Roblox empezado de cero. Por ahora tiene una sola pieza: **una espada de fantasía**
-hecha solo con piezas de Roblox (sin mallas ni modelos subidos).
+Juego de Roblox empezado de cero. Por ahora tiene **dos espadas** hechas solo con piezas de
+Roblox (sin mallas ni modelos subidos), expuestas en una sala.
 
-![Espada entera](docs/imagenes/espada-entera.png)
+![Las dos espadas](docs/imagenes/las-dos-espadas.png)
 
 ## La espada (`src/shared/Espada.lua`)
 - **Hoja**: malla de triángulos de verdad (cada triángulo son dos `WedgePart`), con sección de
@@ -18,6 +18,24 @@ hecha solo con piezas de Roblox (sin mallas ni modelos subidos).
 | Guarda y puño | Hoja |
 | --- | --- |
 | ![](docs/imagenes/espada-guarda-y-puno.png) | ![](docs/imagenes/espada-hoja.png) |
+
+## Espada del Eclipse (`src/shared/EspadaEclipse.lua`)
+Espadón negro con aspecto de arma legendaria:
+- Hoja negra ancha que se ensancha hacia la punta, filo de acero oscuro y **núcleo rojo
+  incandescente** a lo largo de la acanaladura.
+- **Púas en garfio** en los dos filos, cerca de la guarda.
+- Guarda con **cuernos** curvados hacia arriba, púas granate hacia abajo y un **ojo rojo** de pupila
+  rasgada en cada cara.
+- Puño granate con tiras negras, virolas con anillo incandescente y **pomo con cuatro pinchos**.
+- **Aura** de brasas que suben y humo oscuro, y luz roja.
+
+| Eclipse entera | Guarda y púas |
+| --- | --- |
+| ![](docs/imagenes/eclipse-entera.png) | ![](docs/imagenes/eclipse-guarda.png) |
+
+## Forja (`src/shared/Forja.lua`)
+Piezas comunes para hacer armas: triángulos y pirámides con `WedgePart`, hojas a partir de
+secciones, elipsoides, cilindros, tubos curvos, anillos y el `Handle` con todo soldado.
 
 ## Cómo verla
 1. `node herramientas/construir.js` genera `Juego.rbxlx` a partir de `src/`.

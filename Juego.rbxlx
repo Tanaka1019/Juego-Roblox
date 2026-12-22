@@ -1,101 +1,31 @@
 <roblox version="4">
 <Item class="Workspace" referent="RBX1"><Properties><string name="Name">Workspace</string></Properties></Item>
 <Item class="Lighting" referent="RBX2"><Properties><string name="Name">Lighting</string><token name="Technology">4</token></Properties></Item>
-<Item class="ReplicatedStorage" referent="RBX6"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX5"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">Espada</string><ProtectedString name="Source"><![CDATA[--!strict
--- Espada: construye una espada larga de fantasía solo con piezas de Roblox (sin mallas subidas).
---
--- La hoja es una malla de triángulos de verdad: cada triángulo se hace con dos WedgeParts
--- (truco clásico de Roblox). Así la hoja tiene sección de rombo achatado con:
---   · filo biselado brillante a cada lado,
---   · caras planas de acero,
---   · acanaladura central (la ranura que recorre la hoja) más oscura,
---   · punta afilada en ojiva.
--- La guarda, el puño y el pomo usan bolas y cilindros con SpecialMesh (formas que ya trae
--- Roblox): guarda dorada curvada con remates en bola, gema azul en el centro, puño de cuero
--- con tiras en diagonal, anillos dorados y pomo con gema.
---
--- Espada.Build() devuelve un Model con PrimaryPart "Handle" (el centro del puño). La hoja
--- apunta hacia +Y del Handle. Todas las piezas van soldadas al Handle.
+<Item class="ReplicatedStorage" referent="RBX8"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX7"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">Espada</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Espada (Aurora): espada larga de fantasía, acero claro y oro con gemas azules.
+--   · hoja con filo biselado, caras de acero, acanaladura central y punta en ojiva
+--   · guarda dorada con brazos curvados hacia la hoja, remates en bola y gema en cada cara
+--   · puño de cuero con tiras en diagonal, anillos dorados y pomo con gema
+-- Espada.Build() devuelve un Model con PrimaryPart "Handle" (centro del puño); la hoja
+-- apunta hacia +Y. Las piezas básicas salen de Forja.lua.
+
+local Forja = require(script.Parent.Forja)
 
 local Espada = {}
 
-local T = 0.01 -- grosor de las cuñas de la hoja
-
-----------------------------------------------------------------------
--- Colores y materiales
-----------------------------------------------------------------------
 local STYLE = {
 	Filo = { Color = Color3.fromRGB(232, 234, 238), Material = Enum.Material.Metal, Reflectance = 0.1 },
 	Plano = { Color = Color3.fromRGB(168, 172, 180), Material = Enum.Material.Metal, Reflectance = 0.05 },
 	Canal = { Color = Color3.fromRGB(78, 84, 96), Material = Enum.Material.Metal, Reflectance = 0 },
-	Oro = { Color = Color3.fromRGB(212, 166, 74), Material = Enum.Material.Metal, Reflectance = 0.05 },
+	Oro = { Color = Color3.fromRGB(200, 148, 62), Material = Enum.Material.Metal, Reflectance = 0.05 },
 	OroOscuro = { Color = Color3.fromRGB(150, 108, 44), Material = Enum.Material.Metal, Reflectance = 0.1 },
 	Cuero = { Color = Color3.fromRGB(52, 33, 24), Material = Enum.Material.Leather, Reflectance = 0 },
 	Tira = { Color = Color3.fromRGB(84, 54, 36), Material = Enum.Material.Leather, Reflectance = 0 },
-	Gema = { Color = Color3.fromRGB(70, 160, 255), Material = Enum.Material.Glass, Reflectance = 0.25 },
+	Gema = { Color = Color3.fromRGB(30, 95, 220), Material = Enum.Material.Glass, Reflectance = 0.3 },
 }
 
-local function newPart(class: string, model: Model, style: any, name: string): BasePart
-	local p = Instance.new(class) :: BasePart
-	p.Name = name
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanTouch = false
-	p.CanQuery = false
-	p.Massless = true
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Color = style.Color
-	p.Material = style.Material
-	p.Reflectance = style.Reflectance
-	p.Parent = model
-	return p
-end
-
-----------------------------------------------------------------------
--- Un triángulo con dos cuñas. "inside" es un punto del interior del objeto: las cuñas
--- se meten hacia dentro para que la cara de fuera quede justo en el triángulo.
-----------------------------------------------------------------------
-local function triangle(model: Model, a: Vector3, b: Vector3, c: Vector3, inside: Vector3, style: any, name: string)
-	local ab, ac, bc = b - a, c - a, c - b
-	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
-	if abd > acd and abd > bcd then
-		c, a = a, c
-	elseif acd > bcd and acd > abd then
-		a, b = b, a
-	end
-	ab, ac, bc = b - a, c - a, c - b
-	local cross = ac:Cross(ab)
-	if cross.Magnitude < 1e-6 then
-		return -- triángulo sin área (por ejemplo donde la acanaladura se acaba)
-	end
-	local right = cross.Unit
-	local up = bc:Cross(right).Unit
-	local back = bc.Unit
-	local height = math.abs(ab:Dot(up))
-	local centroid = (a + b + c) / 3
-	local inward = if (inside - centroid):Dot(right) > 0 then right else -right
-	local shift = inward * (T / 2)
-
-	local w1 = newPart("WedgePart", model, style, name)
-	w1.Size = Vector3.new(T, height, math.abs(ab:Dot(back)))
-	w1.CFrame = CFrame.fromMatrix((a + b) / 2 + shift, right, up, back)
-	local w2 = newPart("WedgePart", model, style, name)
-	w2.Size = Vector3.new(T, height, math.abs(ac:Dot(back)))
-	w2.CFrame = CFrame.fromMatrix((a + c) / 2 + shift, -right, up, -back)
-end
-
-----------------------------------------------------------------------
--- Hoja. Y = 0 es donde la hoja sale de la guarda; la punta está en Y = LENGTH.
--- Cada "anillo" es la sección de la hoja a una altura: 14 puntos alrededor.
-----------------------------------------------------------------------
 local LENGTH = 3.4
-
-type Ring = { y: number, w: number, h: number, bevel: number, f: number, d: number }
-
--- w: medio ancho · h: medio grosor · bevel: ancho del bisel del filo
--- f: medio ancho de la acanaladura · d: profundidad de la acanaladura
-local RINGS: { Ring } = {
+local RINGS: { Forja.Ring } = {
 	{ y = 0, w = 0.215, h = 0.058, bevel = 0.075, f = 0.062, d = 0 },
 	{ y = 0.14, w = 0.21, h = 0.057, bevel = 0.075, f = 0.062, d = 0.03 },
 	{ y = LENGTH * 0.62, w = 0.185, h = 0.052, bevel = 0.072, f = 0.055, d = 0.03 },
@@ -104,217 +34,312 @@ local RINGS: { Ring } = {
 	{ y = LENGTH * 0.94, w = 0.09, h = 0.028, bevel = 0.05, f = 0.015, d = 0 },
 }
 
--- Clase de cada cara entre el punto i y el i+1 (para darle su color)
-local FACE_STYLE = {
-	"Filo", "Plano", "Canal", "Canal", "Canal", "Plano", "Filo",
-	"Filo", "Plano", "Canal", "Canal", "Canal", "Plano", "Filo",
-}
-
-local function ringPoints(r: Ring): { Vector3 }
-	local s = r.w - math.min(r.bevel, r.w * 0.7)
-	local g = r.f * 0.55
-	local hd = r.h - r.d
-	local y = r.y
-	return {
-		Vector3.new(r.w, y, 0),
-		Vector3.new(s, y, r.h),
-		Vector3.new(r.f, y, r.h),
-		Vector3.new(g, y, hd),
-		Vector3.new(-g, y, hd),
-		Vector3.new(-r.f, y, r.h),
-		Vector3.new(-s, y, r.h),
-		Vector3.new(-r.w, y, 0),
-		Vector3.new(-s, y, -r.h),
-		Vector3.new(-r.f, y, -r.h),
-		Vector3.new(-g, y, -hd),
-		Vector3.new(g, y, -hd),
-		Vector3.new(r.f, y, -r.h),
-		Vector3.new(s, y, -r.h),
-	}
-end
-
-local function buildBlade(model: Model)
-	local rings = {}
-	for i, r in RINGS do
-		rings[i] = ringPoints(r)
-	end
-	local n = #rings[1]
-	for i = 1, #rings - 1 do
-		local lo, hi = rings[i], rings[i + 1]
-		local inside = Vector3.new(0, (RINGS[i].y + RINGS[i + 1].y) / 2, 0)
-		for k = 1, n do
-			local k2 = k % n + 1
-			local style = STYLE[FACE_STYLE[k]]
-			triangle(model, lo[k], lo[k2], hi[k], inside, style, "Hoja")
-			triangle(model, lo[k2], hi[k2], hi[k], inside, style, "Hoja")
-		end
-	end
-	-- punta: todos los puntos del último anillo van a la punta
-	local last = rings[#rings]
-	local tip = Vector3.new(0, LENGTH, 0)
-	local inside = Vector3.new(0, (RINGS[#RINGS].y + LENGTH) / 2, 0)
-	for k = 1, n do
-		local k2 = k % n + 1
-		-- en la punta solo hay filo y plano
-		local style = if FACE_STYLE[k] == "Filo" then STYLE.Filo else STYLE.Plano
-		triangle(model, last[k], last[k2], tip, inside, style, "Punta")
-	end
-end
-
-----------------------------------------------------------------------
--- Piezas redondas (SpecialMesh: no necesitan subir nada)
-----------------------------------------------------------------------
-local function ellipsoid(model: Model, center: Vector3, size: Vector3, style: any, name: string, rot: CFrame?): BasePart
-	local p = newPart("Part", model, style, name)
-	p.Size = size
-	p.CFrame = CFrame.new(center) * (rot or CFrame.identity)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = p
-	return p
-end
-
--- Cilindro de "a" a "b" con radio r (el cilindro de Roblox va a lo largo de X)
-local function rod(model: Model, a: Vector3, b: Vector3, r: number, style: any, name: string): BasePart
-	local p = newPart("Part", model, style, name)
-	p.Shape = Enum.PartType.Cylinder
-	local axis = b - a
-	local mid = (a + b) / 2
-	p.Size = Vector3.new(axis.Magnitude, r * 2, r * 2)
-	p.CFrame = CFrame.lookAt(mid, mid + axis) * CFrame.Angles(0, math.rad(90), 0)
-	return p
-end
-
--- Anillo (cilindro corto alrededor del eje Y)
-local function collar(model: Model, y: number, r: number, height: number, style: any, name: string, tilt: number?): BasePart
-	local p = newPart("Part", model, style, name)
-	p.Shape = Enum.PartType.Cylinder
-	p.Size = Vector3.new(height, r * 2, r * 2)
-	p.CFrame = CFrame.new(0, y, 0) * CFrame.Angles(math.rad(tilt or 0), 0, 0) * CFrame.Angles(0, 0, math.rad(90))
-	return p
-end
-
-----------------------------------------------------------------------
--- Guarda, puño y pomo
-----------------------------------------------------------------------
 local GUARD_Y = -0.1
-
-local function buildGuard(model: Model)
-	-- cuerpo central de la guarda
-	ellipsoid(model, Vector3.new(0, GUARD_Y, 0), Vector3.new(0.62, 0.24, 0.26), STYLE.Oro, "Guarda")
-	ellipsoid(model, Vector3.new(0, GUARD_Y - 0.02, 0), Vector3.new(0.34, 0.3, 0.3), STYLE.OroOscuro, "Guarda")
-	-- gemas a los dos lados
-	for _, side in { 1, -1 } do
-		local gem = ellipsoid(model, Vector3.new(0, GUARD_Y, side * 0.13), Vector3.new(0.15, 0.15, 0.1), STYLE.Gema, "Gema")
-		gem.Transparency = 0.05
-		ellipsoid(model, Vector3.new(0, GUARD_Y, side * 0.122), Vector3.new(0.2, 0.2, 0.06), STYLE.Oro, "Engaste")
-	end
-	-- brazos curvados hacia la hoja, cada vez más finos, con remate en bola
-	for _, side in { 1, -1 } do
-		local prev = Vector3.new(side * 0.26, GUARD_Y, 0)
-		local steps = 6
-		for i = 1, steps do
-			local t = i / steps
-			local x = side * (0.26 + 0.5 * t)
-			local y = GUARD_Y + 0.02 + 0.2 * t ^ 2.2
-			local p = Vector3.new(x, y, 0)
-			local r = 0.062 - 0.024 * t
-			rod(model, prev, p, r, STYLE.Oro, "Guarda")
-			ellipsoid(model, p, Vector3.one * r * 2, STYLE.Oro, "Guarda") -- junta redonda
-			prev = p
-		end
-		ellipsoid(model, prev + Vector3.new(side * 0.03, 0.03, 0), Vector3.one * 0.13, STYLE.Oro, "Remate")
-	end
-	-- lengüeta dorada que sube un poco por la hoja (una a cada lado)
-	for _, side in { 1, -1 } do
-		local z = side * 0.062
-		local inside = Vector3.new(0, 0.1, 0)
-		triangle(model, Vector3.new(-0.1, 0.0, z), Vector3.new(0.1, 0.0, z), Vector3.new(0, 0.3, z * 0.85), inside, STYLE.Oro, "Lengueta")
-	end
-end
-
 local GRIP_TOP = GUARD_Y - 0.12
 local GRIP_BOTTOM = GRIP_TOP - 0.9
 
+local function buildGuard(model: Model)
+	Forja.ellipsoid(model, Vector3.new(0, GUARD_Y, 0), Vector3.new(0.62, 0.24, 0.26), STYLE.Oro, "Guarda")
+	Forja.ellipsoid(model, Vector3.new(0, GUARD_Y - 0.02, 0), Vector3.new(0.34, 0.3, 0.3), STYLE.OroOscuro, "Guarda")
+	for _, side in { 1, -1 } do
+		Forja.ellipsoid(model, Vector3.new(0, GUARD_Y, side * 0.128), Vector3.new(0.11, 0.11, 0.08), STYLE.Gema, "Gema")
+		Forja.ellipsoid(model, Vector3.new(0, GUARD_Y, side * 0.12), Vector3.new(0.17, 0.17, 0.06), STYLE.OroOscuro, "Engaste")
+	end
+	-- brazos curvados hacia la hoja con remate en bola
+	for _, side in { 1, -1 } do
+		local pts = { Vector3.new(side * 0.26, GUARD_Y, 0) }
+		for i = 1, 12 do
+			local t = i / 12
+			table.insert(pts, Vector3.new(side * (0.26 + 0.5 * t), GUARD_Y + 0.02 + 0.2 * t ^ 2.2, 0))
+		end
+		Forja.curve(model, pts, 0.058, 0.038, STYLE.Oro, "Guarda")
+		Forja.ellipsoid(model, pts[#pts] + Vector3.new(side * 0.03, 0.03, 0), Vector3.one * 0.13, STYLE.Oro, "Remate")
+	end
+	-- lengüeta dorada que sube un poco por la hoja
+	for _, side in { 1, -1 } do
+		local z = side * 0.062
+		Forja.triangle(model, Vector3.new(-0.1, 0, z), Vector3.new(0.1, 0, z), Vector3.new(0, 0.3, z * 0.85), Vector3.new(0, 0.1, 0), STYLE.Oro, "Lengueta")
+	end
+end
+
 local function buildGrip(model: Model)
-	-- puño de cuero algo abombado
 	local mid = (GRIP_TOP + GRIP_BOTTOM) / 2
-	collar(model, mid, 0.082, 0.5, STYLE.Cuero, "Puno")
-	collar(model, mid + 0.33, 0.076, 0.25, STYLE.Cuero, "Puno")
-	collar(model, mid - 0.33, 0.076, 0.25, STYLE.Cuero, "Puno")
-	-- tiras de cuero en diagonal
+	Forja.collar(model, mid, 0.082, 0.5, STYLE.Cuero, "Puno")
+	Forja.collar(model, mid + 0.33, 0.076, 0.25, STYLE.Cuero, "Puno")
+	Forja.collar(model, mid - 0.33, 0.076, 0.25, STYLE.Cuero, "Puno")
 	local count = 9
 	for i = 0, count - 1 do
 		local y = GRIP_TOP - 0.07 - i * ((GRIP_TOP - GRIP_BOTTOM - 0.14) / (count - 1))
 		local r = if math.abs(y - mid) < 0.25 then 0.088 else 0.082
-		collar(model, y, r, 0.035, STYLE.Tira, "Tira", 22)
+		Forja.collar(model, y, r, 0.035, STYLE.Tira, "Tira", 22)
 	end
-	-- anillos dorados arriba y abajo
-	collar(model, GRIP_TOP, 0.1, 0.06, STYLE.Oro, "Anillo")
-	collar(model, GRIP_BOTTOM, 0.1, 0.06, STYLE.Oro, "Anillo")
+	Forja.collar(model, GRIP_TOP, 0.1, 0.06, STYLE.Oro, "Anillo")
+	Forja.collar(model, GRIP_BOTTOM, 0.1, 0.06, STYLE.Oro, "Anillo")
 end
 
 local function buildPommel(model: Model)
 	local y = GRIP_BOTTOM - 0.14
-	ellipsoid(model, Vector3.new(0, y, 0), Vector3.new(0.26, 0.24, 0.26), STYLE.Oro, "Pomo")
-	ellipsoid(model, Vector3.new(0, y - 0.13, 0), Vector3.new(0.1, 0.1, 0.1), STYLE.OroOscuro, "Pomo")
+	Forja.ellipsoid(model, Vector3.new(0, y, 0), Vector3.new(0.26, 0.24, 0.26), STYLE.Oro, "Pomo")
+	Forja.ellipsoid(model, Vector3.new(0, y - 0.13, 0), Vector3.new(0.1, 0.1, 0.1), STYLE.OroOscuro, "Pomo")
 	for _, side in { 1, -1 } do
-		ellipsoid(model, Vector3.new(0, y, side * 0.115), Vector3.new(0.1, 0.1, 0.06), STYLE.Gema, "Gema")
+		Forja.ellipsoid(model, Vector3.new(0, y, side * 0.115), Vector3.new(0.08, 0.08, 0.05), STYLE.Gema, "Gema")
 	end
 end
 
-----------------------------------------------------------------------
--- Construir
-----------------------------------------------------------------------
 function Espada.Build(): Model
 	local model = Instance.new("Model")
 	model.Name = "Espada"
-
-	buildBlade(model)
+	Forja.blade(model, RINGS, Vector3.new(0, LENGTH, 0), {
+		Filo = STYLE.Filo,
+		Plano = STYLE.Plano,
+		Pared = STYLE.Canal,
+		Fondo = STYLE.Canal,
+	})
 	buildGuard(model)
 	buildGrip(model)
 	buildPommel(model)
-
-	-- pieza invisible del puño: es la que se coge con la mano
-	local handle = newPart("Part", model, STYLE.Cuero, "Handle")
-	handle.Size = Vector3.new(0.2, GRIP_TOP - GRIP_BOTTOM, 0.2)
-	handle.CFrame = CFrame.new(0, (GRIP_TOP + GRIP_BOTTOM) / 2, 0)
-	handle.Transparency = 1
-	model.PrimaryPart = handle
-
-	-- brillo suave de las gemas
+	local handle = Forja.finish(model, GRIP_TOP, GRIP_BOTTOM)
 	local light = Instance.new("PointLight")
 	light.Color = STYLE.Gema.Color
 	light.Range = 3
 	light.Brightness = 0.8
 	light.Parent = handle
-
-	-- todo soldado al puño, para poder moverla o llevarla en la mano
-	for _, p in model:GetDescendants() do
-		if p:IsA("BasePart") and p ~= handle then
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = handle
-			weld.Part1 = p
-			weld.Parent = p
-		end
-	end
 	return model
 end
 
 return Espada
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Exposicion</string><ProtectedString name="Source"><![CDATA[--!strict
--- Exposicion: sala sencilla para ver la espada de cerca. Suelo de piedra oscura, pedestal,
--- la espada flotando y girando despacio, y luces que resaltan el metal.
+<Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">EspadaEclipse</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Espada del Eclipse: espadón negro con aspecto de arma legendaria y peligrosa.
+--   · hoja negra ancha que se ensancha hacia la punta, filo de acero oscuro y un núcleo
+--     rojo incandescente que recorre la acanaladura hasta casi la punta
+--   · púas en forma de garfio en los dos filos, cerca de la guarda
+--   · guarda con cuernos curvados hacia arriba, púas hacia abajo y un ojo rojo de pupila
+--     rasgada en cada cara
+--   · puño de cuero granate con tiras negras y virolas con anillo incandescente
+--   · pomo con cuatro pinchos, punta inferior y gemas rojas
+--   · aura de brasas y humo oscuro alrededor de la hoja
+-- EspadaEclipse.Build() devuelve un Model con PrimaryPart "Handle"; la hoja apunta a +Y.
+
+local Forja = require(script.Parent.Forja)
+
+local Eclipse = {}
+
+local NEON_RED = Color3.fromRGB(255, 42, 30)
+
+local STYLE = {
+	Filo = { Color = Color3.fromRGB(72, 74, 84), Material = Enum.Material.Metal, Reflectance = 0.22 },
+	Plano = { Color = Color3.fromRGB(16, 16, 20), Material = Enum.Material.Metal, Reflectance = 0.08 },
+	Pared = { Color = Color3.fromRGB(40, 8, 10), Material = Enum.Material.Metal, Reflectance = 0 },
+	Nucleo = { Color = NEON_RED, Material = Enum.Material.Neon, Reflectance = 0 },
+	Negro = { Color = Color3.fromRGB(22, 22, 26), Material = Enum.Material.Metal, Reflectance = 0.12 },
+	Grana = { Color = Color3.fromRGB(105, 12, 20), Material = Enum.Material.Metal, Reflectance = 0.05 },
+	Brasa = { Color = NEON_RED, Material = Enum.Material.Neon, Reflectance = 0 },
+	Cuero = { Color = Color3.fromRGB(38, 6, 10), Material = Enum.Material.Leather, Reflectance = 0 },
+	Tira = { Color = Color3.fromRGB(14, 14, 16), Material = Enum.Material.Leather, Reflectance = 0 },
+}
+
+local LENGTH = 3.8
+local RINGS: { Forja.Ring } = {
+	{ y = 0, w = 0.25, h = 0.066, bevel = 0.09, f = 0.06, d = 0 },
+	{ y = 0.16, w = 0.255, h = 0.066, bevel = 0.09, f = 0.06, d = 0.034 },
+	{ y = LENGTH * 0.5, w = 0.285, h = 0.063, bevel = 0.095, f = 0.055, d = 0.034 },
+	{ y = LENGTH * 0.7, w = 0.3, h = 0.058, bevel = 0.095, f = 0.035, d = 0.016 },
+	{ y = LENGTH * 0.8, w = 0.27, h = 0.052, bevel = 0.09, f = 0.025, d = 0 },
+	{ y = LENGTH * 0.9, w = 0.165, h = 0.037, bevel = 0.07, f = 0.014, d = 0 },
+}
+
+local GUARD_Y = -0.12
+local GRIP_TOP = GUARD_Y - 0.15
+local GRIP_BOTTOM = GRIP_TOP - 1.0
+
+-- púas en garfio que salen de los filos, apuntando hacia la punta
+local function buildBarbs(model: Model)
+	for _, range in { { 0.22, 0.46 }, { 0.6, 0.84 } } do
+		local ya, yb = range[1], range[2]
+		local ym = (ya + yb) / 2
+		local w, h = 0.258, 0.06
+		for _, sx in { 1, -1 } do
+			Forja.pyramid(model, {
+				Vector3.new(sx * (w - 0.01), ya, 0),
+				Vector3.new(sx * (w - 0.07), ym, h * 0.9),
+				Vector3.new(sx * (w - 0.01), yb, 0),
+				Vector3.new(sx * (w - 0.07), ym, -h * 0.9),
+			}, Vector3.new(sx * (w + 0.18), yb + 0.12, 0), STYLE.Filo, "Pua")
+		end
+	end
+end
+
+local function buildGuard(model: Model)
+	-- cuerpo central
+	Forja.ellipsoid(model, Vector3.new(0, GUARD_Y, 0), Vector3.new(0.62, 0.3, 0.3), STYLE.Negro, "Guarda")
+	Forja.ellipsoid(model, Vector3.new(0, GUARD_Y - 0.04, 0), Vector3.new(0.38, 0.36, 0.33), STYLE.Grana, "Guarda")
+	-- ojo rojo con pupila rasgada en cada cara
+	for _, sz in { 1, -1 } do
+		Forja.ellipsoid(model, Vector3.new(0, GUARD_Y, sz * 0.15), Vector3.new(0.26, 0.15, 0.05), STYLE.Negro, "Parpado")
+		Forja.ellipsoid(model, Vector3.new(0, GUARD_Y, sz * 0.165), Vector3.new(0.18, 0.09, 0.05), STYLE.Brasa, "Ojo")
+		Forja.ellipsoid(model, Vector3.new(0, GUARD_Y, sz * 0.186), Vector3.new(0.025, 0.08, 0.02), STYLE.Tira, "Pupila")
+	end
+	-- cuernos que suben hacia la hoja y se curvan hacia dentro en la punta
+	for _, sx in { 1, -1 } do
+		local pts = {}
+		for i = 0, 14 do
+			local t = i / 14
+			local x = 0.22 + 0.46 * math.sin(t * math.pi * 0.62)
+			local y = GUARD_Y + 0.04 + 0.62 * t ^ 1.7
+			table.insert(pts, Vector3.new(sx * x, y, 0))
+		end
+		Forja.curve(model, pts, 0.08, 0.014, STYLE.Negro, "Cuerno")
+		Forja.ellipsoid(model, pts[#pts], Vector3.one * 0.04, STYLE.Brasa, "PuntaCuerno")
+		-- anillos granate en la base del cuerno
+		Forja.ellipsoid(model, pts[3], Vector3.new(0.11, 0.11, 0.11), STYLE.Grana, "Cuerno")
+		-- púa inferior
+		local low = {}
+		for i = 0, 6 do
+			local t = i / 6
+			table.insert(low, Vector3.new(sx * (0.16 + 0.26 * t), GUARD_Y - 0.08 - 0.2 * t ^ 1.3, 0))
+		end
+		Forja.curve(model, low, 0.05, 0.01, STYLE.Grana, "PuaGuarda")
+	end
+	-- lengüeta en punta que sube por la hoja, con un filo de brasa
+	for _, sz in { 1, -1 } do
+		local z = sz * 0.07
+		local inside = Vector3.new(0, 0.12, 0)
+		Forja.triangle(model, Vector3.new(-0.14, 0, z), Vector3.new(0.14, 0, z), Vector3.new(0, 0.46, z * 0.9), inside, STYLE.Negro, "Lengueta")
+		Forja.triangle(model, Vector3.new(-0.05, 0.02, z * 1.03), Vector3.new(0.05, 0.02, z * 1.03), Vector3.new(0, 0.3, z * 0.95), inside, STYLE.Brasa, "Lengueta")
+	end
+end
+
+local function buildGrip(model: Model)
+	local mid = (GRIP_TOP + GRIP_BOTTOM) / 2
+	Forja.collar(model, mid, 0.085, 0.6, STYLE.Cuero, "Puno")
+	Forja.collar(model, mid + 0.38, 0.078, 0.26, STYLE.Cuero, "Puno")
+	Forja.collar(model, mid - 0.38, 0.078, 0.26, STYLE.Cuero, "Puno")
+	local count = 10
+	for i = 0, count - 1 do
+		local y = GRIP_TOP - 0.08 - i * ((GRIP_TOP - GRIP_BOTTOM - 0.16) / (count - 1))
+		local r = if math.abs(y - mid) < 0.3 then 0.091 else 0.085
+		Forja.collar(model, y, r, 0.04, STYLE.Tira, "Tira", if i % 2 == 0 then 24 else -24)
+	end
+	for _, y in { GRIP_TOP, GRIP_BOTTOM } do
+		Forja.collar(model, y, 0.105, 0.08, STYLE.Negro, "Virola")
+		Forja.collar(model, y, 0.108, 0.02, STYLE.Brasa, "Virola")
+	end
+end
+
+local function buildPommel(model: Model)
+	local y = GRIP_BOTTOM - 0.16
+	Forja.ellipsoid(model, Vector3.new(0, y, 0), Vector3.new(0.3, 0.28, 0.3), STYLE.Negro, "Pomo")
+	-- cuatro pinchos alrededor
+	for i = 0, 3 do
+		local a = math.rad(45 + i * 90)
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local side = Vector3.new(-dir.Z, 0, dir.X)
+		local c = Vector3.new(0, y, 0) + dir * 0.11
+		Forja.pyramid(model, {
+			c + side * 0.05 + Vector3.yAxis * 0.05,
+			c - side * 0.05 + Vector3.yAxis * 0.05,
+			c - side * 0.05 - Vector3.yAxis * 0.05,
+			c + side * 0.05 - Vector3.yAxis * 0.05,
+		}, Vector3.new(0, y - 0.06, 0) + dir * 0.29, STYLE.Grana, "PinchoPomo")
+	end
+	-- punta inferior
+	local b = y - 0.1
+	Forja.pyramid(model, {
+		Vector3.new(0.06, b, 0.06),
+		Vector3.new(-0.06, b, 0.06),
+		Vector3.new(-0.06, b, -0.06),
+		Vector3.new(0.06, b, -0.06),
+	}, Vector3.new(0, b - 0.26, 0), STYLE.Negro, "PuntaPomo")
+	for _, sz in { 1, -1 } do
+		Forja.ellipsoid(model, Vector3.new(0, y, sz * 0.14), Vector3.new(0.08, 0.08, 0.04), STYLE.Brasa, "Gema")
+	end
+end
+
+-- brasas que suben y humo oscuro alrededor de la hoja, y luz roja
+local function buildAura(model: Model)
+	local aura = Forja.part("Part", model, { Color = Color3.new(), Material = Enum.Material.SmoothPlastic, Reflectance = 0 }, "Aura")
+	aura.Size = Vector3.new(0.6, LENGTH * 0.95, 0.16)
+	aura.CFrame = CFrame.new(0, LENGTH * 0.47, 0)
+	aura.Transparency = 1
+	local embers = Instance.new("ParticleEmitter")
+	embers.Name = "Brasas"
+	embers.Shape = Enum.ParticleEmitterShape.Box
+	embers.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	embers.Color = ColorSequence.new(Color3.fromRGB(255, 150, 70), Color3.fromRGB(200, 20, 20))
+	embers.LightEmission = 1
+	embers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.07), NumberSequenceKeypoint.new(1, 0) })
+	embers.Lifetime = NumberRange.new(1, 2)
+	embers.Rate = 22
+	embers.Speed = NumberRange.new(0.2, 0.6)
+	embers.SpreadAngle = Vector2.new(180, 180)
+	embers.Acceleration = Vector3.new(0, 1.2, 0)
+	embers.Drag = 1
+	embers.Parent = aura
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "Humo"
+	smoke.Shape = Enum.ParticleEmitterShape.Box
+	smoke.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	smoke.Color = ColorSequence.new(Color3.fromRGB(30, 0, 6))
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Size = NumberSequence.new(0.25, 0.7)
+	smoke.Lifetime = NumberRange.new(1.2, 2)
+	smoke.Rate = 9
+	smoke.Speed = NumberRange.new(0.1, 0.3)
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.RotSpeed = NumberRange.new(-30, 30)
+	smoke.Acceleration = Vector3.new(0, 0.6, 0)
+	smoke.Parent = aura
+	local glow = Instance.new("PointLight")
+	glow.Color = NEON_RED
+	glow.Range = 6
+	glow.Brightness = 1.2
+	glow.Parent = aura
+end
+
+function Eclipse.Build(): Model
+	local model = Instance.new("Model")
+	model.Name = "EspadaEclipse"
+	Forja.blade(model, RINGS, Vector3.new(0, LENGTH, 0), {
+		Filo = STYLE.Filo,
+		Plano = STYLE.Plano,
+		Pared = STYLE.Pared,
+		Fondo = STYLE.Nucleo,
+	})
+	buildBarbs(model)
+	buildGuard(model)
+	buildGrip(model)
+	buildPommel(model)
+	buildAura(model)
+	local handle = Forja.finish(model, GRIP_TOP, GRIP_BOTTOM)
+	local light = Instance.new("PointLight")
+	light.Color = NEON_RED
+	light.Range = 4
+	light.Brightness = 1
+	light.Parent = handle
+	return model
+end
+
+return Eclipse
+]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">Exposicion</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Exposicion: sala para ver las espadas de cerca. Cada espada flota sobre su pedestal
+-- (con aro de luz de su color) y el servidor las hace girar despacio (atributo "Girar").
 
 local Lighting = game:GetService("Lighting")
 
 local Espada = require(script.Parent.Espada)
+local EspadaEclipse = require(script.Parent.EspadaEclipse)
 
 local Exposicion = {}
 
-local CENTER = Vector3.new(0, 0, 0)
 Exposicion.SwordHeight = 4.6
+
+-- Espadas expuestas: módulo, posición del pedestal y color del aro de luz
+Exposicion.Piezas = {
+	{ Module = Espada, Position = Vector3.new(-4, 0, 0), Color = Color3.fromRGB(80, 170, 255) },
+	{ Module = EspadaEclipse, Position = Vector3.new(4, 0, 0), Color = Color3.fromRGB(255, 45, 35) },
+}
 
 local function part(props: { [string]: any }): Part
 	local p = Instance.new("Part")
@@ -327,29 +352,31 @@ local function part(props: { [string]: any }): Part
 	return p
 end
 
-function Exposicion.Build(): Model
-	local old = workspace:FindFirstChild("Exposicion")
-	if old then
-		old:Destroy()
-	end
-	local room = Instance.new("Model")
-	room.Name = "Exposicion"
-
-	-- suelo
-	part({
-		Name = "Suelo",
-		Size = Vector3.new(80, 1, 80),
-		CFrame = CFrame.new(CENTER + Vector3.new(0, -0.5, 0)),
-		Color = Color3.fromRGB(70, 66, 62),
-		Material = Enum.Material.Cobblestone,
-		Parent = room,
+local function spot(parent: Instance, from: Vector3, to: Vector3, color: Color3, brightness: number, shadows: boolean)
+	local holder = part({
+		Name = "Luz",
+		Size = Vector3.new(0.2, 0.2, 0.2),
+		CFrame = CFrame.lookAt(from, to),
+		Transparency = 1,
+		CanCollide = false,
+		Parent = parent,
 	})
-	-- pedestal de dos escalones
+	local light = Instance.new("SpotLight")
+	light.Angle = 45
+	light.Range = 25
+	light.Brightness = brightness
+	light.Color = color
+	light.Face = Enum.NormalId.Front
+	light.Shadows = shadows
+	light.Parent = holder
+end
+
+local function pedestal(room: Model, at: Vector3, color: Color3)
 	part({
 		Name = "Pedestal",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.5, 5, 5),
-		CFrame = CFrame.new(CENTER + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame = CFrame.new(at + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Color3.fromRGB(88, 90, 100),
 		Material = Enum.Material.Marble,
 		Parent = room,
@@ -358,63 +385,53 @@ function Exposicion.Build(): Model
 		Name = "Pedestal",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(1.4, 3.2, 3.2),
-		CFrame = CFrame.new(CENTER + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame = CFrame.new(at + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Color3.fromRGB(110, 112, 124),
 		Material = Enum.Material.Marble,
 		Parent = room,
 	})
-	-- aro de luz azul en el pedestal
 	part({
 		Name = "Aro",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.06, 3.35, 3.35),
-		CFrame = CFrame.new(CENTER + Vector3.new(0, 1.85, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(80, 170, 255),
+		CFrame = CFrame.new(at + Vector3.new(0, 1.85, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color,
 		Material = Enum.Material.Neon,
+		CastShadow = false,
+		Parent = room,
+	})
+	local target = at + Vector3.new(0, Exposicion.SwordHeight, 0)
+	spot(room, at + Vector3.new(3, 11, 6), target, Color3.fromRGB(255, 240, 220), 4, true)
+	spot(room, at + Vector3.new(-2, 7, -6), target, color, 3, false)
+end
+
+function Exposicion.Build(): Model
+	local old = workspace:FindFirstChild("Exposicion")
+	if old then
+		old:Destroy()
+	end
+	local room = Instance.new("Model")
+	room.Name = "Exposicion"
+
+	part({
+		Name = "Suelo",
+		Size = Vector3.new(90, 1, 90),
+		CFrame = CFrame.new(0, -0.5, 0),
+		Color = Color3.fromRGB(70, 66, 62),
+		Material = Enum.Material.Cobblestone,
 		Parent = room,
 	})
 
-	-- luces: una principal cálida desde arriba y otra fría por detrás
-	local lamp = part({
-		Name = "Foco",
-		Size = Vector3.new(0.2, 0.2, 0.2),
-		CFrame = CFrame.lookAt(CENTER + Vector3.new(4, 11, 6), CENTER + Vector3.new(0, Exposicion.SwordHeight, 0)),
-		Transparency = 1,
-		CanCollide = false,
-		Parent = room,
-	})
-	local spot = Instance.new("SpotLight")
-	spot.Angle = 40
-	spot.Range = 25
-	spot.Brightness = 4
-	spot.Color = Color3.fromRGB(255, 240, 220)
-	spot.Face = Enum.NormalId.Front
-	spot.Shadows = true
-	spot.Parent = lamp
-	local back = part({
-		Name = "Contraluz",
-		Size = Vector3.new(0.2, 0.2, 0.2),
-		CFrame = CFrame.lookAt(CENTER + Vector3.new(-3, 7, -6), CENTER + Vector3.new(0, Exposicion.SwordHeight, 0)),
-		Transparency = 1,
-		CanCollide = false,
-		Parent = room,
-	})
-	local rim = Instance.new("SpotLight")
-	rim.Angle = 50
-	rim.Range = 20
-	rim.Brightness = 3
-	rim.Color = Color3.fromRGB(140, 190, 255)
-	rim.Face = Enum.NormalId.Front
-	rim.Parent = back
+	for _, pieza in Exposicion.Piezas do
+		pedestal(room, pieza.Position, pieza.Color)
+		local sword = pieza.Module.Build()
+		sword:PivotTo(CFrame.new(pieza.Position + Vector3.new(0, Exposicion.SwordHeight, 0)))
+		sword:SetAttribute("Girar", true)
+		sword.Parent = room
+	end
 
-	-- la espada, de pie con la punta hacia arriba
-	local sword = Espada.Build()
-	sword:PivotTo(CFrame.new(CENTER + Vector3.new(0, Exposicion.SwordHeight, 0)))
-	sword.Parent = room
-
-	-- ambiente: tarde tranquila, niebla suave
-	Lighting.ClockTime = 15.5
-	Lighting.Brightness = 2
+	Lighting.ClockTime = 18.4
+	Lighting.Brightness = 1.4
 	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 1
 	Lighting.Ambient = Color3.fromRGB(40, 42, 52)
@@ -423,7 +440,8 @@ function Exposicion.Build(): Model
 		local atmosphere = Instance.new("Atmosphere")
 		atmosphere.Density = 0.3
 		atmosphere.Haze = 1.5
-		atmosphere.Color = Color3.fromRGB(190, 200, 220)
+		atmosphere.Color = Color3.fromRGB(150, 120, 140)
+		atmosphere.Decay = Color3.fromRGB(90, 50, 70)
 		atmosphere.Parent = Lighting
 	end
 	if not Lighting:FindFirstChildOfClass("BloomEffect") then
@@ -440,24 +458,253 @@ end
 
 return Exposicion
 ]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">Forja</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Forja: piezas básicas para construir armas solo con partes de Roblox (sin mallas subidas).
+--
+--   Forja.triangle   triángulo de verdad hecho con dos WedgePart (truco clásico de Roblox)
+--   Forja.pyramid    pirámide (púas, pinchos) a partir de una base de puntos y una punta
+--   Forja.blade      hoja completa a partir de "anillos" (secciones a distintas alturas)
+--   Forja.ellipsoid  bola o elipsoide (SpecialMesh Sphere)
+--   Forja.rod        cilindro entre dos puntos
+--   Forja.collar     anillo alrededor del eje Y (puños, virolas)
+--   Forja.finish     crea el Handle invisible y lo suelda todo a él
+--
+-- Un "estilo" es una tabla { Color, Material, Reflectance, Transparency? }.
+-- Convenio: el arma se construye con la hoja hacia +Y; Y = 0 es donde la hoja sale de la guarda.
+
+local Forja = {}
+
+local T = 0.01 -- grosor de las cuñas de los triángulos
+
+export type Style = { Color: Color3, Material: Enum.Material, Reflectance: number, Transparency: number? }
+
+function Forja.part(class: string, model: Instance, style: Style, name: string): BasePart
+	local p = Instance.new(class) :: BasePart
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Massless = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Color = style.Color
+	p.Material = style.Material
+	p.Reflectance = style.Reflectance
+	p.Transparency = style.Transparency or 0
+	if style.Material == Enum.Material.Neon then
+		p.CastShadow = false
+	end
+	p.Parent = model
+	return p
+end
+
+-- Triángulo a-b-c. "inside" es un punto del interior del objeto: las cuñas se meten hacia
+-- dentro para que la cara de fuera quede justo en el triángulo.
+function Forja.triangle(model: Instance, a: Vector3, b: Vector3, c: Vector3, inside: Vector3, style: Style, name: string)
+	local ab, ac, bc = b - a, c - a, c - b
+	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+	if abd > acd and abd > bcd then
+		c, a = a, c
+	elseif acd > bcd and acd > abd then
+		a, b = b, a
+	end
+	ab, ac, bc = b - a, c - a, c - b
+	local cross = ac:Cross(ab)
+	if cross.Magnitude < 1e-6 then
+		return -- triángulo sin área
+	end
+	local right = cross.Unit
+	local up = bc:Cross(right).Unit
+	local back = bc.Unit
+	local height = math.abs(ab:Dot(up))
+	local centroid = (a + b + c) / 3
+	local inward = if (inside - centroid):Dot(right) > 0 then right else -right
+	local shift = inward * (T / 2)
+
+	local w1 = Forja.part("WedgePart", model, style, name)
+	w1.Size = Vector3.new(T, height, math.abs(ab:Dot(back)))
+	w1.CFrame = CFrame.fromMatrix((a + b) / 2 + shift, right, up, back)
+	local w2 = Forja.part("WedgePart", model, style, name)
+	w2.Size = Vector3.new(T, height, math.abs(ac:Dot(back)))
+	w2.CFrame = CFrame.fromMatrix((a + c) / 2 + shift, -right, up, -back)
+end
+
+-- Pirámide: base (lista de puntos en orden alrededor) y punta
+function Forja.pyramid(model: Instance, base: { Vector3 }, apex: Vector3, style: Style, name: string)
+	local center = Vector3.zero
+	for _, p in base do
+		center += p
+	end
+	center /= #base
+	local inside = center + (apex - center) * 0.2
+	for i = 1, #base do
+		Forja.triangle(model, base[i], base[i % #base + 1], apex, inside, style, name)
+	end
+end
+
+----------------------------------------------------------------------
+-- Hoja a partir de anillos. Cada anillo es la sección a una altura, 14 puntos alrededor:
+-- filo, bisel, cara plana, acanaladura (ranura central) y lo mismo por el otro lado.
+--   w: medio ancho · h: medio grosor · bevel: ancho del bisel · f: medio ancho de la
+--   acanaladura · d: profundidad de la acanaladura · x: desplazamiento lateral (opcional)
+----------------------------------------------------------------------
+export type Ring = { y: number, w: number, h: number, bevel: number, f: number, d: number, x: number? }
+
+-- Qué parte de la sección es cada cara (entre el punto k y el k+1)
+Forja.FACE_KIND = {
+	"Filo", "Plano", "Pared", "Fondo", "Pared", "Plano", "Filo",
+	"Filo", "Plano", "Pared", "Fondo", "Pared", "Plano", "Filo",
+}
+
+local function ringPoints(r: Ring): { Vector3 }
+	local s = r.w - math.min(r.bevel, r.w * 0.7)
+	local g = r.f * 0.55
+	local hd = r.h - r.d
+	local y = r.y
+	local x0 = r.x or 0
+	local pts = {
+		Vector3.new(r.w, y, 0),
+		Vector3.new(s, y, r.h),
+		Vector3.new(r.f, y, r.h),
+		Vector3.new(g, y, hd),
+		Vector3.new(-g, y, hd),
+		Vector3.new(-r.f, y, r.h),
+		Vector3.new(-s, y, r.h),
+		Vector3.new(-r.w, y, 0),
+		Vector3.new(-s, y, -r.h),
+		Vector3.new(-r.f, y, -r.h),
+		Vector3.new(-g, y, -hd),
+		Vector3.new(g, y, -hd),
+		Vector3.new(r.f, y, -r.h),
+		Vector3.new(s, y, -r.h),
+	}
+	for i, p in pts do
+		pts[i] = p + Vector3.new(x0, 0, 0)
+	end
+	return pts
+end
+
+-- styles: { Filo, Plano, Pared, Fondo } (estilo de cada tipo de cara). tip: punta de la hoja.
+-- tipStyle: estilos para las caras de la punta (por defecto Filo y Plano).
+function Forja.blade(model: Instance, rings: { Ring }, tip: Vector3, styles: { [string]: Style }, name: string?)
+	local pts = {}
+	for i, r in rings do
+		pts[i] = ringPoints(r)
+	end
+	local n = #pts[1]
+	for i = 1, #pts - 1 do
+		local lo, hi = pts[i], pts[i + 1]
+		local inside = Vector3.new(((rings[i].x or 0) + (rings[i + 1].x or 0)) / 2, (rings[i].y + rings[i + 1].y) / 2, 0)
+		for k = 1, n do
+			local k2 = k % n + 1
+			local style = styles[Forja.FACE_KIND[k]]
+			Forja.triangle(model, lo[k], lo[k2], hi[k], inside, style, name or "Hoja")
+			Forja.triangle(model, lo[k2], hi[k2], hi[k], inside, style, name or "Hoja")
+		end
+	end
+	local last = pts[#pts]
+	local lr = rings[#rings]
+	local inside = Vector3.new(((lr.x or 0) + tip.X) / 2, (lr.y + tip.Y) / 2, 0)
+	for k = 1, n do
+		local kind = Forja.FACE_KIND[k]
+		local style = if kind == "Filo" then styles.Filo elseif kind == "Fondo" then (styles.Punta or styles.Plano) else styles.Plano
+		Forja.triangle(model, last[k], last[k % n + 1], tip, inside, style, "Punta")
+	end
+end
+
+----------------------------------------------------------------------
+-- Piezas redondas
+----------------------------------------------------------------------
+function Forja.ellipsoid(model: Instance, center: Vector3, size: Vector3, style: Style, name: string, rot: CFrame?): BasePart
+	local p = Forja.part("Part", model, style, name)
+	p.Size = size
+	p.CFrame = CFrame.new(center) * (rot or CFrame.identity)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+-- Cilindro de "a" a "b" con radio r (el cilindro de Roblox va a lo largo de X)
+function Forja.rod(model: Instance, a: Vector3, b: Vector3, r: number, style: Style, name: string): BasePart
+	local p = Forja.part("Part", model, style, name)
+	p.Shape = Enum.PartType.Cylinder
+	local axis = b - a
+	local mid = (a + b) / 2
+	p.Size = Vector3.new(axis.Magnitude, r * 2, r * 2)
+	p.CFrame = CFrame.lookAt(mid, mid + axis) * CFrame.Angles(0, math.rad(90), 0)
+	return p
+end
+
+-- Tubo curvo: une los puntos con cilindros y juntas redondas; el radio va de r0 a r1
+function Forja.curve(model: Instance, points: { Vector3 }, r0: number, r1: number, style: Style, name: string)
+	for i = 1, #points - 1 do
+		local t = (i - 1) / math.max(1, #points - 2)
+		local r = r0 + (r1 - r0) * t
+		Forja.rod(model, points[i], points[i + 1], r, style, name)
+		if i > 1 then
+			Forja.ellipsoid(model, points[i], Vector3.one * r * 2, style, name)
+		end
+	end
+end
+
+-- Anillo alrededor del eje Y (tilt: inclinación en grados, para tiras en diagonal)
+function Forja.collar(model: Instance, y: number, r: number, height: number, style: Style, name: string, tilt: number?): BasePart
+	local p = Forja.part("Part", model, style, name)
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(height, r * 2, r * 2)
+	p.CFrame = CFrame.new(0, y, 0) * CFrame.Angles(math.rad(tilt or 0), 0, 0) * CFrame.Angles(0, 0, math.rad(90))
+	return p
+end
+
+----------------------------------------------------------------------
+-- Terminar: Handle invisible en el puño (entre gripTop y gripBottom) y todo soldado a él
+----------------------------------------------------------------------
+function Forja.finish(model: Model, gripTop: number, gripBottom: number): BasePart
+	local handle = Forja.part("Part", model, { Color = Color3.new(), Material = Enum.Material.SmoothPlastic, Reflectance = 0 }, "Handle")
+	handle.Size = Vector3.new(0.2, gripTop - gripBottom, 0.2)
+	handle.CFrame = CFrame.new(0, (gripTop + gripBottom) / 2, 0)
+	handle.Transparency = 1
+	model.PrimaryPart = handle
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and p ~= handle then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = handle
+			weld.Part1 = p
+			weld.Parent = p
+		end
+	end
+	return handle
+end
+
+return Forja
+]]></ProtectedString></Properties></Item>
 </Item>
 </Item>
-<Item class="ServerScriptService" referent="RBX8"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX7"><Properties><string name="Name">Server</string><ProtectedString name="Source"><![CDATA[-- Arranque del servidor: monta la sala de exposición y hace girar la espada despacio.
+<Item class="ServerScriptService" referent="RBX10"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX9"><Properties><string name="Name">Server</string><ProtectedString name="Source"><![CDATA[-- Arranque del servidor: monta la sala de exposición y hace girar las espadas despacio.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Exposicion = require(ReplicatedStorage.Shared.Exposicion)
 
 local room = Exposicion.Build()
-local sword = room:FindFirstChild("Espada") :: Model
-local base = sword:GetPivot()
+local swords = {}
+for _, m in room:GetChildren() do
+	if m:IsA("Model") and m:GetAttribute("Girar") then
+		table.insert(swords, { Model = m, Base = m:GetPivot() })
+	end
+end
 local t = 0
 RunService.Heartbeat:Connect(function(dt)
 	t += dt
-	sword:PivotTo(base * CFrame.new(0, math.sin(t * 1.2) * 0.15, 0) * CFrame.Angles(0, t * 0.5, 0))
+	for i, s in swords do
+		local phase = i * 1.7
+		s.Model:PivotTo(s.Base * CFrame.new(0, math.sin(t * 1.2 + phase) * 0.15, 0) * CFrame.Angles(0, t * 0.5 + phase, 0))
+	end
 end)
 ]]></ProtectedString></Properties></Item>
 </Item>
-<Item class="StarterPlayer" referent="RBX10"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX9"><Properties><string name="Name">StarterPlayerScripts</string></Properties></Item>
+<Item class="StarterPlayer" referent="RBX12"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX11"><Properties><string name="Name">StarterPlayerScripts</string></Properties></Item>
 </Item>
 </roblox>
