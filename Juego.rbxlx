@@ -1,7 +1,7 @@
 <roblox version="4">
 <Item class="Workspace" referent="RBX1"><Properties><string name="Name">Workspace</string></Properties></Item>
 <Item class="Lighting" referent="RBX2"><Properties><string name="Name">Lighting</string><token name="Technology">4</token></Properties></Item>
-<Item class="ReplicatedStorage" referent="RBX14"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX13"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">Combate</string><ProtectedString name="Source"><![CDATA[--!strict
+<Item class="ReplicatedStorage" referent="RBX16"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX15"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">Combate</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Combate: monta la baseplate con los dos muñecos R6 y reproduce el guion (Guion.lua) con
 -- efectos al estilo de los vídeos de batallas de Roblox.
 --
@@ -17,7 +17,7 @@ local Players = game:GetService("Players")
 local Muneco = require(script.Parent.Muneco)
 local Efectos = require(script.Parent.Efectos)
 local Impactos = require(script.Parent.Impactos)
-local G = require(script.Parent.Guion)
+local G: any = require(script.Parent.Guion)
 local Espada = require(script.Parent.Espada)
 local EspadaCarmesi = require(script.Parent.EspadaCarmesi)
 
@@ -28,6 +28,8 @@ local BLANCO = Color3.fromRGB(235, 245, 255)
 local AZUL = Color3.fromRGB(120, 200, 255)
 
 local rigs: { [string]: Muneco.Rig } = {}
+local DEFAULT_FIGHTERS: any
+local colorOf: (string) -> Color3
 -- Escena calculada de antemano (poses a 120 fotogramas por segundo)
 local baked: { [string]: { Muneco.Pose } } = {}
 
@@ -461,6 +463,61 @@ local function buildArena(model: Model)
 	clouds.Parent = workspace.Terrain
 end
 
+-- Luchadores por defecto (los del guion de la pelea)
+DEFAULT_FIGHTERS = {
+	A = {
+		nombre = "Blanco",
+		colores = {
+			Cabeza = Color3.fromRGB(240, 226, 226),
+			Torso = Color3.fromRGB(236, 222, 224),
+			Brazos = Color3.fromRGB(240, 226, 226),
+			Piernas = Color3.fromRGB(214, 200, 204),
+		},
+		espada = Espada,
+		escala = 1.15,
+		color = AZUL,
+	},
+	B = {
+		nombre = "Negro",
+		colores = {
+			Cabeza = Color3.fromRGB(28, 28, 32),
+			Torso = Color3.fromRGB(22, 22, 26),
+			Brazos = Color3.fromRGB(26, 26, 30),
+			Piernas = Color3.fromRGB(40, 14, 18),
+			Borde = Color3.fromRGB(255, 40, 45),
+		},
+		espada = EspadaCarmesi,
+		escala = 1.0,
+		color = ROJO,
+	},
+}
+
+function colorOf(name: string): Color3
+	local f = (G.Luchadores or DEFAULT_FIGHTERS)[name]
+	return f.color or (if name == "A" then AZUL else ROJO)
+end
+
+-- Cambia de guion (pelea, habilidad...). Lo calculado de cada guion se guarda y se reutiliza.
+local cache: { [any]: any } = {}
+function Combate.Usar(guion: any)
+	cache[G] = { keys = keys, tracks = tracks, distTable = distTable, baked = baked }
+	G = guion
+	local c = cache[guion]
+	if c then
+		keys, tracks, distTable, baked = c.keys, c.tracks, c.distTable, c.baked
+	else
+		keys, tracks, distTable, baked = {}, {}, {}, {}
+	end
+end
+
+function Combate.Rigs(): { [string]: Muneco.Rig }
+	return rigs
+end
+
+function Combate.Guion(): any
+	return G
+end
+
 function Combate.Setup(): Model
 	local old = workspace:FindFirstChild("Combate")
 	if old then
@@ -470,23 +527,15 @@ function Combate.Setup(): Model
 	model.Name = "Combate"
 	buildArena(model)
 	lightingNormal()
-	rigs.A = Muneco.Build("Blanco", {
-		Cabeza = Color3.fromRGB(240, 226, 226),
-		Torso = Color3.fromRGB(236, 222, 224),
-		Brazos = Color3.fromRGB(240, 226, 226),
-		Piernas = Color3.fromRGB(214, 200, 204),
-	}, Espada, 1.15)
-	rigs.B = Muneco.Build("Negro", {
-		Cabeza = Color3.fromRGB(28, 28, 32),
-		Torso = Color3.fromRGB(22, 22, 26),
-		Brazos = Color3.fromRGB(26, 26, 30),
-		Piernas = Color3.fromRGB(40, 14, 18),
-		Borde = Color3.fromRGB(255, 40, 45),
-	}, EspadaCarmesi, 1.0)
+	local fighters = G.Luchadores or DEFAULT_FIGHTERS
+	for _, name in { "A", "B" } do
+		local f = fighters[name]
+		rigs[name] = Muneco.Build(f.nombre, f.colores, f.espada, f.escala)
+	end
 	for name, rig in rigs do
 		rig.Model.Parent = model
 		local base, tip = rig.BladeBase, rig.BladeTip
-		trails[name] = Efectos.SwordTrail(rig.Handle, base + (tip - base) * 0.15, tip, if name == "A" then AZUL else ROJO)
+		trails[name] = Efectos.SwordTrail(rig.Handle, base + (tip - base) * 0.15, tip, colorOf(name))
 	end
 	-- la escena se calcula una sola vez (las siguientes veces se reutiliza)
 	if not baked.A then
@@ -1472,7 +1521,35 @@ function Combate.Play(onFinished: (() -> ())?)
 		return list
 	end
 
+	-- lo que necesita un guion para sus propios efectos
+	local ctx = {
+		scene = s,
+		rigs = rigs,
+		camera = camera,
+		temblor = function(f: number)
+			shake = math.max(shake, f)
+		end,
+		destello = function(color: Color3, amount: number)
+			flash.BackgroundColor3 = color
+			flashAmt = amount
+		end,
+		glitch = function(dur: number, power: number)
+			glitchUntil = os.clock() + dur
+			glitchPower = power
+		end,
+		impacto = function(dur: number)
+			impactUntil = os.clock() + dur
+		end,
+		baseplate = baseplate,
+	}
+	if G.Empezar then
+		G.Empezar(ctx)
+	end
+
 	local function fire(ev: any)
+		if G.Efecto and G.Efecto(ev, ctx) then
+			return
+		end
 		if ev.tipo == "choque" then
 			local a0, a1 = Muneco.Blade(rigs.A)
 			local b0, b1 = Muneco.Blade(rigs.B)
@@ -1547,6 +1624,9 @@ function Combate.Play(onFinished: (() -> ())?)
 		local prevT = t
 		t += dt
 		Combate.PoseAt(t)
+		if G.Paso then
+			G.Paso(t, ctx)
+		end
 		for i, ev in G.Eventos do
 			if not fired[i] and ev.t <= t and ev.t > prevT - 1e-6 then
 				fired[i] = true
@@ -1559,7 +1639,7 @@ function Combate.Play(onFinished: (() -> ())?)
 			if t > g.untilT then
 				table.remove(ghosts, i)
 			elseif t >= g.next then
-				Impactos.Fantasma(bodyParts(g.who), if g.who == "A" then AZUL else ROJO, s, 0.3)
+				Impactos.Fantasma(bodyParts(g.who), colorOf(g.who), s, 0.3)
 				g.next = t + 0.035
 			end
 		end
@@ -1617,6 +1697,9 @@ function Combate.Play(onFinished: (() -> ())?)
 			blur.Size = 0
 			for _, c in chains do
 				c.destroy()
+			end
+			if G.Terminar then
+				G.Terminar(ctx)
 			end
 			if onFinished then
 				onFinished()
@@ -3052,7 +3135,632 @@ G.Duracion = 11.2
 
 return G
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">Impactos</string><ProtectedString name="Source"><![CDATA[--!strict
+<Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">Habilidad</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Habilidad de la katana Getsuei: «Mangetsu: Issen» (Luna llena: un solo destello).
+-- Es un guion para Combate (Combate.Usar(Habilidad)), con sus propios efectos:
+--   1. el samurái baja a la guardia waki-gamae (hoja escondida atrás) y cae la noche: sale
+--      una luna llena enorme
+--   2. carga: la luz de la luna se concentra en la hoja y el suelo se ilumina a su alrededor
+--   3. destello: desaparece y cruza junto al rival en un instante, dejando una línea de luz
+--   4. mil cortes: el tiempo casi se para; reaparece una y otra vez alrededor del rival y deja
+--      cortes de luz suspendidos en el aire
+--   5. de espaldas al rival, sacude la sangre de la hoja (chiburi)... clic: todos los cortes
+--      estallan a la vez, el suelo se raja, el rival cae y la luna se parte en dos
+
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+
+local Base = require(script.Parent.Guion)
+local Katana = require(script.Parent.Katana)
+local EspadaCarmesi = require(script.Parent.EspadaCarmesi)
+local Forja = require(script.Parent.Forja)
+local Impactos = require(script.Parent.Impactos)
+local Efectos = require(script.Parent.Efectos)
+
+local H: any = {}
+
+local LUNA = Color3.fromRGB(150, 220, 255)
+local LUNA_BLANCA = Color3.fromRGB(235, 246, 255)
+local ROJO = Color3.fromRGB(255, 40, 45)
+
+H.Luchadores = {
+	A = {
+		nombre = "Samurai",
+		colores = {
+			Cabeza = Color3.fromRGB(30, 33, 52),
+			Torso = Color3.fromRGB(34, 38, 62),
+			Brazos = Color3.fromRGB(40, 44, 70),
+			Piernas = Color3.fromRGB(24, 24, 32),
+			Borde = LUNA,
+			SinCara = true,
+		},
+		espada = Katana,
+		escala = 1.05,
+		color = LUNA,
+	},
+	B = {
+		nombre = "Negro",
+		colores = {
+			Cabeza = Color3.fromRGB(28, 28, 32),
+			Torso = Color3.fromRGB(22, 22, 26),
+			Brazos = Color3.fromRGB(26, 26, 30),
+			Piernas = Color3.fromRGB(40, 14, 18),
+			Borde = ROJO,
+		},
+		espada = EspadaCarmesi,
+		escala = 1.0,
+		color = ROJO,
+	},
+}
+
+----------------------------------------------------------------------
+-- Posturas (mano y hoja en el espacio del torso: X derecha, Y arriba, -Z delante)
+----------------------------------------------------------------------
+H.Brazos = table.clone(Base.Brazos)
+-- katana colgando a un lado, relajado
+H.Brazos.reposo = { mano = { 1.6, -1.2, -0.3 }, hoja = { 0.15, -0.55, -1 } }
+-- waki-gamae: hoja escondida atrás y abajo, a la derecha; la mano izquierda delante
+H.Brazos.waki = { mano = { 1.7, -0.9, 0.35 }, hoja = { 0.3, -0.38, 1 }, izq = { -0.7, 0.1, -1.3 } }
+-- final del corte al desenvainar: hoja extendida a la izquierda, a la altura del pecho
+H.Brazos.issen = { mano = { -0.9, 0.45, -1.35 }, hoja = { -1, 0.08, -0.25 }, izq = { -1.2, -0.6, 0.6 } }
+-- chiburi: la hoja barre hacia abajo y a la derecha para quitar la sangre
+H.Brazos.chiburi = { mano = { 1.8, -0.5, -0.7 }, hoja = { 0.45, -0.8, -0.45 }, izq = { -1.0, -0.9, -0.2 } }
+-- después: hoja baja y quieta
+H.Brazos.calma = { mano = { 1.6, -1.0, -0.6 }, hoja = { 0.25, -0.7, -0.7 }, izq = { -1.0, -1.0, 0 } }
+-- cortes alrededor del rival (preparación y final de cada uno)
+H.Brazos.c_alto = { mano = { 1.0, 2.1, -0.3 }, hoja = { -0.1, 0.6, 1 }, dos = true }
+H.Brazos.c_alto_fin = { mano = { 0.4, -0.5, -1.5 }, hoja = { 0, -0.5, -1 }, dos = true }
+H.Brazos.c_der = { mano = { 1.9, 0.6, 0.2 }, hoja = { 0.8, 0.3, 0.6 } }
+H.Brazos.c_der_fin = { mano = { -0.8, 0.2, -1.4 }, hoja = { -1, -0.15, -0.3 } }
+H.Brazos.c_bajo = { mano = { 1.6, -1.0, 0.2 }, hoja = { 0.6, -0.6, 0.6 } }
+H.Brazos.c_bajo_fin = { mano = { -0.4, 1.4, -1.2 }, hoja = { -0.6, 0.8, -0.4 } }
+-- rival: guardia, herido y caído
+H.Brazos.herido = { mano = { 2.0, 0.9, 0.6 }, hoja = { 0.7, 0.5, 0.5 }, izq = { -1.4, 1.2, 0.2 } }
+H.Brazos.caido = { mano = { 2.1, 0.1, 0.6 }, hoja = { 1, -0.1, -0.2 } }
+
+H.Piernas = table.clone(Base.Piernas)
+H.Piernas.waki = { { -38, 0, 10 }, { 46, 0, 8 } }
+H.Piernas.dash = { { -50, 0, 8 }, { 60, 0, 6 } }
+H.Piernas.rodilla = { { 70, 0, 6 }, { -10, 0, 6 } }
+H.Piernas.tumbado = { { 6, 0, 8 }, { -4, 0, 8 } }
+
+H.Exagerar = 1.0
+
+----------------------------------------------------------------------
+-- Movimiento
+----------------------------------------------------------------------
+local A0 = -90 -- mira a +X
+local BX = 4 -- posición del rival
+
+-- yaw para que alguien en (x, z) mire hacia (tx, tz); "near" evita dar vueltas de más
+local function yawTo(x: number, z: number, tx: number, tz: number, near: number): number
+	local y = math.deg(math.atan2(-(tx - x), -(tz - z)))
+	while y - near > 180 do
+		y -= 360
+	end
+	while y - near < -180 do
+		y += 360
+	end
+	return y
+end
+
+local A = {
+	{ t = 0, x = -12, z = 0, yaw = A0, brazo = "reposo", piernas = "pie", lean = { 0, 0, 0 } },
+	{ t = 0.9, brazo = "reposo", piernas = "pie" },
+	-- baja a la guardia
+	{ t = 1.45, x = -11.6, brazo = "waki", piernas = "waki", lean = { 14, -22, 0 } },
+	{ t = 2.0, x = -11.7, brazo = "waki", piernas = "waki", lean = { 17, -25, 0 } },
+	-- destello: cruza junto al rival en un instante
+	{ t = 2.06, x = 11.5, z = -3.6, brazo = "issen", piernas = "dash", lean = { 18, 25, 0 }, ease = "out" },
+	{ t = 2.6, x = 11.8, z = -3.7, brazo = "issen", piernas = "dash", lean = { 15, 22, 0 } },
+}
+
+-- mil cortes: aparece en distintos puntos alrededor del rival
+local cuts = {
+	{ ang = 200, pre = "c_der", fin = "c_der_fin" },
+	{ ang = 320, pre = "c_alto", fin = "c_alto_fin" },
+	{ ang = 85, pre = "c_bajo", fin = "c_bajo_fin" },
+	{ ang = 250, pre = "c_alto", fin = "c_alto_fin" },
+	{ ang = 20, pre = "c_der", fin = "c_der_fin" },
+	{ ang = 140, pre = "c_bajo", fin = "c_bajo_fin" },
+	{ ang = 290, pre = "c_der", fin = "c_der_fin" },
+}
+H.Cortes = {}
+local CUT0, CUT_DT = 2.7, 0.13
+local lastYaw = 25 + A0
+local R = 6.4
+for i, c in cuts do
+	local t0 = CUT0 + (i - 1) * CUT_DT
+	local a = math.rad(c.ang)
+	local x, z = BX + math.cos(a) * R, math.sin(a) * R
+	local yaw = yawTo(x, z, BX, 0, lastYaw)
+	lastYaw = yaw
+	table.insert(A, { t = t0, x = x, z = z, yaw = yaw, brazo = c.pre, piernas = "estocada", lean = { 12, 0, 0 }, ease = "out" })
+	table.insert(A, { t = t0 + 0.07, brazo = c.fin, piernas = "estocada", lean = { 20, 0, 0 }, ease = "in" })
+	table.insert(H.Cortes, { t = t0 + 0.06, ang = c.ang, i = i })
+end
+-- termina de espaldas al rival, detrás de él
+local tEnd = CUT0 + #cuts * CUT_DT
+local endYaw = yawTo(9.6, 0.4, 20, 0.4, lastYaw)
+table.insert(A, { t = tEnd, x = 9.6, z = 0.4, yaw = endYaw, brazo = "issen", piernas = "dash", lean = { 16, 20, 0 }, ease = "out" })
+table.insert(A, { t = tEnd + 0.45, brazo = "issen", piernas = "dash", lean = { 12, 18, 0 } })
+-- chiburi
+table.insert(A, { t = tEnd + 0.62, brazo = "chiburi", piernas = "guardia", lean = { 8, -10, 0 }, ease = "in" })
+table.insert(A, { t = tEnd + 1.2, brazo = "chiburi", piernas = "guardia", lean = { 6, -8, 0 } })
+-- se endereza; ya no mira atrás
+table.insert(A, { t = tEnd + 2.2, brazo = "calma", piernas = "pie", lean = { 2, 0, 0 } })
+table.insert(A, { t = tEnd + 4.6, brazo = "calma", piernas = "pie", lean = { 2, 0, 0 } })
+H.A = A
+H.Clic = tEnd + 1.1
+
+local B0 = 90
+H.B = {
+	{ t = 0, x = BX, z = 0, yaw = B0, brazo = "guardia", piernas = "guardia", lean = { 4, 0, 0 } },
+	{ t = 2.0, brazo = "guardia", piernas = "guardia", lean = { 6, 0, 0 } },
+	-- se gira un poco al notar el destello, pero ya es tarde
+	{ t = 2.4, brazo = "guardia", piernas = "guardia", yaw = B0 + 20, lean = { 2, 0, 0 } },
+	{ t = H.Clic, brazo = "guardia", piernas = "guardia", yaw = B0 + 22, lean = { 2, 0, 0 } },
+	-- estallan los cortes
+	{ t = H.Clic + 0.12, x = BX - 0.3, brazo = "herido", piernas = "paso", yaw = B0 + 22, lean = { -24, 0, 10 }, ease = "out" },
+	{ t = H.Clic + 0.7, x = BX - 0.2, brazo = "herido", piernas = "rodilla", lean = { 10, 0, 6 } },
+	-- cae de rodillas y luego de cara
+	{ t = H.Clic + 1.0, x = BX - 0.3, y = 2.2, brazo = "caido", piernas = "rodilla", lean = { 24, 0, 4 }, ease = "in" },
+	{ t = H.Clic + 1.5, x = BX - 1.2, y = 0.62, brazo = "caido", piernas = "tumbado", lean = { 90, 0, 0 }, ease = "in" },
+	{ t = tEnd + 4.6, x = BX - 1.2, y = 0.62, brazo = "caido", piernas = "tumbado", lean = { 90, 0, 0 } },
+}
+
+H.Duracion = tEnd + 4.6
+
+----------------------------------------------------------------------
+-- Eventos
+----------------------------------------------------------------------
+local ev = {
+	{ t = 0.25, tipo = "noche", dur = 1.4 },
+	{ t = 0.4, tipo = "luna" },
+	{ t = 1.45, tipo = "carga", dur = 0.6 },
+	{ t = 1.45, tipo = "polvo", quien = "A" },
+	{ t = 2.0, tipo = "destello" },
+	{ t = 2.0, tipo = "fantasma", quien = "A", hasta = 2.07 },
+	{ t = 2.0, tipo = "glitch", dur = 0.18, fuerza = 0.5 },
+	{ t = 2.06, tipo = "polvo", quien = "A" },
+	{ t = 2.06, tipo = "temblor", fuerza = 0.5 },
+	{ t = H.Clic - 0.05, tipo = "clic" },
+	{ t = H.Clic, tipo = "estallido" },
+	{ t = H.Clic, tipo = "luna_corte" },
+	{ t = H.Clic, tipo = "impacto", dur = 0.12 },
+	{ t = H.Clic, tipo = "temblor", fuerza = 1.4 },
+	{ t = H.Clic, tipo = "glitch", dur = 0.22, fuerza = 0.8 },
+	{ t = H.Clic + 0.05, tipo = "grietas" },
+	{ t = H.Clic + 1.5, tipo = "polvo", quien = "B" },
+	{ t = H.Clic + 1.5, tipo = "temblor", fuerza = 0.4 },
+	{ t = H.Clic + 0.3, tipo = "brillos" },
+}
+for _, c in H.Cortes do
+	table.insert(ev, { t = c.t, tipo = "tajo", i = c.i, ang = c.ang })
+	table.insert(ev, { t = c.t - 0.06, tipo = "fantasma", quien = "A", hasta = c.t - 0.01 })
+end
+table.insert(ev, { t = tEnd - CUT_DT + 0.08, tipo = "fantasma", quien = "A", hasta = tEnd })
+H.Eventos = ev
+
+----------------------------------------------------------------------
+-- Cámara
+----------------------------------------------------------------------
+H.Camara = {
+	-- plano general: los dos frente a frente, cae la noche
+	{ t = 0, corte = true, pos = { "W", -4, 4.5, 19 }, mira = { "W", -4, 4, 0 }, fov = 50 },
+	{ t = 0.85, pos = { "W", -4.5, 4.2, 17.5 }, mira = { "W", -4.5, 5, 0 }, fov = 50 },
+	-- de cerca: el samurái baja a la guardia
+	{ t = 0.9, corte = true, pos = { "A", 7.5, 3.8, 4.6 }, mira = { "A", 0, 2.9, 0 }, fov = 42 },
+	{ t = 1.45, pos = { "A", 6.6, 3.0, 4.8 }, mira = { "A", 0, 2.6, 0 }, fov = 40 },
+	-- la hoja escondida carga la luz de la luna
+	{ t = 1.46, corte = true, pos = { "A", -2.2, 2.4, 6.2 }, mira = { "A", -0.6, 2.0, 1.4 }, fov = 40 },
+	{ t = 1.98, pos = { "A", -3.0, 2.2, 5.6 }, mira = { "A", -0.6, 2.0, 1.4 }, fov = 36 },
+	-- plano general: el destello
+	{ t = 1.99, corte = true, pos = { "W", 0, 4, 17 }, mira = { "W", 0, 4.5, 0 }, fov = 58 },
+	{ t = 2.12, pos = { "W", 0, 4, 16.5 }, mira = { "W", 0, 4.5, 0 }, fov = 58 },
+	-- el samurái ya está detrás del rival, que aún no se ha enterado
+	{ t = 2.13, corte = true, pos = { "A", 1.2, 2.8, -7.2 }, mira = { "A", -3.2, 3.0, 1.6 }, fov = 50 },
+	{ t = 2.65, pos = { "A", 0.6, 2.6, -7.0 }, mira = { "A", -3.2, 3.0, 1.6 }, fov = 48 },
+	-- mil cortes: la cámara gira alrededor desde arriba
+	{ t = 2.66, corte = true, pos = { "B", -7, 8, 7 }, mira = { "B", 0, 3, 0 }, fov = 62 },
+	{ t = tEnd, pos = { "B", 6, 8, 8 }, mira = { "B", 0, 3, 0 }, fov = 62 },
+	-- el samurái de espaldas al rival: chiburi
+	{ t = tEnd + 0.01, corte = true, pos = { "A", 7.0, 4.0, 2.8 }, mira = { "A", 0, 3.0, 0 }, fov = 42 },
+	{ t = H.Clic - 0.02, pos = { "A", 6.2, 3.8, 2.2 }, mira = { "A", 0, 3.1, 0 }, fov = 40 },
+	-- clic: estalla todo y la luna se parte
+	{ t = H.Clic - 0.01, corte = true, pos = { "W", 7, 4.5, 21 }, mira = { "W", 7, 7.5, 0 }, fov = 62 },
+	{ t = H.Clic + 1.6, pos = { "W", 7, 5, 23 }, mira = { "W", 7, 8, 0 }, fov = 62 },
+	-- final: detrás del samurái, el rival caído y la luna rota
+	{ t = H.Clic + 1.61, corte = true, pos = { "A", 3.5, 2.2, 5.5 }, mira = { "A", -4, 4.5, -2 }, fov = 55 },
+	{ t = H.Duracion, pos = { "A", 4.5, 2.6, 7.5 }, mira = { "A", -4, 5, -2 }, fov = 55 },
+}
+
+H.Lento = {
+	{ t0 = 1.98, t1 = 2.0, vel = 0.3 },
+	{ t0 = 2.06, t1 = 2.65, vel = 0.3 },
+	{ t0 = 2.65, t1 = tEnd, vel = 0.45 },
+	{ t0 = H.Clic, t1 = H.Clic + 0.4, vel = 0.25 },
+}
+
+----------------------------------------------------------------------
+-- Efectos propios
+----------------------------------------------------------------------
+local MOON_POS = Vector3.new(6, 42, -95)
+local MOON_R = 15
+local CUT_ANGLE = math.rad(28) -- inclinación del corte de la luna
+
+local state: any = {}
+
+local function neon(parent: Instance, color: Color3, size: Vector3, cf: CFrame, transparency: number?): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Size = size
+	p.CFrame = cf
+	p.Transparency = transparency or 0
+	p.Parent = parent
+	return p
+end
+
+local function tween(obj: Instance, time: number, props: { [string]: any }, style: Enum.EasingStyle?, dir: Enum.EasingDirection?)
+	local tw = TweenService:Create(obj, TweenInfo.new(time, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
+	tw:Play()
+	return tw
+end
+
+-- Luna: disco de triángulos que mira a la escena; dos mitades para poder partirla
+local function buildMoon(parent: Instance): (Model, Model, Model)
+	local moon = Instance.new("Model")
+	moon.Name = "Luna"
+	local halves = { Instance.new("Model"), Instance.new("Model") }
+	halves[1].Name = "Mitad1"
+	halves[2].Name = "Mitad2"
+	halves[1].Parent = moon
+	halves[2].Parent = moon
+	local segs = 36
+	local face = Vector3.new(0, 0, 0)
+	local style = { Color = LUNA_BLANCA, Material = Enum.Material.Neon, Reflectance = 0 }
+	local mare = { Color = Color3.fromRGB(170, 200, 230), Material = Enum.Material.Neon, Reflectance = 0 }
+	for i = 0, segs - 1 do
+		local a0 = CUT_ANGLE + i / segs * math.pi * 2
+		local a1 = CUT_ANGLE + (i + 1) / segs * math.pi * 2
+		local p0 = Vector3.new(math.cos(a0) * MOON_R, math.sin(a0) * MOON_R, 0)
+		local p1 = Vector3.new(math.cos(a1) * MOON_R, math.sin(a1) * MOON_R, 0)
+		local half = if i < segs / 2 then halves[1] else halves[2]
+		Forja.triangle(half, face, p0, p1, Vector3.new(0, 0, -1), style, "Luna")
+	end
+	-- manchas (mares) un poco más oscuras, delante del disco
+	local spots = {
+		{ Vector3.new(-4, 3, 0), 4.2 },
+		{ Vector3.new(3.5, 5, 0), 3 },
+		{ Vector3.new(1, -4, 0), 3.6 },
+		{ Vector3.new(-6, -3.5, 0), 2.2 },
+		{ Vector3.new(6.5, -1, 0), 1.8 },
+	}
+	local dirCut = Vector3.new(math.cos(CUT_ANGLE), math.sin(CUT_ANGLE), 0)
+	for _, sp in spots do
+		local c, r = sp[1], sp[2]
+		local side = dirCut:Cross(c).Z
+		local half = if side > 0 then halves[1] else halves[2]
+		local p = neon(half, mare.Color, Vector3.new(0.05, r * 2, r * 2), CFrame.new(c + Vector3.new(0, 0, 0.05)) * CFrame.Angles(0, math.rad(90), 0), 0.35)
+		p.Shape = Enum.PartType.Cylinder
+	end
+	-- halo
+	local halo = neon(moon, LUNA, Vector3.new(0.05, MOON_R * 2.6, MOON_R * 2.6), CFrame.new(0, 0, -0.3) * CFrame.Angles(0, math.rad(90), 0), 0.88)
+	halo.Shape = Enum.PartType.Cylinder
+	halo.Name = "Halo"
+	local halo2 = neon(moon, LUNA, Vector3.new(0.05, MOON_R * 3.6, MOON_R * 3.6), CFrame.new(0, 0, -0.4) * CFrame.Angles(0, math.rad(90), 0), 0.95)
+	halo2.Shape = Enum.PartType.Cylinder
+	halo2.Name = "Halo"
+	moon.WorldPivot = CFrame.identity
+	moon.Parent = parent
+	return moon, halves[1], halves[2]
+end
+
+local function placeModel(m: Model, cf: CFrame)
+	m:PivotTo(cf)
+end
+
+local function moonCF(rise: number): CFrame
+	-- mira hacia la escena (hacia +Z)
+	local pos = MOON_POS + Vector3.new(0, -26 * (1 - rise), 0)
+	return CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1)) * CFrame.Angles(0, math.pi, 0)
+end
+
+local function setNight(alpha: number)
+	-- de la luz normal a la noche azul
+	local function lerpC(a: Color3, b: Color3): Color3
+		return a:Lerp(b, alpha)
+	end
+	Lighting.ClockTime = 14.5 + (24 - 14.5 + 0.2) * alpha
+	Lighting.Brightness = 2.2 + (2.0 - 2.2) * alpha
+	Lighting.Ambient = lerpC(Color3.fromRGB(90, 90, 100), Color3.fromRGB(75, 90, 140))
+	Lighting.OutdoorAmbient = lerpC(Color3.fromRGB(128, 128, 140), Color3.fromRGB(110, 130, 185))
+	Lighting.ExposureCompensation = 0.6 * alpha
+	local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atm then
+		atm.Color = lerpC(Color3.fromRGB(200, 215, 235), Color3.fromRGB(40, 60, 110))
+		atm.Decay = lerpC(Color3.fromRGB(110, 130, 160), Color3.fromRGB(20, 30, 70))
+		atm.Density = 0.25 + 0.15 * alpha
+		atm.Glare = 0.6 * alpha
+		atm.Haze = 1 + 1.2 * alpha
+	end
+	local grade = Lighting:FindFirstChild("Grado") :: ColorCorrectionEffect?
+	if grade then
+		grade.TintColor = lerpC(Color3.new(1, 1, 1), Color3.fromRGB(200, 220, 255))
+		grade.Contrast = 0.1 + 0.15 * alpha
+	end
+	if state.baseplate then
+		local base = state.baseplate :: Part
+		base.Color = lerpC(Color3.fromRGB(150, 152, 158), Color3.fromRGB(70, 78, 100))
+	end
+end
+
+-- grieta luminosa en el suelo, de "from" en dirección "dir"
+local function crack(parent: Instance, from: Vector3, dir: Vector3, length: number, rng: Random)
+	local pts = { from }
+	local p = from
+	local d = dir.Unit
+	local steps = math.floor(length / 0.9)
+	for _ = 1, steps do
+		d = (CFrame.Angles(0, rng:NextNumber(-0.5, 0.5), 0) * d).Unit
+		p += d * rng:NextNumber(0.7, 1.1)
+		table.insert(pts, p)
+	end
+	for i = 1, #pts - 1 do
+		local a, b = pts[i], pts[i + 1]
+		local w = 0.28 * (1 - i / #pts) + 0.05
+		local seg = neon(parent, LUNA, Vector3.new(w, 0.06, (b - a).Magnitude + 0.1), CFrame.lookAt((a + b) / 2, b) + Vector3.new(0, 0.03, 0), 1)
+		task.delay(i * 0.012, function()
+			seg.Transparency = 0
+			tween(seg, 3.5, { Transparency = 1, Color = Color3.fromRGB(40, 90, 160) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		end)
+		-- borde oscuro de la grieta
+		local dark = Instance.new("Part")
+		dark.Anchored = true
+		dark.CanCollide = false
+		dark.Material = Enum.Material.Slate
+		dark.Color = Color3.fromRGB(20, 22, 30)
+		dark.Size = Vector3.new(w + 0.25, 0.04, (b - a).Magnitude + 0.1)
+		dark.CFrame = CFrame.lookAt((a + b) / 2, b) + Vector3.new(0, 0.015, 0)
+		dark.Parent = parent
+	end
+end
+
+function H.Empezar(ctx: any)
+	state = { cuts = {}, rng = Random.new(7), baseplate = ctx.baseplate }
+	local moon, h1, h2 = buildMoon(ctx.scene)
+	state.moon, state.h1, state.h2 = moon, h1, h2
+	state.moonRise = 0
+	state.moonT0 = nil
+	placeModel(moon, moonCF(0))
+	-- luz de la katana (se enciende con la carga)
+	local rigA = ctx.rigs.A
+	state.light = rigA.Handle:FindFirstChildOfClass("PointLight")
+end
+
+function H.Paso(t: number, ctx: any)
+	-- noche que cae
+	if state.nightT0 then
+		local a = math.clamp((t - state.nightT0) / state.nightDur, 0, 1)
+		setNight(a * a * (3 - 2 * a))
+	end
+	-- la luna sube
+	if state.moonT0 and not state.split then
+		local a = math.clamp((t - state.moonT0) / 1.6, 0, 1)
+		placeModel(state.moon, moonCF(1 - (1 - a) ^ 3))
+	end
+	-- carga: partículas que se van hacia la hoja
+	if state.charge then
+		local rigA = ctx.rigs.A
+		local base, tip = rigA.BladeBase, rigA.BladeTip
+		local center = rigA.Handle.CFrame:PointToWorldSpace(base:Lerp(tip, 0.5))
+		for i = #state.charge, 1, -1 do
+			local sp = state.charge[i]
+			local a = math.clamp((t - sp.t0) / sp.dur, 0, 1)
+			if a >= 1 then
+				sp.part:Destroy()
+				table.remove(state.charge, i)
+			else
+				local p = sp.from:Lerp(center, a * a)
+				sp.part.CFrame = CFrame.new(p)
+				sp.part.Size = Vector3.one * (0.18 * (1 - a) + 0.04)
+			end
+		end
+	end
+end
+
+function H.Efecto(e: any, ctx: any): boolean
+	local s = ctx.scene
+	local rigs = ctx.rigs
+	local rng = state.rng :: Random
+	if e.tipo == "noche" then
+		state.nightT0 = e.t
+		state.nightDur = e.dur
+		return true
+	elseif e.tipo == "luna" then
+		state.moonT0 = e.t
+		return true
+	elseif e.tipo == "carga" then
+		state.charge = {}
+		local rigA = rigs.A
+		local center = rigA.Parts.Torso.Position
+		for i = 1, 40 do
+			local dir = rng:NextUnitVector()
+			local from = center + dir * rng:NextNumber(3, 6) + Vector3.new(0, 1, 0)
+			local p = neon(s, if i % 3 == 0 then LUNA_BLANCA else LUNA, Vector3.one * 0.18, CFrame.new(from))
+			p.Shape = Enum.PartType.Ball
+			table.insert(state.charge, { part = p, from = from, t0 = e.t + rng:NextNumber(0, 0.25), dur = rng:NextNumber(0.3, 0.45) })
+		end
+		-- círculo de luz en el suelo
+		local pos = Vector3.new(center.X, 0.05, center.Z)
+		local ring = neon(s, LUNA, Vector3.new(0.05, 1, 1), CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), 0.2)
+		ring.Shape = Enum.PartType.Cylinder
+		tween(ring, 0.6, { Size = Vector3.new(0.05, 9, 9), Transparency = 0.75 })
+		task.delay(1.6, function()
+			tween(ring, 0.5, { Transparency = 1 })
+		end)
+		local inner = neon(s, LUNA_BLANCA, Vector3.new(0.06, 1, 1), CFrame.new(pos + Vector3.new(0, 0.01, 0)) * CFrame.Angles(0, 0, math.rad(90)), 0.5)
+		inner.Shape = Enum.PartType.Cylinder
+		tween(inner, 0.6, { Size = Vector3.new(0.06, 3.2, 3.2), Transparency = 0.85 })
+		if state.light then
+			tween(state.light, 0.6, { Brightness = 6, Range = 10 })
+		end
+		ctx.destello(LUNA, 0.15)
+		return true
+	elseif e.tipo == "destello" then
+		-- línea de luz por donde cruza
+		local from = rigs.A.Parts.Torso.Position
+		local to = Vector3.new(11.5, from.Y + 0.3, -3.6)
+		local mid = (from + to) / 2
+		local line = neon(s, LUNA_BLANCA, Vector3.new(0.18, 0.18, (to - from).Magnitude), CFrame.lookAt(mid, to))
+		local glow = neon(s, LUNA, Vector3.new(0.7, 0.7, (to - from).Magnitude), CFrame.lookAt(mid, to), 0.6)
+		task.delay(0.9, function()
+			tween(line, 0.8, { Size = Vector3.new(0.02, 0.02, line.Size.Z), Transparency = 1 })
+			tween(glow, 0.8, { Size = Vector3.new(0.05, 0.05, glow.Size.Z), Transparency = 1 })
+		end)
+		Efectos.Dust(Vector3.new(from.X, 0.3, from.Z), 1.5, s)
+		ctx.destello(LUNA_BLANCA, 0.7)
+		ctx.temblor(0.6)
+		return true
+	elseif e.tipo == "tajo" then
+		-- corte de luz suspendido en el aire, a través del rival
+		local center = rigs.B.Parts.Torso.Position + Vector3.new(0, 0.3, 0)
+		local a = math.rad(e.ang)
+		local across = Vector3.new(-math.sin(a), 0, math.cos(a))
+		local tilt = rng:NextNumber(-1.2, 1.2)
+		local dir = (across * math.cos(tilt) + Vector3.yAxis * math.sin(tilt)).Unit
+		local len = rng:NextNumber(7, 10)
+		local cf = CFrame.lookAt(center, center + dir) * CFrame.new(rng:NextNumber(-0.4, 0.4), rng:NextNumber(-0.6, 0.6), 0)
+		local cut = neon(s, LUNA_BLANCA, Vector3.new(0.07, 0.07, 0.1), cf)
+		local glow = neon(s, LUNA, Vector3.new(0.3, 0.3, 0.1), cf, 0.55)
+		tween(cut, 0.07, { Size = Vector3.new(0.07, 0.07, len) }, Enum.EasingStyle.Linear)
+		tween(glow, 0.07, { Size = Vector3.new(0.3, 0.3, len) }, Enum.EasingStyle.Linear)
+		table.insert(state.cuts, { cut = cut, glow = glow })
+		ctx.destello(LUNA_BLANCA, 0.12)
+		ctx.temblor(0.25)
+		Impactos.Trozos(center, dir:Cross(Vector3.yAxis).Unit, LUNA, 4, s, 0.5)
+		return true
+	elseif e.tipo == "clic" then
+		ctx.destello(LUNA_BLANCA, 0.25)
+		return true
+	elseif e.tipo == "estallido" then
+		local center = rigs.B.Parts.Torso.Position
+		for i, c in state.cuts do
+			c.cut.Color = Color3.new(1, 1, 1)
+			c.glow.Transparency = 0.2
+			tween(c.cut, 0.35 + i * 0.03, { Size = Vector3.new(0.5, 0.5, c.cut.Size.Z * 1.4), Transparency = 1 })
+			tween(c.glow, 0.45 + i * 0.03, { Size = Vector3.new(2.2, 2.2, c.glow.Size.Z * 1.6), Transparency = 1 })
+		end
+		Efectos.Clash(center, Vector3.zAxis, LUNA, LUNA_BLANCA, 3, s)
+		Efectos.Clash(center, Vector3.xAxis, LUNA, ROJO, 2, s)
+		Impactos.Trozos(center, Vector3.yAxis, ROJO, 26, s, 1.2)
+		Impactos.Trozos(center, -Vector3.xAxis, LUNA, 20, s, 1.2)
+		-- onda expansiva en el suelo
+		local ring = neon(s, LUNA, Vector3.new(0.1, 2, 2), CFrame.new(center.X, 0.1, center.Z) * CFrame.Angles(0, 0, math.rad(90)), 0.1)
+		ring.Shape = Enum.PartType.Cylinder
+		tween(ring, 0.9, { Size = Vector3.new(0.1, 34, 34), Transparency = 1 })
+		local sphere = neon(s, LUNA_BLANCA, Vector3.one * 1, CFrame.new(center), 0.1)
+		sphere.Shape = Enum.PartType.Ball
+		tween(sphere, 0.5, { Size = Vector3.one * 11, Transparency = 1 })
+		Efectos.Dust(Vector3.new(center.X, 0.3, center.Z), 3, s)
+		Impactos.Crater(Vector3.new(center.X, 0, center.Z), 3.4, s)
+		ctx.destello(LUNA_BLANCA, 0.95)
+		return true
+	elseif e.tipo == "luna_corte" then
+		state.split = true
+		local moon = state.moon :: Model
+		local cf = moon:GetPivot()
+		local cutDir = cf:VectorToWorldSpace(Vector3.new(math.cos(CUT_ANGLE), math.sin(CUT_ANGLE), 0))
+		local normal = cf:VectorToWorldSpace(Vector3.new(-math.sin(CUT_ANGLE), math.cos(CUT_ANGLE), 0))
+		-- línea del corte, enorme
+		local center = cf.Position + cf.LookVector * -0.5
+		local slash = neon(s, Color3.new(1, 1, 1), Vector3.new(0.6, 0.6, 0.1), CFrame.lookAt(center, center + cutDir) + cf.LookVector * 0.6)
+		tween(slash, 0.12, { Size = Vector3.new(0.6, 0.6, MOON_R * 3.2) }, Enum.EasingStyle.Linear)
+		task.delay(0.4, function()
+			tween(slash, 0.6, { Size = Vector3.new(0.05, 0.05, MOON_R * 3.4), Transparency = 1 })
+		end)
+		-- las dos mitades se separan y giran un poco
+		local h1, h2 = state.h1 :: Model, state.h2 :: Model
+		local c = cf.Position
+		for i, half in { h1, h2 } do
+			local sign = if i == 1 then 1 else -1
+			local parts = {}
+			for _, p in half:GetDescendants() do
+				if p:IsA("BasePart") then
+					table.insert(parts, { p, p.CFrame })
+				end
+			end
+			local value = Instance.new("NumberValue")
+			value.Value = 0
+			value.Parent = s
+			value.Changed:Connect(function(a: number)
+				local off = normal * sign * a * 9 + cutDir * sign * a * 4 - Vector3.new(0, a * 5, 0)
+				local delta = CFrame.new(c + off) * CFrame.fromAxisAngle(cf.LookVector, math.rad(sign * a * 14)) * CFrame.new(-c)
+				for _, pc in parts do
+					pc[1].CFrame = delta * pc[2]
+				end
+			end)
+			tween(value, 2.6, { Value = 1 }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+		end
+		for _, x in moon:GetChildren() do
+			if x.Name == "Halo" then
+				tween(x, 1.5, { Transparency = 1 })
+			end
+		end
+		return true
+	elseif e.tipo == "grietas" then
+		local center = rigs.B.Parts.Torso.Position
+		local from = Vector3.new(center.X, 0, center.Z)
+		for i = 1, 10 do
+			local a = i / 10 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+			crack(s, from + Vector3.new(math.cos(a), 0, math.sin(a)) * 1.5, Vector3.new(math.cos(a), 0, math.sin(a)), rng:NextNumber(6, 14), rng)
+		end
+		return true
+	elseif e.tipo == "brillos" then
+		-- motas de luz que flotan en el aire hasta el final
+		local holder = Instance.new("Part")
+		holder.Anchored = true
+		holder.CanCollide = false
+		holder.Transparency = 1
+		holder.Size = Vector3.new(30, 8, 20)
+		holder.CFrame = CFrame.new(5, 4, 0)
+		holder.Parent = s
+		local pe = Instance.new("ParticleEmitter")
+		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		pe.Color = ColorSequence.new(LUNA_BLANCA, LUNA)
+		pe.LightEmission = 1
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.35), NumberSequenceKeypoint.new(1, 0) })
+		pe.Transparency = NumberSequence.new(0.2)
+		pe.Lifetime = NumberRange.new(2, 3.5)
+		pe.Rate = 40
+		pe.Speed = NumberRange.new(0.3, 1)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Acceleration = Vector3.new(0, 0.6, 0)
+		pe.Shape = Enum.ParticleEmitterShape.Box
+		pe.Parent = holder
+		return true
+	end
+	return false
+end
+
+function H.Terminar(_ctx: any)
+	if state.charge then
+		for _, sp in state.charge do
+			sp.part:Destroy()
+		end
+	end
+	state = {}
+end
+
+return H
+]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">Impactos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Impactos: efectos al estilo de los juegos de batalla de Roblox.
 --   Trozos (fragmentos de neón que saltan), Crater (rocas levantadas), Fantasma (estela del
 --   cuerpo al hacer un dash), Arco (tajo blanco en forma de media luna), Cadenas (desde el
@@ -3396,7 +4104,298 @@ end
 
 return Impactos
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">Muneco</string><ProtectedString name="Source"><![CDATA[--!strict
+<Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">Katana</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Katana "Getsuei" (sombra de luna): katana de un solo filo, hecha solo con piezas de Roblox.
+--   · hoja curva (sori) de acero oscuro con sección shinogi-zukuri: filo a un lado, lomo
+--     (mune) con arista al otro, línea del shinogi y canal (bo-hi) en el shinogi-ji
+--   · hamon (la línea ondulada del temple) brillante, color luz de luna, a lo largo del filo
+--   · punta kissaki con la curva del filo (fukura) y la línea yokote
+--   · habaki dorado, seppa, tsuba negra con borde dorado, media luna y estrellas
+--   · tsuka con piel de raya (samegawa) blanca bajo el trenzado (ito) morado en rombos,
+--     menuki dorados, fuchi y kashira
+-- Katana.Build() devuelve un Model con PrimaryPart "Handle"; la hoja apunta a +Y y el filo
+-- mira a +X (el lomo a -X).
+
+local Forja = require(script.Parent.Forja)
+
+local Katana = {}
+
+local LUNA = Color3.fromRGB(175, 230, 255)
+
+local STYLE = {
+	Hamon = { Color = Color3.fromRGB(110, 205, 255), Material = Enum.Material.Neon, Reflectance = 0, Transparency = 0.2 },
+	Jigane = { Color = Color3.fromRGB(196, 202, 216), Material = Enum.Material.Metal, Reflectance = 0 },
+	Shinogi = { Color = Color3.fromRGB(84, 90, 108), Material = Enum.Material.Metal, Reflectance = 0.1 },
+	Mune = { Color = Color3.fromRGB(165, 170, 184), Material = Enum.Material.Metal, Reflectance = 0.2 },
+	Hi = { Color = Color3.fromRGB(12, 12, 18), Material = Enum.Material.Metal, Reflectance = 0.1 },
+	Oro = { Color = Color3.fromRGB(214, 172, 82), Material = Enum.Material.Metal, Reflectance = 0.25 },
+	OroOscuro = { Color = Color3.fromRGB(150, 110, 45), Material = Enum.Material.Metal, Reflectance = 0.1 },
+	Hierro = { Color = Color3.fromRGB(22, 22, 28), Material = Enum.Material.Metal, Reflectance = 0.08 },
+	Same = { Color = Color3.fromRGB(232, 228, 214), Material = Enum.Material.Pebble, Reflectance = 0 },
+	Ito = { Color = Color3.fromRGB(70, 30, 110), Material = Enum.Material.Fabric, Reflectance = 0 },
+	Brillo = { Color = LUNA, Material = Enum.Material.Neon, Reflectance = 0 },
+}
+
+Katana.LENGTH = 4.3
+local L = Katana.LENGTH
+local SORI = 0.17 -- curvatura: cuánto se separa el lomo en la punta
+local YOKOTE = L - 0.52 -- donde empieza la punta (kissaki)
+
+-- Lomo (mune) en cada altura: la hoja se curva hacia atrás
+local function spineX(y: number): number
+	local a = math.clamp(y / L, 0, 1)
+	return -0.12 - SORI * a * a
+end
+
+-- Ancho de la hoja (del lomo al filo)
+local function widthAt(y: number): number
+	local a = math.clamp(y / YOKOTE, 0, 1)
+	return 0.3 - 0.075 * a
+end
+
+-- Línea del hamon: fracción del camino del filo al shinogi (ondas irregulares, gunome)
+local function hamonAt(y: number): number
+	return 0.34 + 0.07 * math.sin(y * 6.5) + 0.04 * math.sin(y * 15.3 + 1.2) + 0.02 * math.sin(y * 31 + 0.4)
+end
+
+-- Sección de la hoja a una altura: 8 puntos alrededor
+--   1 filo · 2 hamon (delante) · 3 shinogi (delante) · 4 lomo (delante) · 5 arista del lomo
+--   6 lomo (detrás) · 7 shinogi (detrás) · 8 hamon (detrás)
+local function section(y: number, scale: number, hamonFrac: number?): { Vector3 }
+	local xb = spineX(y)
+	local w = widthAt(y) * scale
+	local xe = xb + w
+	local xs = xb + w * 0.24
+	local h = 0.048 * (1 - 0.35 * y / L) * math.max(scale, 0.35)
+	local hm = h * 0.62
+	local f = hamonFrac or hamonAt(y)
+	local edge = Vector3.new(xe, y, 0)
+	local sf = Vector3.new(xs, y, h)
+	local sb = Vector3.new(xs, y, -h)
+	return {
+		edge,
+		edge:Lerp(sf, f),
+		sf,
+		Vector3.new(xb, y, hm),
+		Vector3.new(xb - 0.022 * math.max(scale, 0.4), y, 0),
+		Vector3.new(xb, y, -hm),
+		sb,
+		edge:Lerp(sb, f),
+	}
+end
+
+local FACES = { "Hamon", "Jigane", "Shinogi", "Mune", "Mune", "Shinogi", "Jigane", "Hamon" }
+
+local function buildBlade(model: Model)
+	local rings: { { Vector3 } } = {}
+	local ys: { number } = {}
+	-- cuerpo de la hoja: anillos cada ~0.14 para que el hamon ondule
+	local n = 27
+	for i = 0, n do
+		local y = YOKOTE * i / n
+		table.insert(ys, y)
+		table.insert(rings, section(y, 1))
+	end
+	-- punta: el filo sube en curva (fukura) hasta juntarse con el lomo
+	local tipRings = 6
+	for i = 1, tipRings do
+		local a = i / (tipRings + 1)
+		local y = YOKOTE + (L - 0.03 - YOKOTE) * a
+		local scale = math.sqrt(1 - a ^ 1.7) * 0.97
+		table.insert(ys, y)
+		table.insert(rings, section(y, scale, 0.42))
+	end
+	for i = 1, #rings - 1 do
+		local lo, hi = rings[i], rings[i + 1]
+		local yMid = (ys[i] + ys[i + 1]) / 2
+		local inside = Vector3.new(spineX(yMid) + widthAt(yMid) * 0.35, yMid, 0)
+		for k = 1, 8 do
+			local k2 = k % 8 + 1
+			local style = STYLE[FACES[k]]
+			Forja.triangle(model, lo[k], lo[k2], hi[k], inside, style, "Hoja")
+			Forja.triangle(model, lo[k2], hi[k2], hi[k], inside, style, "Hoja")
+		end
+	end
+	-- cierre de la punta
+	local last = rings[#rings]
+	local tip = Vector3.new(spineX(L) + 0.035, L, 0)
+	local inside = (last[1] + last[5]) / 2 + Vector3.new(0, 0.01, 0)
+	for k = 1, 8 do
+		local style = if FACES[k] == "Hamon" then STYLE.Hamon else STYLE[FACES[k]]
+		Forja.triangle(model, last[k], last[k % 8 + 1], tip, inside, style, "Punta")
+	end
+	-- cierre de abajo (dentro del habaki, por si se ve)
+	local first = rings[1]
+	for k = 2, 7 do
+		Forja.triangle(model, first[1], first[k], first[k + 1], Vector3.new(0, 0.05, 0), STYLE.Shinogi, "Base")
+	end
+	-- yokote: línea fina que separa la punta, en las dos caras
+	for side = -1, 1, 2 do
+		local s = section(YOKOTE, 1)
+		local a, b = s[1], s[3]
+		if side < 0 then
+			b = s[7]
+		end
+		local p = Forja.part("Part", model, STYLE.Brillo, "Yokote")
+		local dir = b - a
+		p.Size = Vector3.new(0.012, 0.012, dir.Magnitude)
+		p.CFrame = CFrame.lookAt((a + b) / 2, b)
+	end
+	-- bo-hi: canal oscuro por el shinogi-ji, de casi la base a dos tercios de la hoja
+	for side = -1, 1, 2 do
+		local pts = {}
+		for i = 0, 12 do
+			local y = 0.32 + (L * 0.66 - 0.32) * i / 12
+			local s = section(y, 1)
+			local a, b = s[3], s[4]
+			if side < 0 then
+				a, b = s[7], s[6]
+			end
+			table.insert(pts, (a + b) / 2)
+		end
+		for i = 1, #pts - 1 do
+			local a, b = pts[i], pts[i + 1]
+			local s = section((a.Y + b.Y) / 2, 1)
+			local faceW = (s[3] - s[4]).Magnitude
+			local p = Forja.part("Part", model, STYLE.Hi, "Hi")
+			p.Size = Vector3.new(faceW * 0.5, 0.006, (b - a).Magnitude + 0.01)
+			local mid = (a + b) / 2
+			local across = (if side > 0 then s[3] - s[4] else s[7] - s[6]).Unit
+			local along = (b - a).Unit
+			local normal = across:Cross(along).Unit
+			if normal.Z * side < 0 then
+				normal = -normal
+			end
+			p.CFrame = CFrame.fromMatrix(mid + normal * 0.002, across, normal, -along)
+		end
+	end
+end
+
+local function buildHabaki(model: Model)
+	-- collar dorado que abraza la base de la hoja
+	local s0 = section(0, 1)
+	local xMid = (s0[1].X + s0[5].X) / 2
+	local w = s0[1].X - s0[5].X
+	local h = Forja.part("Part", model, STYLE.Oro, "Habaki")
+	h.Size = Vector3.new(w + 0.06, 0.28, 0.15)
+	h.CFrame = CFrame.new(xMid, 0.1, 0)
+	-- escalón de arriba, más estrecho, hacia la hoja
+	local top = Forja.part("Part", model, STYLE.Oro, "Habaki")
+	top.Size = Vector3.new(w + 0.03, 0.06, 0.11)
+	top.CFrame = CFrame.new(xMid, 0.27, 0)
+	-- grabado en diagonal
+	for side = -1, 1, 2 do
+		for i = 0, 3 do
+			local p = Forja.part("Part", model, STYLE.OroOscuro, "Grabado")
+			p.Size = Vector3.new(0.012, 0.2, 0.006)
+			p.CFrame = CFrame.new(xMid - w * 0.3 + i * w * 0.2, 0.1, side * 0.077) * CFrame.Angles(0, 0, math.rad(35))
+		end
+	end
+end
+
+local function ellipticDisc(model: Model, y: number, sx: number, sz: number, thick: number, style: Forja.Style, name: string): BasePart
+	local p = Forja.part("Part", model, style, name)
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(thick, sx, sz)
+	p.CFrame = CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90))
+	return p
+end
+
+local function buildTsuba(model: Model)
+	-- seppa (arandelas) y tsuba
+	ellipticDisc(model, -0.035, 0.42, 0.24, 0.03, STYLE.Oro, "Seppa")
+	ellipticDisc(model, -0.135, 0.42, 0.24, 0.03, STYLE.Oro, "Seppa")
+	ellipticDisc(model, -0.085, 0.86, 0.72, 0.045, STYLE.Oro, "TsubaBorde")
+	ellipticDisc(model, -0.085, 0.82, 0.68, 0.07, STYLE.Hierro, "Tsuba")
+	-- media luna dorada y estrellas en las dos caras
+	for _, face in { -0.048, -0.122 } do
+		local dir = if face > -0.085 then 1 else -1
+		local yy = face + dir * 0.003
+		local pts = {}
+		for i = 0, 10 do
+			local a = math.rad(200 + i * 14)
+			table.insert(pts, Vector3.new(math.cos(a) * 0.29, yy, math.sin(a) * 0.23))
+		end
+		-- dos mitades que se afinan hacia las puntas
+		local half = 6
+		local left, right = {}, {}
+		for i = half, 1, -1 do
+			table.insert(left, pts[i])
+		end
+		for i = half, #pts do
+			table.insert(right, pts[i])
+		end
+		for _, list in { left, right } do
+			for i = 1, #list - 1 do
+				local r = 0.035 * (1 - (i - 1) / (#list - 1)) + 0.008
+				local p = Forja.rod(model, list[i], list[i + 1], r, STYLE.Oro, "Luna")
+				p.Size = Vector3.new(p.Size.X, 0.012, r * 2)
+				p.CFrame = CFrame.lookAt((list[i] + list[i + 1]) / 2, list[i + 1], Vector3.new(0, dir, 0)) * CFrame.Angles(0, math.rad(90), 0)
+			end
+		end
+		for _, star in { Vector3.new(0.12, 0, 0.12), Vector3.new(0.25, 0, -0.02), Vector3.new(0.05, 0, 0.21) } do
+			Forja.ellipsoid(model, Vector3.new(star.X, yy, star.Z), Vector3.new(0.045, 0.01, 0.045), STYLE.Brillo, "Estrella")
+		end
+	end
+end
+
+local GRIP_TOP = -0.15
+local GRIP_BOTTOM = -1.42
+
+local function buildTsuka(model: Model)
+	-- fuchi
+	Forja.collar(model, -0.19, 0.105, 0.08, STYLE.Hierro, "Fuchi")
+	Forja.collar(model, -0.155, 0.11, 0.015, STYLE.Oro, "FuchiBorde")
+	-- piel de raya debajo del trenzado
+	local same = Forja.rod(model, Vector3.new(0, -0.22, 0), Vector3.new(0, -1.33, 0), 0.088, STYLE.Same, "Samegawa")
+	same.Size = Vector3.new(same.Size.X, 0.176, 0.15) -- un poco ovalada
+	-- ito: cada vuelta son dos tiras cruzadas; entre ellas asoman rombos blancos
+	local wraps = 8
+	for i = 0, wraps - 1 do
+		local y = -0.29 - i * (1.0 / wraps)
+		-- las tiras se inclinan vistas desde la cara plana de la hoja (eje Z), así se cruzan en X
+		-- delante y detrás
+		for _, tilt in { 38, -38 } do
+			local p = Forja.collar(model, y, 0.095, 0.07, STYLE.Ito, "Ito")
+			p.Size = Vector3.new(p.Size.X, 0.19, 0.165)
+			p.CFrame = CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90 + tilt))
+		end
+		-- nudo en el centro de cada cruce
+		for side = -1, 1, 2 do
+			Forja.ellipsoid(model, Vector3.new(0, y, side * 0.08), Vector3.new(0.06, 0.06, 0.025), STYLE.Ito, "Nudo")
+		end
+	end
+	-- menuki dorados (adornos bajo el trenzado), uno a cada lado
+	for side = -1, 1, 2 do
+		Forja.ellipsoid(model, Vector3.new(side * 0.012, -0.72, side * 0.083), Vector3.new(0.06, 0.2, 0.035), STYLE.Oro, "Menuki")
+		Forja.ellipsoid(model, Vector3.new(side * 0.012, -0.62, side * 0.085), Vector3.new(0.045, 0.045, 0.03), STYLE.Brillo, "MenukiGema")
+	end
+	-- kashira (remate) con borde dorado
+	Forja.collar(model, -1.36, 0.1, 0.05, STYLE.Oro, "KashiraBorde")
+	local k = Forja.ellipsoid(model, Vector3.new(0, -1.41, 0), Vector3.new(0.2, 0.13, 0.17), STYLE.Hierro, "Kashira")
+	local _ = k
+	Forja.ellipsoid(model, Vector3.new(0, -1.465, 0), Vector3.new(0.06, 0.03, 0.06), STYLE.Brillo, "KashiraGema")
+end
+
+function Katana.Build(): Model
+	local model = Instance.new("Model")
+	model.Name = "Katana"
+	buildBlade(model)
+	buildHabaki(model)
+	buildTsuba(model)
+	buildTsuka(model)
+	local handle = Forja.finish(model, GRIP_TOP - 0.1, GRIP_BOTTOM + 0.1)
+	local light = Instance.new("PointLight")
+	light.Color = LUNA
+	light.Range = 4
+	light.Brightness = 0.8
+	light.Parent = handle
+	return model
+end
+
+return Katana
+]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">Muneco</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Muneco: un personaje R6 de Roblox (cabeza, torso, brazos y piernas de bloque) con espada,
 -- animado por código. Todas las piezas están ancladas y se colocan cada fotograma con
 -- BulkMoveTo, así la misma pose sale igual en Studio (sin jugar) y en el juego.
@@ -3465,7 +4464,7 @@ local function block(model: Model, name: string, size: Vector3, color: Color3): 
 	return p
 end
 
-export type Colores = { Cabeza: Color3, Torso: Color3, Brazos: Color3, Piernas: Color3, Borde: Color3? }
+export type Colores = { Cabeza: Color3, Torso: Color3, Brazos: Color3, Piernas: Color3, Borde: Color3?, SinCara: boolean? }
 
 function Muneco.Build(name: string, colors: Colores, swordModule: any, swordScale: number): Rig
 	local model = Instance.new("Model")
@@ -3477,11 +4476,13 @@ function Muneco.Build(name: string, colors: Colores, swordModule: any, swordScal
 	mesh.MeshType = Enum.MeshType.Head
 	mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
 	mesh.Parent = parts.Head
-	local face = Instance.new("Decal")
-	face.Name = "face"
-	face.Texture = "rbxasset://textures/face.png"
-	face.Face = Enum.NormalId.Front
-	face.Parent = parts.Head
+	if not colors.SinCara then
+		local face = Instance.new("Decal")
+		face.Name = "face"
+		face.Texture = "rbxasset://textures/face.png"
+		face.Face = Enum.NormalId.Front
+		face.Parent = parts.Head
+	end
 	parts.RightArm = block(model, "Right Arm", Vector3.new(1, 2, 1), colors.Brazos)
 	parts.LeftArm = block(model, "Left Arm", Vector3.new(1, 2, 1), colors.Brazos)
 	parts.RightLeg = block(model, "Right Leg", Vector3.new(1, 2, 1), colors.Piernas)
@@ -3654,7 +4655,7 @@ return Muneco
 ]]></ProtectedString></Properties></Item>
 </Item>
 </Item>
-<Item class="ServerScriptService" referent="RBX16"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX15"><Properties><string name="Name">Server</string><ProtectedString name="Source"><![CDATA[-- Servidor: el jugador aparece en una plataforma escondida, lejos de la arena; la pelea la
+<Item class="ServerScriptService" referent="RBX18"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX17"><Properties><string name="Name">Server</string><ProtectedString name="Source"><![CDATA[-- Servidor: el jugador aparece en una plataforma escondida, lejos de la arena; la pelea la
 -- monta y la reproduce cada cliente (src/client).
 local spawn = Instance.new("SpawnLocation")
 spawn.Name = "Espera"
@@ -3668,17 +4669,29 @@ spawn.Duration = 0
 spawn.Parent = workspace
 ]]></ProtectedString></Properties></Item>
 </Item>
-<Item class="StarterPlayer" referent="RBX19"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX18"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX17"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Cliente: reproduce la pelea entre los dos muñecos una y otra vez.
--- Atributos del workspace para Studio: "CombateManual" la deja quieta (para revisar poses) y
--- "EsperarSenal" hace que espere a que alguien ponga "Empezar" (para grabarla desde el inicio).
+<Item class="StarterPlayer" referent="RBX21"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX20"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX19"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Cliente: reproduce las escenas una y otra vez: la pelea y la habilidad de la katana.
+-- Atributos del workspace para Studio:
+--   "CombateManual" deja la escena quieta (para revisar poses)
+--   "EsperarSenal" hace que espere a que alguien ponga "Empezar" (para grabarla desde el inicio)
+--   "Escena" = "Pelea" o "Habilidad" reproduce solo esa
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 
-local Combate = require(ReplicatedStorage.Shared.Combate)
+local Shared = ReplicatedStorage.Shared
+local Combate = require(Shared.Combate)
+local Escenas = {
+	Pelea = require(Shared.Guion),
+	Habilidad = require(Shared.Habilidad),
+}
 
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
 end)
+
+local only = workspace:GetAttribute("Escena")
+local order = if only and Escenas[only] then { only } else { "Pelea", "Habilidad" }
+
+Combate.Usar(Escenas[order[1]])
 Combate.Setup()
 if workspace:GetAttribute("CombateManual") then
 	return
@@ -3690,6 +4703,7 @@ if workspace:GetAttribute("EsperarSenal") then
 else
 	task.wait(1.5)
 end
+local i = 1
 while true do
 	local done = false
 	Combate.Play(function()
@@ -3699,6 +4713,8 @@ while true do
 		task.wait(0.2)
 	until done
 	task.wait(1)
+	i = i % #order + 1
+	Combate.Usar(Escenas[order[i]])
 	Combate.Setup()
 	task.wait(0.5)
 end

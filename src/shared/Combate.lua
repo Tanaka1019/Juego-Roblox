@@ -14,7 +14,7 @@ local Players = game:GetService("Players")
 local Muneco = require(script.Parent.Muneco)
 local Efectos = require(script.Parent.Efectos)
 local Impactos = require(script.Parent.Impactos)
-local G = require(script.Parent.Guion)
+local G: any = require(script.Parent.Guion)
 local Espada = require(script.Parent.Espada)
 local EspadaCarmesi = require(script.Parent.EspadaCarmesi)
 
@@ -25,6 +25,8 @@ local BLANCO = Color3.fromRGB(235, 245, 255)
 local AZUL = Color3.fromRGB(120, 200, 255)
 
 local rigs: { [string]: Muneco.Rig } = {}
+local DEFAULT_FIGHTERS: any
+local colorOf: (string) -> Color3
 -- Escena calculada de antemano (poses a 120 fotogramas por segundo)
 local baked: { [string]: { Muneco.Pose } } = {}
 
@@ -458,6 +460,61 @@ local function buildArena(model: Model)
 	clouds.Parent = workspace.Terrain
 end
 
+-- Luchadores por defecto (los del guion de la pelea)
+DEFAULT_FIGHTERS = {
+	A = {
+		nombre = "Blanco",
+		colores = {
+			Cabeza = Color3.fromRGB(240, 226, 226),
+			Torso = Color3.fromRGB(236, 222, 224),
+			Brazos = Color3.fromRGB(240, 226, 226),
+			Piernas = Color3.fromRGB(214, 200, 204),
+		},
+		espada = Espada,
+		escala = 1.15,
+		color = AZUL,
+	},
+	B = {
+		nombre = "Negro",
+		colores = {
+			Cabeza = Color3.fromRGB(28, 28, 32),
+			Torso = Color3.fromRGB(22, 22, 26),
+			Brazos = Color3.fromRGB(26, 26, 30),
+			Piernas = Color3.fromRGB(40, 14, 18),
+			Borde = Color3.fromRGB(255, 40, 45),
+		},
+		espada = EspadaCarmesi,
+		escala = 1.0,
+		color = ROJO,
+	},
+}
+
+function colorOf(name: string): Color3
+	local f = (G.Luchadores or DEFAULT_FIGHTERS)[name]
+	return f.color or (if name == "A" then AZUL else ROJO)
+end
+
+-- Cambia de guion (pelea, habilidad...). Lo calculado de cada guion se guarda y se reutiliza.
+local cache: { [any]: any } = {}
+function Combate.Usar(guion: any)
+	cache[G] = { keys = keys, tracks = tracks, distTable = distTable, baked = baked }
+	G = guion
+	local c = cache[guion]
+	if c then
+		keys, tracks, distTable, baked = c.keys, c.tracks, c.distTable, c.baked
+	else
+		keys, tracks, distTable, baked = {}, {}, {}, {}
+	end
+end
+
+function Combate.Rigs(): { [string]: Muneco.Rig }
+	return rigs
+end
+
+function Combate.Guion(): any
+	return G
+end
+
 function Combate.Setup(): Model
 	local old = workspace:FindFirstChild("Combate")
 	if old then
@@ -467,23 +524,15 @@ function Combate.Setup(): Model
 	model.Name = "Combate"
 	buildArena(model)
 	lightingNormal()
-	rigs.A = Muneco.Build("Blanco", {
-		Cabeza = Color3.fromRGB(240, 226, 226),
-		Torso = Color3.fromRGB(236, 222, 224),
-		Brazos = Color3.fromRGB(240, 226, 226),
-		Piernas = Color3.fromRGB(214, 200, 204),
-	}, Espada, 1.15)
-	rigs.B = Muneco.Build("Negro", {
-		Cabeza = Color3.fromRGB(28, 28, 32),
-		Torso = Color3.fromRGB(22, 22, 26),
-		Brazos = Color3.fromRGB(26, 26, 30),
-		Piernas = Color3.fromRGB(40, 14, 18),
-		Borde = Color3.fromRGB(255, 40, 45),
-	}, EspadaCarmesi, 1.0)
+	local fighters = G.Luchadores or DEFAULT_FIGHTERS
+	for _, name in { "A", "B" } do
+		local f = fighters[name]
+		rigs[name] = Muneco.Build(f.nombre, f.colores, f.espada, f.escala)
+	end
 	for name, rig in rigs do
 		rig.Model.Parent = model
 		local base, tip = rig.BladeBase, rig.BladeTip
-		trails[name] = Efectos.SwordTrail(rig.Handle, base + (tip - base) * 0.15, tip, if name == "A" then AZUL else ROJO)
+		trails[name] = Efectos.SwordTrail(rig.Handle, base + (tip - base) * 0.15, tip, colorOf(name))
 	end
 	-- la escena se calcula una sola vez (las siguientes veces se reutiliza)
 	if not baked.A then
@@ -1469,7 +1518,35 @@ function Combate.Play(onFinished: (() -> ())?)
 		return list
 	end
 
+	-- lo que necesita un guion para sus propios efectos
+	local ctx = {
+		scene = s,
+		rigs = rigs,
+		camera = camera,
+		temblor = function(f: number)
+			shake = math.max(shake, f)
+		end,
+		destello = function(color: Color3, amount: number)
+			flash.BackgroundColor3 = color
+			flashAmt = amount
+		end,
+		glitch = function(dur: number, power: number)
+			glitchUntil = os.clock() + dur
+			glitchPower = power
+		end,
+		impacto = function(dur: number)
+			impactUntil = os.clock() + dur
+		end,
+		baseplate = baseplate,
+	}
+	if G.Empezar then
+		G.Empezar(ctx)
+	end
+
 	local function fire(ev: any)
+		if G.Efecto and G.Efecto(ev, ctx) then
+			return
+		end
 		if ev.tipo == "choque" then
 			local a0, a1 = Muneco.Blade(rigs.A)
 			local b0, b1 = Muneco.Blade(rigs.B)
@@ -1544,6 +1621,9 @@ function Combate.Play(onFinished: (() -> ())?)
 		local prevT = t
 		t += dt
 		Combate.PoseAt(t)
+		if G.Paso then
+			G.Paso(t, ctx)
+		end
 		for i, ev in G.Eventos do
 			if not fired[i] and ev.t <= t and ev.t > prevT - 1e-6 then
 				fired[i] = true
@@ -1556,7 +1636,7 @@ function Combate.Play(onFinished: (() -> ())?)
 			if t > g.untilT then
 				table.remove(ghosts, i)
 			elseif t >= g.next then
-				Impactos.Fantasma(bodyParts(g.who), if g.who == "A" then AZUL else ROJO, s, 0.3)
+				Impactos.Fantasma(bodyParts(g.who), colorOf(g.who), s, 0.3)
 				g.next = t + 0.035
 			end
 		end
@@ -1614,6 +1694,9 @@ function Combate.Play(onFinished: (() -> ())?)
 			blur.Size = 0
 			for _, c in chains do
 				c.destroy()
+			end
+			if G.Terminar then
+				G.Terminar(ctx)
 			end
 			if onFinished then
 				onFinished()

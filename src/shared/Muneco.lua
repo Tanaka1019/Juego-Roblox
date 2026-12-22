@@ -67,7 +67,7 @@ local function block(model: Model, name: string, size: Vector3, color: Color3): 
 	return p
 end
 
-export type Colores = { Cabeza: Color3, Torso: Color3, Brazos: Color3, Piernas: Color3, Borde: Color3? }
+export type Colores = { Cabeza: Color3, Torso: Color3, Brazos: Color3, Piernas: Color3, Borde: Color3?, SinCara: boolean? }
 
 function Muneco.Build(name: string, colors: Colores, swordModule: any, swordScale: number): Rig
 	local model = Instance.new("Model")
@@ -79,11 +79,13 @@ function Muneco.Build(name: string, colors: Colores, swordModule: any, swordScal
 	mesh.MeshType = Enum.MeshType.Head
 	mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
 	mesh.Parent = parts.Head
-	local face = Instance.new("Decal")
-	face.Name = "face"
-	face.Texture = "rbxasset://textures/face.png"
-	face.Face = Enum.NormalId.Front
-	face.Parent = parts.Head
+	if not colors.SinCara then
+		local face = Instance.new("Decal")
+		face.Name = "face"
+		face.Texture = "rbxasset://textures/face.png"
+		face.Face = Enum.NormalId.Front
+		face.Parent = parts.Head
+	end
 	parts.RightArm = block(model, "Right Arm", Vector3.new(1, 2, 1), colors.Brazos)
 	parts.LeftArm = block(model, "Left Arm", Vector3.new(1, 2, 1), colors.Brazos)
 	parts.RightLeg = block(model, "Right Leg", Vector3.new(1, 2, 1), colors.Piernas)
