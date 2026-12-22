@@ -231,8 +231,8 @@ function Efectos.Wave(from: Vector3, to: Vector3, color: Color3, duration: numbe
 	end
 	local holder, att = emitterAt(from, model)
 	local trail = Instance.new("ParticleEmitter")
-	trail.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
-	trail.LightEmission = 1
+	trail.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color)
+	trail.LightEmission = 0.7
 	trail.Size = NumberSequence.new(0.3, 0)
 	trail.Lifetime = NumberRange.new(0.3, 0.5)
 	trail.Speed = NumberRange.new(1, 3)
@@ -289,8 +289,8 @@ function Efectos.SwordTrail(handle: BasePart, base: Vector3, tip: Vector3, color
 	trail.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
 	trail.LightEmission = 1
 	trail.LightInfluence = 0
-	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
-	trail.Lifetime = 0.22
+	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	trail.Lifetime = 0.14
 	trail.MinLength = 0.02
 	trail.FaceCamera = false
 	trail.Enabled = false

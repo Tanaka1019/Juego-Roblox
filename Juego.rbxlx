@@ -1,266 +1,918 @@
 <roblox version="4">
 <Item class="Workspace" referent="RBX1"><Properties><string name="Name">Workspace</string></Properties></Item>
 <Item class="Lighting" referent="RBX2"><Properties><string name="Name">Lighting</string><token name="Technology">4</token></Properties></Item>
-<Item class="ReplicatedStorage" referent="RBX12"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX11"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">Coreografia</string><ProtectedString name="Source"><![CDATA[--!strict
--- Coreografia: la pelea entre el Caballero de Aurora (A) y el Caballero del Eclipse (B).
+<Item class="ReplicatedStorage" referent="RBX14"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX13"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">Combate</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Combate: monta la baseplate con los dos muñecos R6 y reproduce el guion (Guion.lua) con
+-- efectos al estilo de los vídeos de batallas de Roblox.
 --
--- Tiempo de escena en segundos (la cámara lenta lo estira, ver Lento).
--- A empieza a la izquierda (x negativa) mirando hacia +X; B a la derecha mirando hacia -X.
---
--- Cada fotograma clave de un luchador: t, x, z, h (altura de la pelvis), yaw (grados),
--- up (pose de tronco y brazos), st (postura de piernas), ease (cómo llega a este fotograma)
--- y o (ángulos sueltos que sustituyen a los de la pose). Lo que falta se hereda del anterior.
+--   Combate.Setup()     arena y muñecos (también vale en Studio sin jugar)
+--   Combate.PoseAt(t)   pone a los dos en el instante t
+--   Combate.Revisar()   busca espadas que se atraviesan, cuerpos que se meten uno en otro, etc.
+--   Combate.Play(fin)   reproduce la escena con efectos y cámara (cliente)
 
-local C = {}
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
 
-----------------------------------------------------------------------
--- Poses de tronco y brazos (ángulos en grados {X, Y, Z})
--- RS/RE/RW: hombro, codo y muñeca derechos (brazo de la espada); LS/LE/LW: izquierdos
-----------------------------------------------------------------------
-C.Poses = {
-	relajado = { Waist = { 0, 0, 0 }, Neck = { 0, 0, 0 }, RS = { 8, 0, 8 }, RE = { 18, 0, 0 }, RW = { -8, 0, 0 }, LS = { 4, 0, 8 }, LE = { 14, 0, 0 } },
-	guardia = { Waist = { 6, -18, 0 }, Neck = { -4, 18, 0 }, RS = { 42, 10, 12 }, RE = { 52, 0, 0 }, RW = { -38, 0, 0 }, LS = { 38, -10, 16 }, LE = { 75, 0, 0 } },
-	-- tajo diagonal de arriba-derecha a abajo-izquierda
-	diag_prep = { Waist = { -6, -38, 0 }, Neck = { 0, 32, 0 }, RS = { 150, -55, 12 }, RE = { 35, 0, 0 }, RW = { -70, 0, 0 }, LS = { 60, 30, 20 }, LE = { 70, 0, 0 } },
-	diag_fin = { Waist = { 16, 34, 0 }, Neck = { -8, -30, 0 }, RS = { 45, 62, 0 }, RE = { 8, 0, 0 }, RW = { -62, 0, 0 }, LS = { -15, 0, 30 }, LE = { 30, 0, 0 } },
-	-- espadas trabadas en X
-	trabado = { Waist = { 10, 8, 0 }, Neck = { -6, -6, 0 }, RS = { 72, 28, 8 }, RE = { 22, 0, 0 }, RW = { -40, 0, 0 }, LS = { 50, 30, 15 }, LE = { 80, 0, 0 } },
-	-- tajo vertical desde arriba
-	alto_prep = { Waist = { -14, -10, 0 }, Neck = { 6, 10, 0 }, RS = { 168, 0, 8 }, RE = { 35, 0, 0 }, RW = { -60, 0, 0 }, LS = { 70, 0, 25 }, LE = { 50, 0, 0 } },
-	alto_fin = { Waist = { 22, 0, 0 }, Neck = { -16, 0, 0 }, RS = { 62, 0, 4 }, RE = { 4, 0, 0 }, RW = { -78, 0, 0 }, LS = { -20, 0, 25 }, LE = { 30, 0, 0 } },
-	-- tajo horizontal de derecha a izquierda
-	horiz_prep = { Waist = { 0, -50, 0 }, Neck = { 0, 44, 0 }, RS = { 82, -95, 8 }, RE = { 22, 0, 0 }, RW = { -98, 0, 0 }, LS = { 70, 45, 0 }, LE = { 60, 0, 0 } },
-	horiz_fin = { Waist = { 4, 45, 0 }, Neck = { 0, -40, 0 }, RS = { 82, 75, 0 }, RE = { 10, 0, 0 }, RW = { -88, 0, 0 }, LS = { -15, 0, 35 }, LE = { 25, 0, 0 } },
-	-- estocada
-	esto_prep = { Waist = { 0, -32, 0 }, Neck = { 0, 30, 0 }, RS = { 25, -10, 12 }, RE = { 100, 0, 0 }, RW = { -120, 0, 0 }, LS = { 70, 20, 10 }, LE = { 40, 0, 0 } },
-	esto_fin = { Waist = { 8, 18, 0 }, Neck = { -4, -18, 0 }, RS = { 88, 8, 0 }, RE = { 0, 0, 0 }, RW = { -88, 0, 0 }, LS = { -35, 0, 25 }, LE = { 20, 0, 0 } },
-	-- tajo ascendente (de abajo arriba)
-	asc_prep = { Waist = { 18, -30, 0 }, Neck = { -10, 28, 0 }, RS = { -25, -20, 25 }, RE = { 25, 0, 0 }, RW = { -10, 0, 0 }, LS = { 50, 20, 20 }, LE = { 60, 0, 0 } },
-	asc_fin = { Waist = { -16, 20, 0 }, Neck = { 10, -15, 0 }, RS = { 172, 20, 5 }, RE = { 2, 0, 0 }, RW = { -82, 0, 0 }, LS = { -20, 0, 35 }, LE = { 20, 0, 0 } },
-	-- bloqueos
-	bloq_alto = { Waist = { -6, 0, 0 }, Neck = { -12, 0, 0 }, RS = { 150, 15, 15 }, RE = { 25, 0, 0 }, RW = { 0, 90, 0 }, LS = { 150, -15, 20 }, LE = { 40, 0, 0 } },
-	bloq_medio = { Waist = { 2, 12, 0 }, Neck = { 0, -10, 0 }, RS = { 48, 38, 8 }, RE = { 48, 0, 0 }, RW = { -6, 0, 0 }, LS = { 45, -30, 10 }, LE = { 85, 0, 0 } },
-	-- espada al cielo (cargar)
-	cielo = { Waist = { -12, 0, 0 }, Neck = { -20, 0, 0 }, RS = { 176, 0, 5 }, RE = { 0, 0, 0 }, RW = { -86, 0, 0 }, LS = { 35, 0, 40 }, LE = { 25, 0, 0 } },
-	-- carga baja hacia atrás (espada a un lado, lista para salir disparado)
-	carga_baja = { Waist = { 22, -55, 0 }, Neck = { -18, 50, 0 }, RS = { 20, -100, 20 }, RE = { 30, 0, 0 }, RW = { -55, 0, 0 }, LS = { 60, 60, 10 }, LE = { 50, 0, 0 } },
-	-- desequilibrado (le han apartado la espada)
-	tambaleo = { Waist = { -20, 25, 0 }, Neck = { 20, -10, 0 }, RS = { 150, 60, 40 }, RE = { 10, 0, 0 }, RW = { -40, 0, 0 }, LS = { 40, 0, 60 }, LE = { 30, 0, 0 } },
-	-- de rodillas con la espada clavada
-	rendido = { Waist = { 28, 0, 0 }, Neck = { 30, 0, 0 }, RS = { 55, 20, 8 }, RE = { 15, 0, 0 }, RW = { -160, 0, 0 }, LS = { 20, 10, 20 }, LE = { 40, 0, 0 } },
-	-- remate: espada extendida hacia un lado, de espaldas al rival
-	remate = { Waist = { 8, 30, 0 }, Neck = { 0, -20, 0 }, RS = { 70, 95, 0 }, RE = { 4, 0, 0 }, RW = { -78, 0, 0 }, LS = { 10, 0, 40 }, LE = { 20, 0, 0 } },
-}
+local Muneco = require(script.Parent.Muneco)
+local Efectos = require(script.Parent.Efectos)
+local Impactos = require(script.Parent.Impactos)
+local G = require(script.Parent.Guion)
+local Espada = require(script.Parent.Espada)
+local EspadaCarmesi = require(script.Parent.EspadaCarmesi)
 
-----------------------------------------------------------------------
--- Posturas de piernas: pies en el espacio del luchador (X derecha, Z hacia atrás; -Z es
--- delante), altura de la pelvis h e inclinación Root. aire = pies colgando (Y relativa a la pelvis)
-----------------------------------------------------------------------
-C.Posturas = {
-	firme = { L = { -0.42, 0, 0.05 }, R = { 0.42, 0, -0.05 }, h = 2.72, Root = { 0, 0, 0 } },
-	guardia = { L = { -0.4, 0, -0.75 }, R = { 0.46, 0, 0.75 }, h = 2.45, Root = { 6, 0, 0 } },
-	estocada = { L = { -0.4, 0, -1.55 }, R = { 0.5, 0, 1.3 }, h = 2.0, Root = { 14, 0, 0 } },
-	ancho = { L = { -0.95, 0, -0.45 }, R = { 0.95, 0, 0.55 }, h = 2.2, Root = { 4, 0, 0 } },
-	agachado = { L = { -0.6, 0, -0.85 }, R = { 0.6, 0, 0.95 }, h = 1.75, Root = { 18, 0, 0 } },
-	aire = { L = { -0.4, -1.9, -0.55 }, R = { 0.45, -1.7, 0.45 }, h = 0, Root = { 0, 0, 0 }, aire = true },
-	rodilla = { L = { -0.42, 0, -0.95 }, R = { 0.45, 0, 1.35 }, h = 1.45, Root = { 10, 0, 0 } },
-}
+local Combate = {}
 
-local A, B = -90, 90 -- hacia dónde mira cada uno (yaw)
+local ROJO = Color3.fromRGB(255, 35, 40)
+local BLANCO = Color3.fromRGB(235, 245, 255)
+local AZUL = Color3.fromRGB(120, 200, 255)
 
 ----------------------------------------------------------------------
 -- Fotogramas clave
 ----------------------------------------------------------------------
-C.A = {
-	{ t = 0, x = -7, z = 0, yaw = A, up = "relajado", st = "firme" },
-	{ t = 1.6, up = "guardia", st = "guardia" },
-	{ t = 2.6, up = "guardia", st = "guardia", o = { Waist = { 8, -20, 0 } } },
-	{ t = 3.05, x = -6.6, up = "diag_prep", st = "agachado" },
-	{ t = 3.45, x = -2.9, up = "diag_prep", st = "estocada", ease = "in" },
-	{ t = 3.6, x = -2.5, up = "trabado", st = "estocada", ease = "out" },
-	{ t = 4.4, x = -2.4, up = "trabado", st = "estocada" },
-	{ t = 4.75, x = -2.15, up = "trabado", st = "estocada", o = { Waist = { 16, 4, 0 } } },
-	{ t = 5.0, x = -2.6, up = "guardia", st = "guardia", ease = "out" },
-	{ t = 5.2, x = -3.1, h = 3.4, up = "guardia", st = "aire" },
-	{ t = 5.45, x = -4.3, up = "guardia", st = "guardia", ease = "in" },
-	-- B ataca: A bloquea arriba, en medio y esquiva la estocada
-	{ t = 5.95, x = -4.3, up = "guardia", st = "guardia" },
-	{ t = 6.12, up = "bloq_alto", st = "ancho", ease = "out" },
-	{ t = 6.35, up = "bloq_alto", st = "ancho" },
-	{ t = 6.62, up = "bloq_medio", st = "guardia", ease = "out" },
-	{ t = 6.9, up = "bloq_medio", st = "guardia" },
-	{ t = 7.12, x = -4.1, z = 1.7, up = "guardia", st = "guardia", ease = "out", o = { Root = { 6, 0, -14 } } },
-	{ t = 7.35, x = -4.0, z = 1.5, up = "horiz_prep", st = "guardia" },
-	{ t = 7.6, x = -3.5, z = 1.1, up = "horiz_fin", st = "estocada", ease = "out" },
-	{ t = 7.9, x = -4.2, z = 0.6, up = "guardia", st = "guardia" },
-	{ t = 8.3, x = -5.0, z = 0.0, up = "guardia", st = "guardia" },
-	-- llega la onda de B: bloquea y le empuja hacia atrás
-	{ t = 9.25, x = -5.0, up = "bloq_medio", st = "ancho", ease = "out" },
-	{ t = 9.75, x = -5.0, up = "bloq_medio", st = "ancho" },
-	{ t = 10.2, x = -7.0, up = "bloq_medio", st = "agachado", ease = "out" },
-	-- A carga su técnica y lanza el combo
-	{ t = 10.4, x = -7.0, up = "carga_baja", st = "agachado" },
-	{ t = 10.95, x = -7.0, up = "carga_baja", st = "agachado" },
-	{ t = 11.15, x = 0.8, up = "horiz_prep", st = "estocada", ease = "in" },
-	{ t = 11.25, x = 1.0, up = "horiz_fin", st = "estocada", ease = "out" },
-	{ t = 11.42, x = 1.1, up = "diag_prep", st = "guardia" },
-	{ t = 11.55, x = 1.3, up = "diag_fin", st = "estocada", ease = "out" },
-	{ t = 11.72, x = 1.2, up = "asc_prep", st = "agachado" },
-	{ t = 11.88, x = 1.4, up = "asc_fin", st = "estocada", ease = "out" },
-	-- salto final y choque en el aire
-	{ t = 12.1, x = 1.2, up = "guardia", st = "agachado" },
-	{ t = 12.45, x = 2.0, z = 0.5, h = 6.0, up = "alto_prep", st = "aire", ease = "out" },
-	{ t = 12.7, x = 2.35, z = 0.45, h = 6.3, up = "trabado", st = "aire", ease = "out" },
-	{ t = 13.05, x = 3.6, z = 0.8, h = 5.0, up = "horiz_fin", st = "aire" },
-	{ t = 13.35, x = 5.6, z = 0.8, up = "remate", st = "estocada", ease = "in" },
-	{ t = 14.6, x = 5.6, up = "remate", st = "estocada" },
-	{ t = 15.3, x = 5.6, up = "relajado", st = "firme" },
-	{ t = 16.5, x = 5.6, up = "relajado", st = "firme" },
+type Key = {
+	t: number,
+	pos: Vector3,
+	air: boolean,
+	yaw: number,
+	lean: Vector3,
+	mano: Vector3,
+	hoja: Vector3,
+	dos: boolean,
+	izq: Vector3?,
+	pd: Vector3,
+	pi: Vector3,
+	ease: string,
 }
 
-C.B = {
-	{ t = 0, x = 7, z = 0, yaw = B, up = "relajado", st = "firme" },
-	{ t = 1.7, up = "guardia", st = "guardia" },
-	{ t = 2.6, up = "guardia", st = "guardia" },
-	{ t = 3.05, x = 6.6, up = "diag_prep", st = "agachado" },
-	{ t = 3.45, x = 2.9, up = "diag_prep", st = "estocada", ease = "in" },
-	{ t = 3.6, x = 2.5, up = "trabado", st = "estocada", ease = "out" },
-	{ t = 4.4, x = 2.4, up = "trabado", st = "estocada" },
-	{ t = 4.75, x = 2.65, up = "trabado", st = "estocada", o = { Waist = { 4, 12, 0 } } },
-	{ t = 5.0, x = 3.0, up = "guardia", st = "guardia", ease = "out" },
-	{ t = 5.3, x = 2.0, up = "guardia", st = "guardia" },
-	-- B avanza y ataca tres veces
-	{ t = 5.75, x = 0.2, up = "alto_prep", st = "guardia" },
-	{ t = 6.12, x = -0.2, up = "alto_fin", st = "estocada", ease = "out" },
-	{ t = 6.35, x = -0.2, up = "horiz_prep", st = "guardia" },
-	{ t = 6.62, x = -0.4, up = "horiz_fin", st = "estocada", ease = "out" },
-	{ t = 6.95, x = -0.6, up = "esto_prep", st = "guardia" },
-	{ t = 7.2, x = -2.2, up = "esto_fin", st = "estocada", ease = "out" },
-	{ t = 7.42, x = -1.9, up = "bloq_medio", st = "guardia", yaw = 110 },
-	{ t = 7.6, x = -1.8, up = "bloq_medio", st = "guardia" },
-	{ t = 7.9, x = 0.5, up = "guardia", st = "guardia", yaw = B },
-	{ t = 8.3, x = 3.8, up = "guardia", st = "guardia" },
-	-- B carga y lanza una onda
-	{ t = 8.55, up = "cielo", st = "ancho" },
-	{ t = 9.15, up = "cielo", st = "ancho" },
-	{ t = 9.32, x = 3.4, up = "alto_fin", st = "estocada", ease = "out" },
-	{ t = 10.2, up = "alto_fin", st = "estocada" },
-	{ t = 10.6, x = 3.6, up = "guardia", st = "guardia" },
-	-- recibe el combo de A
-	{ t = 11.1, up = "bloq_medio", st = "guardia", ease = "out" },
-	{ t = 11.25, up = "bloq_medio", st = "ancho" },
-	{ t = 11.45, x = 3.8, up = "bloq_alto", st = "ancho", ease = "out" },
-	{ t = 11.55, up = "bloq_alto", st = "ancho" },
-	{ t = 11.88, x = 4.3, up = "tambaleo", st = "guardia", ease = "out" },
-	{ t = 12.1, x = 4.0, up = "guardia", st = "agachado" },
-	{ t = 12.45, x = 3.3, z = -0.5, h = 6.0, up = "alto_prep", st = "aire", ease = "out" },
-	{ t = 12.7, x = 2.95, z = -0.45, h = 6.3, up = "trabado", st = "aire", ease = "out" },
-	{ t = 13.05, x = 1.7, z = -0.8, h = 5.0, up = "horiz_fin", st = "aire" },
-	{ t = 13.35, x = -0.3, z = -0.8, up = "remate", st = "estocada", ease = "in" },
-	{ t = 14.1, x = -0.3, up = "remate", st = "estocada" },
-	{ t = 14.4, up = "tambaleo", st = "guardia" },
-	{ t = 15.0, x = -0.3, up = "rendido", st = "rodilla", ease = "out" },
-	{ t = 16.5, up = "rendido", st = "rodilla" },
+local function v3(t: { number }?): Vector3
+	if not t then
+		return Vector3.zero
+	end
+	return Vector3.new(t[1], t[2], t[3])
+end
+
+local function prepare(raw: { any }): { Key }
+	local out: { Key } = {}
+	local last: any = {}
+	for _, k in raw do
+		local cur = table.clone(last)
+		for key, v in k do
+			cur[key] = v
+		end
+		-- la altura en el aire solo vale para su fotograma
+		cur.y = k.y
+		cur.ease = k.ease or "inout"
+		cur.mano = k.mano
+		cur.hoja = k.hoja
+		last = cur
+		local brazo = G.Brazos[cur.brazo]
+		local piernas = G.Piernas[cur.piernas]
+		table.insert(out, {
+			t = cur.t,
+			pos = Vector3.new(cur.x, cur.y or 3, cur.z or 0),
+			air = cur.y ~= nil,
+			yaw = cur.yaw,
+			lean = v3(cur.lean),
+			mano = v3(cur.mano or brazo.mano),
+			hoja = v3(cur.hoja or brazo.hoja).Unit,
+			dos = brazo.dos == true,
+			izq = if brazo.izq then v3(brazo.izq) else nil,
+			pd = v3(piernas[1]),
+			pi = v3(piernas[2]),
+			ease = cur.ease,
+		})
+	end
+	return out
+end
+
+local function ease(style: string, a: number): number
+	if style == "linear" then
+		return a
+	elseif style == "in" then
+		return a * a * a
+	elseif style == "out" then
+		return 1 - (1 - a) ^ 3
+	end
+	return a * a * (3 - 2 * a)
+end
+
+local function nlerp(a: Vector3, b: Vector3, t: number): Vector3
+	local v = a:Lerp(b, t)
+	if v.Magnitude < 1e-3 then
+		return b
+	end
+	return v.Unit
+end
+
+local keys: { [string]: { Key } } = {}
+
+local function findSegment(list: { Key }, t: number): (Key, Key, number)
+	local i = 1
+	while i < #list and list[i + 1].t <= t do
+		i += 1
+	end
+	local a, b = list[i], list[math.min(i + 1, #list)]
+	local alpha = 0
+	if b ~= a and b.t > a.t then
+		alpha = ease(b.ease, math.clamp((t - a.t) / (b.t - a.t), 0, 1))
+	end
+	return a, b, alpha
+end
+
+-- Distancia recorrida por el suelo (para el ciclo de correr)
+local distTable: { [string]: { number } } = {}
+local STEP = 1 / 120
+
+local function rawPos(list: { Key }, t: number): (Vector3, boolean)
+	local a, b, alpha = findSegment(list, t)
+	return a.pos:Lerp(b.pos, alpha), a.air or b.air
+end
+
+local function buildDistances(name: string)
+	local list = keys[name]
+	local d = { 0 }
+	local last = rawPos(list, 0)
+	local total = 0
+	for i = 1, math.ceil(G.Duracion / STEP) + 2 do
+		local p = rawPos(list, i * STEP)
+		total += (Vector3.new(p.X, 0, p.Z) - Vector3.new(last.X, 0, last.Z)).Magnitude
+		d[i + 1] = total
+		last = p
+	end
+	distTable[name] = d
+end
+
+local function rawSample(name: string, t: number): Muneco.Pose
+	local list = keys[name]
+	local a, b, alpha = findSegment(list, t)
+	local pos = a.pos:Lerp(b.pos, alpha)
+	local air = a.air or b.air
+	local pd = a.pd:Lerp(b.pd, alpha)
+	local pi = a.pi:Lerp(b.pi, alpha)
+	local lean = a.lean:Lerp(b.lean, alpha)
+	local brazoI = Vector3.new(10, 0, 10)
+	-- correr: velocidad horizontal por diferencia
+	if not air then
+		local p2 = rawPos(list, t + 0.03)
+		local speed = (Vector3.new(p2.X, 0, p2.Z) - Vector3.new(pos.X, 0, pos.Z)).Magnitude / 0.03
+		if speed > 2.5 and speed < 16 then
+			local d = distTable[name]
+			local i = math.clamp(math.floor(t / STEP) + 1, 1, #d)
+			local phase = d[i] * 0.9
+			local amp = math.clamp((speed - 2.5) / 6, 0, 1)
+			pd = pd:Lerp(Vector3.new(math.sin(phase) * 45, 0, 4), amp)
+			pi = pi:Lerp(Vector3.new(-math.sin(phase) * 45, 0, 4), amp)
+			brazoI = Vector3.new(math.sin(phase) * 40, 0, 8)
+			lean += Vector3.new(10 * amp, 0, 0)
+		end
+	end
+	local izq = nil
+	if a.izq and b.izq then
+		izq = a.izq:Lerp(b.izq, alpha)
+	elseif (if alpha < 0.5 then a.izq else b.izq) then
+		izq = if alpha < 0.5 then a.izq else b.izq
+	end
+	return {
+		Pos = pos,
+		Yaw = a.yaw + (b.yaw - a.yaw) * alpha,
+		Lean = lean,
+		Mano = a.mano:Lerp(b.mano, alpha),
+		Hoja = nlerp(a.hoja, b.hoja, alpha),
+		DosManos = if alpha < 0.5 then a.dos else b.dos,
+		Izq = izq,
+		BrazoI = brazoI,
+		PiernaD = pd,
+		PiernaI = pi,
+		Cabeza = Vector3.new(lean.X * 0.4, -lean.Y * 0.6, 0),
+		Suelo = not air,
+	}
+end
+
+local rigs: { [string]: Muneco.Rig } = {}
+
+local SIZES = {
+	Torso = Vector3.new(2, 2, 1),
+	Head = Vector3.new(1.25, 1.25, 1.25),
+	RightArm = Vector3.new(1, 2, 1),
+	LeftArm = Vector3.new(1, 2, 1),
+	RightLeg = Vector3.new(1, 2, 1),
+	LeftLeg = Vector3.new(1, 2, 1),
 }
+
+-- ¿Cuánto se mete la hoja dentro de una pieza? (0 si no la toca)
+local function bladeInside(cf: CFrame, size: Vector3, b0: Vector3, b1: Vector3, margin: number): number
+	local deepest = 0
+	for i = 0, 14 do
+		local p = cf:PointToObjectSpace(b0:Lerp(b1, i / 14))
+		local dx = size.X / 2 + margin - math.abs(p.X)
+		local dy = size.Y / 2 + margin - math.abs(p.Y)
+		local dz = size.Z / 2 + margin - math.abs(p.Z)
+		if dx > 0 and dy > 0 and dz > 0 then
+			deepest = math.max(deepest, math.min(dx, dy, dz))
+		end
+	end
+	return deepest
+end
+
+local function inWindow(t: number, tipo: string, extra: number): boolean
+	for _, ev in G.Eventos do
+		if ev.tipo == tipo and math.abs(ev.t - t) <= extra then
+			return true
+		end
+	end
+	return false
+end
+
+-- Que la hoja no atraviese cuerpos: si se mete en el suyo o en el del rival (fuera de un golpe),
+-- se gira la hoja alrededor de la mano lo mínimo para que deje de tocarlo
+local OWN = { "Torso", "Head", "RightLeg", "LeftLeg" }
+local ALL = { "Torso", "Head", "RightArm", "LeftArm", "RightLeg", "LeftLeg" }
+
+local function penetration(name: string, pose: Muneco.Pose, other: { [string]: CFrame }?): number
+	local cfs, swordCF = Muneco.Solve(rigs[name], pose)
+	local b0, b1 = Muneco.Blade(rigs[name], swordCF)
+	local total = 0
+	for _, part in OWN do
+		total += bladeInside(cfs[part], SIZES[part], b0, b1, 0.08)
+	end
+	if other then
+		for _, part in ALL do
+			total += bladeInside(other[part], SIZES[part], b0, b1, 0.08)
+		end
+	end
+	return total
+end
+
+local function sample(name: string, t: number): Muneco.Pose
+	local pose = rawSample(name, t)
+	if not rigs[name] then
+		return pose
+	end
+	local otherName = if name == "A" then "B" else "A"
+	local other = nil
+	if not inWindow(t, "golpe", 0.12) then
+		other = (Muneco.Solve(rigs[otherName], rawSample(otherName, t)))
+	end
+	if penetration(name, pose, other) <= 0 then
+		return pose
+	end
+	local base = pose.Hoja
+	local perp1 = base:Cross(Vector3.yAxis)
+	if perp1.Magnitude < 0.1 then
+		perp1 = base:Cross(Vector3.xAxis)
+	end
+	perp1 = perp1.Unit
+	local perp2 = base:Cross(perp1).Unit
+	for _, deg in { 8, 16, 25, 35, 50, 65, 80 } do
+		local best, bestDir = math.huge, nil
+		for i = 0, 11 do
+			local a = i / 12 * math.pi * 2
+			local axis = perp1 * math.cos(a) + perp2 * math.sin(a)
+			local dir = (CFrame.fromAxisAngle(axis, math.rad(deg)) * base).Unit
+			local test = table.clone(pose)
+			test.Hoja = dir
+			local p = penetration(name, test, other)
+			if p < best then
+				best, bestDir = p, dir
+			end
+		end
+		if best <= 0 and bestDir then
+			pose.Hoja = bestDir
+			return pose
+		end
+	end
+	return pose
+end
 
 ----------------------------------------------------------------------
--- Efectos en el tiempo
---   choque: chispas donde se cruzan las hojas (tam = tamaño)
---   polvo: polvo en los pies de un luchador · carga/fincarga: energía en su espada
---   onda: onda cortante de B a A · blanco: destello en pantalla · temblor: sacudida
---   titulo: texto grande en pantalla
+-- Escena
 ----------------------------------------------------------------------
-C.Eventos = {
-	{ t = 0.3, tipo = "titulo", texto = "AURORA   VS   ECLIPSE", dur = 2.2 },
-	{ t = 3.05, tipo = "polvo", quien = "A" },
-	{ t = 3.05, tipo = "polvo", quien = "B" },
-	{ t = 3.6, tipo = "choque", tam = 1.6 },
-	{ t = 3.6, tipo = "temblor", fuerza = 0.6 },
-	{ t = 3.6, tipo = "blanco", fuerza = 0.35 },
-	{ t = 4.0, tipo = "choque", tam = 0.5 },
-	{ t = 4.4, tipo = "choque", tam = 0.5 },
-	{ t = 4.75, tipo = "choque", tam = 0.9 },
-	{ t = 5.45, tipo = "polvo", quien = "A" },
-	{ t = 6.12, tipo = "choque", tam = 1.1 },
-	{ t = 6.12, tipo = "temblor", fuerza = 0.35 },
-	{ t = 6.12, tipo = "polvo", quien = "A" },
-	{ t = 6.62, tipo = "choque", tam = 1.0 },
-	{ t = 6.62, tipo = "temblor", fuerza = 0.25 },
-	{ t = 7.12, tipo = "polvo", quien = "A" },
-	{ t = 7.6, tipo = "choque", tam = 1.0 },
-	{ t = 7.6, tipo = "temblor", fuerza = 0.25 },
-	{ t = 8.3, tipo = "polvo", quien = "B" },
-	{ t = 8.5, tipo = "carga", quien = "B" },
-	{ t = 9.28, tipo = "fincarga", quien = "B" },
-	{ t = 9.3, tipo = "onda", dur = 0.45 },
-	{ t = 9.32, tipo = "polvo", quien = "B" },
-	{ t = 9.75, tipo = "choque", tam = 2.0, solo = "A" },
-	{ t = 9.75, tipo = "temblor", fuerza = 0.9 },
-	{ t = 9.75, tipo = "blanco", fuerza = 0.5 },
-	{ t = 9.8, tipo = "polvo", quien = "A" },
-	{ t = 10.4, tipo = "carga", quien = "A" },
-	{ t = 10.95, tipo = "fincarga", quien = "A" },
-	{ t = 10.95, tipo = "polvo", quien = "A" },
-	{ t = 11.25, tipo = "choque", tam = 1.0 },
-	{ t = 11.25, tipo = "temblor", fuerza = 0.3 },
-	{ t = 11.55, tipo = "choque", tam = 1.1 },
-	{ t = 11.55, tipo = "temblor", fuerza = 0.35 },
-	{ t = 11.88, tipo = "choque", tam = 1.5 },
-	{ t = 11.88, tipo = "temblor", fuerza = 0.6 },
-	{ t = 12.1, tipo = "polvo", quien = "A" },
-	{ t = 12.1, tipo = "polvo", quien = "B" },
-	{ t = 12.7, tipo = "choque", tam = 2.6 },
-	{ t = 12.7, tipo = "temblor", fuerza = 1.0 },
-	{ t = 12.7, tipo = "blanco", fuerza = 0.85 },
-	{ t = 13.35, tipo = "polvo", quien = "A" },
-	{ t = 13.35, tipo = "polvo", quien = "B" },
-	{ t = 14.15, tipo = "choque", tam = 0.7, solo = "B" },
-	{ t = 15.0, tipo = "polvo", quien = "B" },
-	{ t = 15.2, tipo = "titulo", texto = "VENCE  AURORA", dur = 1.6 },
-}
+local scene: Model? = nil
+local cameraAt: (number) -> (Vector3, Vector3, number)
+local trails: { [string]: Trail } = {}
+local baseplate: Part? = nil
+
+local function lightingNormal()
+	Lighting.ClockTime = 14.5
+	Lighting.Brightness = 2.2
+	Lighting.Ambient = Color3.fromRGB(90, 90, 100)
+	Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 140)
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 1
+	Lighting.GeographicLatitude = 35
+	Lighting.ExposureCompensation = 0
+	for _, c in Lighting:GetChildren() do
+		if c:IsA("PostEffect") or c:IsA("Atmosphere") or c:IsA("Sky") then
+			c:Destroy()
+		end
+	end
+	local atm = Instance.new("Atmosphere")
+	atm.Density = 0.25
+	atm.Offset = 0.1
+	atm.Color = Color3.fromRGB(200, 215, 235)
+	atm.Decay = Color3.fromRGB(110, 130, 160)
+	atm.Glare = 0
+	atm.Haze = 1
+	atm.Parent = Lighting
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.6
+	bloom.Size = 20
+	bloom.Threshold = 1.2
+	bloom.Parent = Lighting
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "Grado"
+	cc.Contrast = 0.1
+	cc.Saturation = 0.12
+	cc.Parent = Lighting
+	local imp = Instance.new("ColorCorrectionEffect")
+	imp.Name = "Impacto"
+	imp.Enabled = false
+	imp.Saturation = -1
+	imp.Contrast = 6
+	imp.Brightness = 0.15
+	imp.Parent = Lighting
+	local blur = Instance.new("BlurEffect")
+	blur.Name = "Desenfoque"
+	blur.Size = 0
+	blur.Parent = Lighting
+end
+
+local function buildArena(model: Model)
+	local base = Instance.new("Part")
+	base.Name = "Baseplate"
+	base.Anchored = true
+	base.Size = Vector3.new(512, 1, 512)
+	base.CFrame = CFrame.new(0, -0.5, 0)
+	base.Color = Color3.fromRGB(150, 152, 158)
+	base.Material = Enum.Material.Plastic
+	base.TopSurface = Enum.SurfaceType.Smooth
+	base.Parent = model
+	local tex = Instance.new("Texture")
+	tex.Texture = "rbxassetid://6372755229"
+	tex.Face = Enum.NormalId.Top
+	tex.StudsPerTileU = 8
+	tex.StudsPerTileV = 8
+	tex.Color3 = Color3.new(0, 0, 0)
+	tex.Transparency = 0.82
+	tex.Parent = base
+	baseplate = base
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = 0.55
+	clouds.Density = 0.6
+	clouds.Color = Color3.new(1, 1, 1)
+	clouds.Parent = workspace.Terrain
+end
+
+function Combate.Setup(): Model
+	local old = workspace:FindFirstChild("Combate")
+	if old then
+		old:Destroy()
+	end
+	local model = Instance.new("Model")
+	model.Name = "Combate"
+	buildArena(model)
+	lightingNormal()
+	rigs.A = Muneco.Build("Blanco", {
+		Cabeza = Color3.fromRGB(240, 226, 226),
+		Torso = Color3.fromRGB(236, 222, 224),
+		Brazos = Color3.fromRGB(240, 226, 226),
+		Piernas = Color3.fromRGB(214, 200, 204),
+	}, Espada, 1.15)
+	rigs.B = Muneco.Build("Negro", {
+		Cabeza = Color3.fromRGB(28, 28, 32),
+		Torso = Color3.fromRGB(22, 22, 26),
+		Brazos = Color3.fromRGB(26, 26, 30),
+		Piernas = Color3.fromRGB(40, 14, 18),
+		Borde = Color3.fromRGB(255, 40, 45),
+	}, EspadaCarmesi, 1.0)
+	for name, rig in rigs do
+		rig.Model.Parent = model
+		local base, tip = rig.BladeBase, rig.BladeTip
+		trails[name] = Efectos.SwordTrail(rig.Handle, base + (tip - base) * 0.15, tip, if name == "A" then AZUL else ROJO)
+	end
+	keys.A = prepare(G.A)
+	keys.B = prepare(G.B)
+	buildDistances("A")
+	buildDistances("B")
+	Combate.Afinar()
+	model.Parent = workspace
+	scene = model
+	Combate.PoseAt(0)
+	if RunService:IsClient() and RunService:IsRunning() then
+		local cam = workspace.CurrentCamera
+		cam.CameraType = Enum.CameraType.Scriptable
+		local p, l, f = cameraAt(0)
+		cam.CFrame = CFrame.lookAt(p, l)
+		cam.FieldOfView = f
+	end
+	return model
+end
+
+function Combate.PoseAt(t: number)
+	for name, rig in rigs do
+		Muneco.Apply(rig, sample(name, t))
+	end
+end
 
 ----------------------------------------------------------------------
--- Cámara: posición y punto de mira relativos al punto medio entre los dos luchadores
+-- Geometría: segmentos, cajas
 ----------------------------------------------------------------------
-C.Camara = {
-	{ t = 0, pos = { 0, 4, 19 }, mira = { 0, 2, 0 }, fov = 50 },
-	{ t = 2.2, pos = { -2, 3, 13 }, mira = { 0, 2.5, 0 }, fov = 50 },
-	{ t = 2.9, pos = { -13, 3, 5 }, mira = { 3, 3, 0 }, fov = 55 },
-	{ t = 3.4, pos = { 0, 3, 10 }, mira = { 0, 3, 0 }, fov = 55 },
-	{ t = 3.6, pos = { 2.5, 3, 6.5 }, mira = { 0, 3.3, 0 }, fov = 45 },
-	{ t = 4.6, pos = { -3, 2.6, 6 }, mira = { 0, 3.3, 0 }, fov = 45 },
-	{ t = 5.3, pos = { 0, 3.5, 13 }, mira = { 0, 2.6, 0 }, fov = 50 },
-	{ t = 6.0, pos = { 1.5, 3, 9 }, mira = { 0, 3, 0 }, fov = 50 },
-	{ t = 7.0, pos = { -1, 3, 9.5 }, mira = { 0, 2.8, 0 }, fov = 52 },
-	{ t = 7.9, pos = { 0, 4, 13 }, mira = { 0, 2.8, 0 }, fov = 52 },
-	{ t = 8.5, pos = { 8, 2.5, 6 }, mira = { 3, 4, 0 }, fov = 45 },
-	{ t = 9.2, pos = { 0, 3, 13 }, mira = { 0, 2.8, 0 }, fov = 55 },
-	{ t = 9.8, pos = { -2.5, 3, 11 }, mira = { -2, 2.8, 0 }, fov = 50 },
-	{ t = 10.4, pos = { -4, 2, 6 }, mira = { -6, 2.5, 0 }, fov = 45 },
-	{ t = 10.95, pos = { -4, 2, 6 }, mira = { -6, 2.5, 0 }, fov = 45 },
-	{ t = 11.15, pos = { 0, 3, 10 }, mira = { 0, 3, 0 }, fov = 55 },
-	{ t = 11.9, pos = { 2, 2.5, 8 }, mira = { 0, 3.2, 0 }, fov = 50 },
-	{ t = 12.3, pos = { 0, 1, 12 }, mira = { 0, 4.5, 0 }, fov = 55 },
-	{ t = 12.7, pos = { 2, 6.5, 7 }, mira = { 0, 7, 0 }, fov = 45 },
-	{ t = 13.2, pos = { -3.5, 6, 6.5 }, mira = { 0, 6.5, 0 }, fov = 45 },
-	{ t = 13.5, pos = { 0, 3.5, 13 }, mira = { 0, 2.5, 0 }, fov = 52 },
-	{ t = 14.3, pos = { -3, 2.5, 8 }, mira = { -2, 2.2, 0 }, fov = 48 },
-	{ t = 15.3, pos = { 0, 4, 15 }, mira = { 0, 2.4, 0 }, fov = 50 },
-	{ t = 16.5, pos = { 0, 6, 20 }, mira = { 0, 2.4, 0 }, fov = 50 },
-}
+local function closestSegments(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3): (Vector3, Vector3, number, number)
+	local d1, d2, r = q1 - p1, q2 - p2, p1 - p2
+	local a, e, f = d1:Dot(d1), d2:Dot(d2), d2:Dot(r)
+	local c = d1:Dot(r)
+	local b = d1:Dot(d2)
+	local denom = a * e - b * b
+	local s = if denom > 1e-6 then math.clamp((b * f - c * e) / denom, 0, 1) else 0
+	local t = (b * s + f) / e
+	if t < 0 then
+		t = 0
+		s = math.clamp(-c / a, 0, 1)
+	elseif t > 1 then
+		t = 1
+		s = math.clamp((b - c) / a, 0, 1)
+	end
+	return p1 + d1 * s, p2 + d2 * t, s, t
+end
 
--- Cámara lenta: entre t0 y t1 la escena va a "vel" (1 = normal)
-C.Lento = {
-	{ t0 = 3.57, t1 = 4.35, vel = 0.22 },
-	{ t0 = 6.1, t1 = 6.22, vel = 0.4 },
-	{ t0 = 9.7, t1 = 10.05, vel = 0.3 },
-	{ t0 = 11.85, t1 = 12.0, vel = 0.35 },
-	{ t0 = 12.62, t1 = 13.2, vel = 0.15 },
-}
+local function solved(name: string, t: number): ({ [string]: CFrame }, Vector3, Vector3)
+	local cfs, swordCF = Muneco.Solve(rigs[name], sample(name, t))
+	local b0, b1 = Muneco.Blade(rigs[name], swordCF)
+	return cfs, b0, b1
+end
 
-C.Duracion = 16.5
+----------------------------------------------------------------------
+-- Afinar: en cada choque mueve un poco la mano y la hoja de quien para el golpe, para que las
+-- hojas se crucen de verdad; en cada golpe, la del atacante, para que toque el cuerpo
+----------------------------------------------------------------------
+local function keyAt(list: { Key }, t: number): Key?
+	for _, k in list do
+		if math.abs(k.t - t) < 1e-3 then
+			return k
+		end
+	end
+	return nil
+end
 
-return C
+local function optimize(k: Key, cost: () -> number)
+	local best = cost()
+	for _ = 1, 5 do
+		for _, field in { "mano", "hoja" } do
+			for axis = 1, 3 do
+				for _, step in { 0.4, 0.2, 0.1, 0.05 } do
+					for _, sign in { 1, -1 } do
+						local old = (k :: any)[field]
+						local d = Vector3.new(if axis == 1 then step else 0, if axis == 2 then step else 0, if axis == 3 then step else 0) * sign
+						local new = old + d
+						if field == "hoja" then
+							new = new.Unit
+						end
+						(k :: any)[field] = new
+						local c = cost()
+						if c < best - 1e-4 then
+							best = c
+						else
+							(k :: any)[field] = old
+						end
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+function Combate.Afinar()
+	for _, ev in G.Eventos do
+		if ev.tipo == "choque" then
+			local who = ev.ajusta or "A"
+			local k = keyAt(keys[who], ev.t)
+			if k then
+				local k2 = table.clone(k)
+				for i, kk in keys[who] do
+					if kk == k then
+						keys[who][i] = k2
+					end
+				end
+				optimize(k2, function()
+					local _, a0, a1 = solved("A", ev.t)
+					local _, b0, b1 = solved("B", ev.t)
+					local pa, pb, s, u = closestSegments(a0, a1, b0, b1)
+					local c = (pa - pb).Magnitude
+					c += 2 * math.max(0, 0.35 - s) + 2 * math.max(0, s - 0.85)
+					c += 2 * math.max(0, 0.35 - u) + 2 * math.max(0, u - 0.85)
+					return c
+				end)
+			end
+		elseif ev.tipo == "golpe" then
+			local k = keyAt(keys[ev.por], ev.t)
+			if k then
+				local k2 = table.clone(k)
+				for i, kk in keys[ev.por] do
+					if kk == k then
+						keys[ev.por][i] = k2
+					end
+				end
+				optimize(k2, function()
+					local victim = solved(ev.victima, ev.t)
+					local _, b0, b1 = solved(ev.por, ev.t)
+					local torso = victim.Torso
+					-- que la hoja roce el torso: el punto más cercano a 0.7 del centro
+					local _, q = closestSegments(torso.Position, torso.Position, b0, b1)
+					return math.abs((q - torso.Position).Magnitude - 0.7)
+				end)
+			end
+		end
+	end
+end
+
+----------------------------------------------------------------------
+-- Revisar colisiones a lo largo de toda la escena
+----------------------------------------------------------------------
+function Combate.Revisar(): string
+	local problems: { string } = {}
+	local lastKind: { [string]: any } = {}
+	local function report(kind: string, t: number, detail: string)
+		if lastKind[kind] and t - lastKind[kind].t < 0.05 then
+			lastKind[kind].t = t
+			problems[lastKind[kind].i] = string.format("%.2f-%.2f %s %s", lastKind[kind].t0, t, kind, detail)
+			return
+		end
+		table.insert(problems, string.format("%.2f %s %s", t, kind, detail))
+		lastKind[kind] = { t = t, t0 = t, i = #problems }
+	end
+	local t = 0
+	while t <= G.Duracion do
+		local ca, a0, a1 = solved("A", t)
+		local cb, b0, b1 = solved("B", t)
+		-- las hojas se cruzan fuera de un choque
+		local pa, pb = closestSegments(a0, a1, b0, b1)
+		if (pa - pb).Magnitude < 0.2 and not inWindow(t, "choque", 0.2) then
+			report("hojas", t, string.format("%.2f", (pa - pb).Magnitude))
+		end
+		-- hoja dentro del otro fuera de un golpe
+		for _, pair in { { "A", a0, a1, cb }, { "B", b0, b1, ca } } do
+			for part, size in SIZES do
+				local d = bladeInside(pair[4][part], size, pair[2], pair[3], 0)
+				if d > 0.05 and not inWindow(t, "golpe", 0.12) then
+					report("atraviesa_" .. pair[1], t, part .. string.format(" %.2f", d))
+				end
+			end
+		end
+		-- su propia hoja dentro de su cuerpo
+		for _, pair in { { "A", a0, a1, ca }, { "B", b0, b1, cb } } do
+			for _, part in { "Torso", "Head", "RightLeg", "LeftLeg" } do
+				local d = bladeInside(pair[4][part], SIZES[part], pair[2], pair[3], 0)
+				if d > 0.05 then
+					report("propia_" .. pair[1], t, part .. string.format(" %.2f", d))
+				end
+			end
+		end
+		-- cuerpos metidos uno en otro
+		local dist = (ca.Torso.Position - cb.Torso.Position).Magnitude
+		if dist < 2.0 and not inWindow(t, "golpe", 0.2) then
+			report("cuerpos", t, string.format("%.2f", dist))
+		end
+		t += 1 / 60
+	end
+	-- choques: distancia entre hojas
+	for _, ev in G.Eventos do
+		if ev.tipo == "choque" then
+			local _, x0, x1 = solved("A", ev.t)
+			local _, y0, y1 = solved("B", ev.t)
+			local p, q, s, u = closestSegments(x0, x1, y0, y1)
+			table.insert(problems, string.format("choque %.2f dist=%.2f (A %.2f, B %.2f)", ev.t, (p - q).Magnitude, s, u))
+		elseif ev.tipo == "golpe" then
+			local cv = solved(ev.victima, ev.t)
+			local _, x0, x1 = solved(ev.por, ev.t)
+			local _, q = closestSegments(cv.Torso.Position, cv.Torso.Position, x0, x1)
+			table.insert(problems, string.format("golpe %.2f dist=%.2f", ev.t, (q - cv.Torso.Position).Magnitude))
+		end
+	end
+	return table.concat(problems, "\n")
+end
+
+----------------------------------------------------------------------
+-- Cámara
+----------------------------------------------------------------------
+local function refPoint(ref: { any }): Vector3
+	local base = Vector3.zero
+	local who = ref[1]
+	if who == "A" or who == "B" then
+		local p = rigs[who].Parts.Torso.Position
+		base = Vector3.new(p.X, 0, p.Z)
+	elseif who == "M" then
+		local a, b = rigs.A.Parts.Torso.Position, rigs.B.Parts.Torso.Position
+		base = Vector3.new((a.X + b.X) / 2, 0, (a.Z + b.Z) / 2)
+	end
+	return base + Vector3.new(ref[2], ref[3], ref[4])
+end
+
+function cameraAt(t: number): (Vector3, Vector3, number)
+	local list = G.Camara
+	local i = 1
+	while i < #list and list[i + 1].t <= t do
+		i += 1
+	end
+	local a, b = list[i], list[math.min(i + 1, #list)]
+	local alpha = 0
+	if b ~= a and not b.corte and b.t > a.t then
+		alpha = ease("inout", math.clamp((t - a.t) / (b.t - a.t), 0, 1))
+	end
+	local pos = refPoint(a.pos):Lerp(refPoint(b.pos), alpha)
+	local look = refPoint(a.mira):Lerp(refPoint(b.mira), alpha)
+	return pos, look, a.fov + (b.fov - a.fov) * alpha
+end
+
+function Combate.CameraAt(t: number): (Vector3, Vector3)
+	Combate.PoseAt(t)
+	local p, l = cameraAt(t)
+	return p, l
+end
+
+local function speedAt(t: number): number
+	for _, s in G.Lento do
+		if t >= s.t0 and t < s.t1 then
+			return s.vel
+		end
+	end
+	return 1
+end
+
+----------------------------------------------------------------------
+-- Dominio: el mundo se vuelve rojo
+----------------------------------------------------------------------
+local domainStuff: { Instance } = {}
+
+local function setDomain(on: boolean)
+	local s = scene :: Model
+	for _, x in domainStuff do
+		x:Destroy()
+	end
+	table.clear(domainStuff)
+	local atm = Lighting:FindFirstChildOfClass("Atmosphere") :: Atmosphere
+	local grade = Lighting:FindFirstChild("Grado") :: ColorCorrectionEffect
+	local base = baseplate :: Part
+	local tex = base:FindFirstChildOfClass("Texture") :: Texture
+	if on then
+		atm.Density = 0.62
+		atm.Offset = 0
+		atm.Color = Color3.fromRGB(200, 30, 30)
+		atm.Decay = Color3.fromRGB(70, 0, 5)
+		atm.Glare = 0.4
+		atm.Haze = 2.6
+		grade.TintColor = Color3.fromRGB(255, 160, 160)
+		grade.Contrast = 0.28
+		grade.Saturation = 0.25
+		Lighting.Ambient = Color3.fromRGB(120, 30, 30)
+		Lighting.OutdoorAmbient = Color3.fromRGB(150, 40, 40)
+		base.Material = Enum.Material.CrackedLava
+		base.Color = Color3.fromRGB(45, 8, 10)
+		tex.Transparency = 1
+		local center = Vector3.new(0, 0, 0)
+		table.insert(domainStuff, Impactos.Pinchos(center, 26, 34, s))
+		table.insert(domainStuff, Impactos.Rocas(center, s))
+		-- humo rojo
+		local holder = Instance.new("Part")
+		holder.Anchored = true
+		holder.CanCollide = false
+		holder.Transparency = 1
+		holder.Size = Vector3.new(70, 6, 70)
+		holder.CFrame = CFrame.new(0, 14, 0)
+		holder.Parent = s
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		smoke.Color = ColorSequence.new(Color3.fromRGB(150, 10, 15), Color3.fromRGB(40, 0, 0))
+		smoke.Size = NumberSequence.new(12, 22)
+		smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.55), NumberSequenceKeypoint.new(1, 1) })
+		smoke.Lifetime = NumberRange.new(3, 5)
+		smoke.Rate = 30
+		smoke.Speed = NumberRange.new(1, 3)
+		smoke.Rotation = NumberRange.new(0, 360)
+		smoke.RotSpeed = NumberRange.new(-20, 20)
+		smoke.LightInfluence = 0.3
+		smoke.Shape = Enum.ParticleEmitterShape.Box
+		smoke.Parent = holder
+		smoke:Emit(60)
+		table.insert(domainStuff, holder)
+	else
+		lightingNormal()
+		base.Material = Enum.Material.Plastic
+		base.Color = Color3.fromRGB(150, 152, 158)
+		tex.Transparency = 0.82
+	end
+end
+
+----------------------------------------------------------------------
+-- Interfaz: rayas de glitch y destellos
+----------------------------------------------------------------------
+local function buildGui(): (ScreenGui, { Frame }, Frame)
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Combate"
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	local bars = {}
+	for i = 1, 18 do
+		local f = Instance.new("Frame")
+		f.BorderSizePixel = 0
+		f.Visible = false
+		f.ZIndex = 3
+		f.Parent = gui
+		bars[i] = f
+	end
+	local flash = Instance.new("Frame")
+	flash.BorderSizePixel = 0
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BackgroundTransparency = 1
+	flash.ZIndex = 2
+	flash.Parent = gui
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	return gui, bars, flash
+end
+
+----------------------------------------------------------------------
+-- Reproducir
+----------------------------------------------------------------------
+function Combate.Play(onFinished: (() -> ())?)
+	assert(scene, "Llama antes a Combate.Setup()")
+	local s = scene :: Model
+	local camera = workspace.CurrentCamera
+	camera.CameraType = Enum.CameraType.Scriptable
+	local gui, bars, flash = buildGui()
+	local blur = Lighting:FindFirstChild("Desenfoque") :: BlurEffect
+	local fired: { [number]: boolean } = {}
+	local shake, flashAmt, glitchUntil, glitchPower = 0, 0, -1, 0
+	local impactUntil = -1
+	local ghosts: { { who: string, untilT: number, next: number } } = {}
+	local chains: { any } = {}
+	local t = 0
+	local lastTips: { [string]: Vector3 } = {}
+	local rng = Random.new()
+	local conn: RBXScriptConnection
+
+	local function bodyParts(who: string): { BasePart }
+		local list = {}
+		for _, p in rigs[who].Parts do
+			table.insert(list, p)
+		end
+		return list
+	end
+
+	local function fire(ev: any)
+		if ev.tipo == "choque" then
+			local a0, a1 = Muneco.Blade(rigs.A)
+			local b0, b1 = Muneco.Blade(rigs.B)
+			local pa, pb = closestSegments(a0, a1, b0, b1)
+			local pos = (pa + pb) / 2
+			local normal = (a1 - a0):Cross(b1 - b0)
+			if normal.Magnitude < 1e-3 then
+				normal = Vector3.zAxis
+			end
+			Efectos.Clash(pos, normal.Unit, AZUL, ROJO, ev.tam, s)
+			Impactos.Trozos(pos, normal.Unit, ROJO, math.floor(6 * ev.tam), s, 0.6)
+			Impactos.Trozos(pos, -normal.Unit, Color3.fromRGB(255, 240, 200), math.floor(5 * ev.tam), s, 0.6)
+		elseif ev.tipo == "golpe" then
+			local torso = rigs[ev.victima].Parts.Torso
+			local b0, b1 = Muneco.Blade(rigs[ev.por])
+			local _, q = closestSegments(torso.Position, torso.Position, b0, b1)
+			local dir = (b1 - b0):Cross(Vector3.yAxis)
+			if dir.Magnitude < 1e-3 then
+				dir = Vector3.xAxis
+			end
+			Impactos.Trozos(q, dir.Unit, ROJO, math.floor(14 * ev.tam), s)
+			Impactos.Trozos(q, -dir.Unit, Color3.fromRGB(255, 90, 90), math.floor(8 * ev.tam), s)
+			Efectos.Clash(q, dir.Unit, ROJO, Color3.fromRGB(255, 255, 255), ev.tam * 0.8, s)
+		elseif ev.tipo == "polvo" then
+			local p = rigs[ev.quien].Parts.Torso.Position
+			Efectos.Dust(Vector3.new(p.X, 0.3, p.Z), 1, s)
+		elseif ev.tipo == "fantasma" then
+			table.insert(ghosts, { who = ev.quien, untilT = ev.hasta, next = 0 })
+		elseif ev.tipo == "crater" then
+			local p = rigs[ev.quien].Parts.Torso.Position
+			Impactos.Crater(Vector3.new(p.X, 0, p.Z), ev.r, s)
+			Efectos.Dust(Vector3.new(p.X, 0.3, p.Z), 2, s)
+		elseif ev.tipo == "temblor" then
+			shake = math.max(shake, ev.fuerza)
+		elseif ev.tipo == "glitch" then
+			glitchUntil = os.clock() + ev.dur
+			glitchPower = ev.fuerza
+		elseif ev.tipo == "flash" then
+			flash.BackgroundColor3 = Color3.fromRGB(ev.color[1], ev.color[2], ev.color[3])
+			flashAmt = ev.fuerza
+		elseif ev.tipo == "impacto" then
+			impactUntil = os.clock() + ev.dur
+		elseif ev.tipo == "dominio" then
+			setDomain(ev.activo)
+			if not ev.activo then
+				for _, c in chains do
+					c.destroy()
+				end
+				table.clear(chains)
+			end
+		elseif ev.tipo == "cadenas" then
+			local target = rigs[ev.quien].Parts.Torso.Position + Vector3.new(0, 3.2, 0)
+			for i = 0, 5 do
+				local a = i / 6 * math.pi * 2 + 0.3
+				local from = target + Vector3.new(math.cos(a) * 16, if i % 2 == 0 then 18 else -3, math.sin(a) * 16)
+				if from.Y < 0.2 then
+					from = Vector3.new(from.X, 0.2, from.Z)
+				end
+				local show, destroy = Impactos.Cadena(from, target, s)
+				table.insert(chains, { show = show, destroy = destroy, t0 = ev.t, dur = ev.dur })
+			end
+		elseif ev.tipo == "arco" then
+			local p = rigs[ev.quien].Parts.Torso.Position
+			local g = ev.giro
+			local cf = CFrame.new(p) * CFrame.Angles(math.rad(g[1]), math.rad(g[2]), math.rad(g[3]))
+			Impactos.Arco(cf, 4.2, BLANCO, s, 0.4)
+		end
+	end
+
+	conn = RunService.RenderStepped:Connect(function(realDt)
+		local dt = math.min(realDt, 1 / 20) * speedAt(t)
+		local prevT = t
+		t += dt
+		Combate.PoseAt(t)
+		for i, ev in G.Eventos do
+			if not fired[i] and ev.t <= t and ev.t > prevT - 1e-6 then
+				fired[i] = true
+				fire(ev)
+			end
+		end
+		-- fantasmas durante los dash
+		for i = #ghosts, 1, -1 do
+			local g = ghosts[i]
+			if t > g.untilT then
+				table.remove(ghosts, i)
+			elseif t >= g.next then
+				Impactos.Fantasma(bodyParts(g.who), if g.who == "A" then AZUL else ROJO, s, 0.3)
+				g.next = t + 0.035
+			end
+		end
+		-- cadenas que se alargan y siguen atadas
+		for _, c in chains do
+			c.show(math.clamp((t - c.t0) / c.dur, 0, 1))
+		end
+		-- estelas según la velocidad de la punta
+		local fastest = 0
+		for name, rig in rigs do
+			local _, tip = Muneco.Blade(rig)
+			local last = lastTips[name]
+			if last and dt > 0 then
+				local speed = (tip - last).Magnitude / dt
+				trails[name].Enabled = speed > 22
+				fastest = math.max(fastest, speed)
+			end
+			lastTips[name] = tip
+		end
+		-- cámara con temblor y un poco de movimiento de mano
+		local pos, look, fov = cameraAt(t)
+		local offset = Vector3.new(math.noise(t * 1.3, 0.5) * 0.12, math.noise(t * 1.1, 4.5) * 0.12, 0)
+		if shake > 0.01 then
+			offset += rng:NextUnitVector() * shake * 0.5
+			shake *= math.exp(-realDt * 9)
+		end
+		camera.CFrame = CFrame.lookAt(pos + offset, look)
+		camera.FieldOfView = fov + shake * 4
+		blur.Size = math.clamp(shake * 10, 0, 8)
+		-- destello
+		flash.BackgroundTransparency = 1 - flashAmt
+		flashAmt *= math.exp(-realDt * 7)
+		-- fotograma de impacto en blanco y negro
+		local imp = Lighting:FindFirstChild("Impacto") :: ColorCorrectionEffect
+		imp.Enabled = os.clock() < impactUntil
+		-- rayas de glitch
+		local glitch = os.clock() < glitchUntil
+		for i, f in bars do
+			if glitch and rng:NextNumber() < 0.75 * glitchPower then
+				f.Visible = true
+				local h = rng:NextInteger(2, 14)
+				f.Size = UDim2.new(rng:NextNumber(0.15, 1), 0, 0, h)
+				f.Position = UDim2.fromScale(rng:NextNumber(-0.2, 0.6), rng:NextNumber(0, 1))
+				f.BackgroundColor3 = if rng:NextNumber() < 0.7 then ROJO else Color3.new(1, 1, 1)
+				f.BackgroundTransparency = rng:NextNumber(0, 0.4)
+			else
+				f.Visible = false
+			end
+			local _ = i
+		end
+		if t >= G.Duracion then
+			conn:Disconnect()
+			gui:Destroy()
+			imp.Enabled = false
+			blur.Size = 0
+			for _, c in chains do
+				c.destroy()
+			end
+			if onFinished then
+				onFinished()
+			end
+		end
+	end)
+end
+
+return Combate
 ]]></ProtectedString></Properties></Item>
 <Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Efectos</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Efectos: chispas de choque, destellos, ondas expansivas, polvo, cargas de energía, onda
@@ -495,8 +1147,8 @@ function Efectos.Wave(from: Vector3, to: Vector3, color: Color3, duration: numbe
 	end
 	local holder, att = emitterAt(from, model)
 	local trail = Instance.new("ParticleEmitter")
-	trail.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
-	trail.LightEmission = 1
+	trail.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color)
+	trail.LightEmission = 0.7
 	trail.Size = NumberSequence.new(0.3, 0)
 	trail.Lifetime = NumberRange.new(0.3, 0.5)
 	trail.Speed = NumberRange.new(1, 3)
@@ -553,8 +1205,8 @@ function Efectos.SwordTrail(handle: BasePart, base: Vector3, tip: Vector3, color
 	trail.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
 	trail.LightEmission = 1
 	trail.LightInfluence = 0
-	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
-	trail.Lifetime = 0.22
+	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	trail.Lifetime = 0.14
 	trail.MinLength = 0.02
 	trail.FaceCamera = false
 	trail.Enabled = false
@@ -692,7 +1344,126 @@ end
 
 return Espada
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">EspadaEclipse</string><ProtectedString name="Source"><![CDATA[--!strict
+<Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">EspadaCarmesi</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Espada Carmesí: espada larga dentada, negra con dientes y filo rojo incandescente
+-- (al estilo de las espadas de los juegos de batalla de Roblox).
+--   · hoja negra fina con una línea roja en el centro
+--   · dientes de sierra rojos a los dos lados, inclinados hacia la punta, cada vez más pequeños
+--   · punta roja, guarda negra en forma de V con brasas, puño rojo oscuro con tiras negras
+-- EspadaCarmesi.Build() devuelve un Model con PrimaryPart "Handle"; la hoja apunta a +Y.
+
+local Forja = require(script.Parent.Forja)
+
+local Carmesi = {}
+
+local ROJO = Color3.fromRGB(255, 30, 40)
+
+local STYLE = {
+	Filo = { Color = Color3.fromRGB(30, 30, 34), Material = Enum.Material.Metal, Reflectance = 0.1 },
+	Plano = { Color = Color3.fromRGB(12, 12, 14), Material = Enum.Material.Metal, Reflectance = 0.05 },
+	Pared = { Color = Color3.fromRGB(20, 6, 8), Material = Enum.Material.Metal, Reflectance = 0 },
+	Nucleo = { Color = ROJO, Material = Enum.Material.Neon, Reflectance = 0 },
+	Diente = { Color = ROJO, Material = Enum.Material.Neon, Reflectance = 0 },
+	DienteOscuro = { Color = Color3.fromRGB(90, 8, 12), Material = Enum.Material.Metal, Reflectance = 0 },
+	Negro = { Color = Color3.fromRGB(16, 16, 18), Material = Enum.Material.Metal, Reflectance = 0.1 },
+	Cuero = { Color = Color3.fromRGB(70, 6, 12), Material = Enum.Material.Leather, Reflectance = 0 },
+	Tira = { Color = Color3.fromRGB(10, 10, 12), Material = Enum.Material.Leather, Reflectance = 0 },
+}
+
+Carmesi.LENGTH = 4.4
+local LENGTH = Carmesi.LENGTH
+
+local RINGS: { Forja.Ring } = {
+	{ y = 0, w = 0.2, h = 0.06, bevel = 0.06, f = 0.05, d = 0 },
+	{ y = 0.15, w = 0.2, h = 0.06, bevel = 0.06, f = 0.05, d = 0.03 },
+	{ y = LENGTH * 0.6, w = 0.19, h = 0.055, bevel = 0.06, f = 0.045, d = 0.03 },
+	{ y = LENGTH * 0.88, w = 0.15, h = 0.045, bevel = 0.055, f = 0.03, d = 0 },
+}
+
+local function buildTeeth(model: Model)
+	-- dientes de sierra a cada lado: triángulos que salen del filo y miran a la punta
+	local count = 11
+	for side = -1, 1, 2 do
+		for i = 0, count - 1 do
+			local a = i / count
+			local y0 = 0.35 + a * (LENGTH * 0.82 - 0.35)
+			local len = 0.42 * (1 - a * 0.55)
+			local out = 0.16 * (1 - a * 0.5) + (if i % 2 == 0 then 0.05 else 0)
+			local edge = 0.095 * (1 - a * 0.25)
+			local base1 = Vector3.new(side * edge, y0, 0.03)
+			local base2 = Vector3.new(side * edge, y0 + len, 0.03)
+			local base3 = Vector3.new(side * edge, y0 + len, -0.03)
+			local base4 = Vector3.new(side * edge, y0, -0.03)
+			local apex = Vector3.new(side * (edge + out), y0 + len * 1.05, 0)
+			Forja.pyramid(model, { base1, base2, base3, base4 }, apex, if i % 3 == 2 then STYLE.DienteOscuro else STYLE.Diente, "Diente")
+		end
+	end
+	-- línea roja central en las dos caras
+	for face = -1, 1, 2 do
+		local line = Forja.part("Part", model, STYLE.Nucleo, "Linea")
+		line.Size = Vector3.new(0.035, LENGTH * 0.8, 0.01)
+		line.CFrame = CFrame.new(0, 0.2 + LENGTH * 0.4, face * 0.026)
+	end
+end
+
+local function buildGuard(model: Model)
+	-- guarda en V negra con puntas rojas
+	for side = -1, 1, 2 do
+		local pts = {}
+		for i = 0, 6 do
+			local a = i / 6
+			table.insert(pts, Vector3.new(side * (0.08 + a * 0.55), -0.02 + a * a * 0.32, 0))
+		end
+		Forja.curve(model, pts, 0.07, 0.035, STYLE.Negro, "Guarda")
+		Forja.ellipsoid(model, pts[#pts] + Vector3.new(side * 0.02, 0.03, 0), Vector3.new(0.09, 0.16, 0.09), STYLE.Nucleo, "PuntaGuarda")
+	end
+	local center = Forja.part("Part", model, STYLE.Negro, "GuardaCentro")
+	center.Size = Vector3.new(0.3, 0.14, 0.16)
+	center.CFrame = CFrame.new(0, -0.03, 0)
+	Forja.ellipsoid(model, Vector3.new(0, -0.03, 0), Vector3.new(0.12, 0.12, 0.2), STYLE.Nucleo, "Gema")
+end
+
+local function buildGrip(model: Model)
+	local grip = Forja.rod(model, Vector3.new(0, -0.1, 0), Vector3.new(0, -1.05, 0), 0.07, STYLE.Cuero, "Puno")
+	local _ = grip
+	for i = 0, 6 do
+		local y = -0.18 - i * 0.13
+		Forja.collar(model, y, 0.078, 0.035, STYLE.Tira, "Tira", if i % 2 == 0 then 20 else -20)
+	end
+	Forja.ellipsoid(model, Vector3.new(0, -1.13, 0), Vector3.new(0.17, 0.2, 0.17), STYLE.Negro, "Pomo")
+	Forja.pyramid(model, {
+		Vector3.new(-0.05, -1.2, -0.05),
+		Vector3.new(0.05, -1.2, -0.05),
+		Vector3.new(0.05, -1.2, 0.05),
+		Vector3.new(-0.05, -1.2, 0.05),
+	}, Vector3.new(0, -1.42, 0), STYLE.Diente, "PuntaPomo")
+end
+
+function Carmesi.Build(): Model
+	local model = Instance.new("Model")
+	model.Name = "EspadaCarmesi"
+	Forja.blade(model, RINGS, Vector3.new(0, LENGTH, 0), {
+		Filo = STYLE.Filo,
+		Plano = STYLE.Plano,
+		Pared = STYLE.Pared,
+		Fondo = STYLE.Nucleo,
+		Punta = STYLE.Diente,
+	})
+	buildTeeth(model)
+	buildGuard(model)
+	buildGrip(model)
+	local handle = Forja.finish(model, -0.12, -1.02)
+	local light = Instance.new("PointLight")
+	light.Color = ROJO
+	light.Range = 5
+	light.Brightness = 1
+	light.Parent = handle
+	return model
+end
+
+return Carmesi
+]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">EspadaEclipse</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Espada del Eclipse: espadón negro con aspecto de arma legendaria y peligrosa.
 --   · hoja negra ancha que se ensancha hacia la punta, filo de acero oscuro y un núcleo
 --     rojo incandescente que recorre la acanaladura hasta casi la punta
@@ -905,7 +1676,7 @@ end
 
 return Eclipse
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">Exposicion</string><ProtectedString name="Source"><![CDATA[--!strict
+<Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">Exposicion</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Exposicion: sala para ver las espadas de cerca. Cada espada flota sobre su pedestal
 -- (con aro de luz de su color) y el servidor las hace girar despacio (atributo "Girar").
 
@@ -1041,7 +1812,7 @@ end
 
 return Exposicion
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">Forja</string><ProtectedString name="Source"><![CDATA[--!strict
+<Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">Forja</string><ProtectedString name="Source"><![CDATA[--!strict
 -- Forja: piezas básicas para construir armas solo con partes de Roblox (sin mallas subidas).
 --
 --   Forja.triangle   triángulo de verdad hecho con dos WedgePart (truco clásico de Roblox)
@@ -1263,1039 +2034,888 @@ end
 
 return Forja
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">Luchador</string><ProtectedString name="Source"><![CDATA[--!strict
--- Luchador: caballero con esqueleto propio para coreografías (sin Humanoid ni Animator).
+<Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">Guion</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Guion: la pelea entre el muñeco blanco (A, espada de Aurora) y el muñeco negro
+-- (B, espada Carmesí), al estilo de los vídeos de batallas de Roblox.
 --
--- Cada hueso es una pieza anclada invisible; la armadura va soldada a ella. Cada fotograma
--- se calculan las posiciones de los huesos a partir de una "pose":
---   · tronco y brazos con ángulos (FK): Root, Waist, Neck, RS/RE/RW (hombro, codo y muñeca
---     derechos) y LS/LE/LW (izquierdos, con Y y Z espejados para que los números valgan igual)
---   · piernas con cinemática inversa (IK): se dice dónde están los pies y se calculan cadera y
---     rodilla, así los pies no se hunden ni flotan
+-- Fotogramas clave de cada uno: lo que no se indica se hereda del anterior.
+--   t: segundo de la escena · x, z: posición · y: altura del torso si está en el aire
+--   yaw: hacia dónde mira (-90 = hacia +X, 90 = hacia -X)
+--   brazo: postura de la espada (ver Brazos) · piernas: postura de piernas (ver Piernas)
+--   lean: inclinación del torso {adelante, giro, lado} · ease: in/out/inout/linear
+--   mano/hoja: sustituyen a las del brazo (espacio del torso: X derecha, Y arriba, -Z delante)
+
+local G = {}
+
+-- Posturas de la espada: mano, dirección de la hoja, dos manos, mano izquierda
+G.Brazos = {
+	guardia = { mano = { 0.55, -0.5, -1.3 }, hoja = { 0.15, 0.8, -0.6 }, dos = true },
+	cara = { mano = { 0.2, 0.3, -1.25 }, hoja = { 0, 1, -0.08 }, izq = { -0.1, 0.0, -1.2 } },
+	senala = { mano = { 0.9, 0.85, -1.7 }, hoja = { -0.05, 0.05, -1 } },
+	atras = { mano = { 1.7, -0.6, 0.6 }, hoja = { 0.35, -0.35, 1 } },
+	der = { mano = { 1.95, 0.5, -0.2 }, hoja = { 0.75, 0.15, 0.6 } },
+	frente = { mano = { 0.6, 0.45, -1.6 }, hoja = { 0.05, 0.12, -1 } },
+	izq_fin = { mano = { -0.9, 0.25, -1.2 }, hoja = { -1, 0.05, 0.15 } },
+	alto = { mano = { 0.6, 2.3, 0.1 }, hoja = { 0, 0.35, 1 }, dos = true },
+	alto_mitad = { mano = { 0.5, 1.6, -1.1 }, hoja = { 0, 0.9, -0.4 }, dos = true },
+	alto_fin = { mano = { 0.35, -0.55, -1.45 }, hoja = { 0, -0.45, -1 }, dos = true },
+	estocada = { mano = { 0.8, 0.45, -1.85 }, hoja = { -0.05, 0.02, -1 } },
+	bloq_alto = { mano = { 1.0, 1.75, -0.7 }, hoja = { -1, 0.12, -0.1 }, izq = { -0.6, 1.8, -0.8 } },
+	bloq_lado = { mano = { 0.45, 0.0, -1.35 }, hoja = { 0.15, 1, 0.1 }, izq = { 0.2, 0.5, -1.2 } },
+	cielo = { mano = { 0.4, 2.5, -0.3 }, hoja = { 0, 1, 0.05 } },
+	baja = { mano = { 1.6, -1.0, -0.6 }, hoja = { 0.35, -0.55, -0.75 } },
+	golpeado = { mano = { 2.0, 1.2, 0.6 }, hoja = { 0.6, 0.7, 0.4 } },
+	cadenas = { mano = { 2.4, 1.4, 0.1 }, hoja = { 1, 0.2, 0.2 }, izq = { -2.4, 1.4, 0.1 } },
+	tirado = { mano = { 2.2, 0.3, 0.5 }, hoja = { 1, 0.1, -0.3 } },
+	-- cortes de lado al pasar junto al rival
+	corte_pre = { mano = { 1.2, 0.6, -1.6 }, hoja = { 0.3, 0.1, -1 } },
+	corte_der = { mano = { 1.95, 0.3, -0.6 }, hoja = { 0.8, 0.05, -0.6 } },
+	der_fin = { mano = { 1.7, 0.3, 0.7 }, hoja = { 0.7, 0, 0.7 } },
+	izq_corte = { mano = { -0.6, 0.3, -1.6 }, hoja = { -0.85, 0.05, -0.5 } },
+}
+
+-- Piernas {derecha, izquierda} en grados {X adelante, Y, Z hacia fuera}
+G.Piernas = {
+	pie = { { 0, 0, 4 }, { 0, 0, 4 } },
+	guardia = { { -22, 0, 6 }, { 26, 0, 6 } },
+	estocada = { { -38, 0, 6 }, { 52, 0, 4 } },
+	ancho = { { 0, 0, 26 }, { 0, 0, 26 } },
+	aire = { { -15, 0, 8 }, { 55, 0, 8 } },
+	recogido = { { 70, 0, 6 }, { 35, 0, 6 } },
+	colgado = { { 5, 0, 18 }, { -5, 0, 18 } },
+	tirado = { { 10, 0, 22 }, { -15, 0, 12 } },
+	paso = { { -30, 0, 5 }, { 35, 0, 5 } },
+}
+
+local B0, A0 = 90, -90
+
+G.B = {
+	{ t = 0, x = 10, z = 0, yaw = B0, brazo = "cara", piernas = "pie", lean = { 0, 0, 0 } },
+	{ t = 0.9, brazo = "cara", piernas = "pie" },
+	{ t = 1.1, brazo = "senala", piernas = "guardia", lean = { 6, -15, 0 }, ease = "out" },
+	{ t = 1.3, brazo = "senala", piernas = "guardia" },
+	-- dash al centro
+	{ t = 1.38, x = 9.6, brazo = "atras", piernas = "estocada", lean = { 25, 10, 0 } },
+	{ t = 1.75, x = 3.2, brazo = "frente", piernas = "estocada", lean = { 12, 0, 0 }, ease = "in" },
+	{ t = 2.0, x = 3.1, brazo = "frente", lean = { 16, 0, 0 } },
+	{ t = 2.25, x = 3.0, brazo = "frente", lean = { 16, 0, 0 } },
+	{ t = 2.35, x = 2.7, brazo = "frente", piernas = "estocada", lean = { 20, 0, 0 }, ease = "out" },
+	-- salta y ataca desde arriba
+	{ t = 2.5, x = 2.4, brazo = "alto", piernas = "recogido", y = 6.2, lean = { -10, 0, 0 }, ease = "out" },
+	{ t = 2.68, x = 0.9, brazo = "alto_mitad", piernas = "aire", y = 5.4, lean = { 15, 0, 0 } },
+	{ t = 2.78, x = 0.3, brazo = "alto_fin", piernas = "estocada", lean = { 22, 0, 0 }, ease = "in" },
+	{ t = 2.95, x = 0.5, brazo = "guardia", piernas = "guardia", lean = { 8, 0, 0 } },
+	-- para el tajo horizontal de A
+	{ t = 3.08, x = 0.8, brazo = "bloq_lado", piernas = "guardia", lean = { 4, 20, 0 }, ease = "out" },
+	{ t = 3.2, x = 1.4, brazo = "bloq_lado", piernas = "ancho", lean = { -6, 10, 0 }, ease = "out" },
+	-- esquiva la estocada hacia un lado
+	{ t = 3.42, x = 1.5, z = 0, brazo = "guardia", piernas = "guardia", lean = { 0, 0, 0 } },
+	{ t = 3.6, x = 1.9, z = -4.2, brazo = "atras", piernas = "ancho", lean = { 0, 0, 15 }, ease = "out" },
+	-- dash pasando junto a A con un tajo
+	{ t = 3.72, x = 1.6, z = -4.2, brazo = "der", piernas = "estocada", lean = { 20, -10, 0 } },
+	{ t = 3.86, x = -1.3, z = -4.2, brazo = "izq_corte", piernas = "estocada", lean = { 22, 10, 0 }, ease = "linear" },
+	{ t = 4.0, x = -7.0, z = -3.4, brazo = "izq_fin", piernas = "estocada", lean = { 15, 30, 0 }, ease = "out" },
+	{ t = 4.45, x = -7.0, z = -1.0, brazo = "baja", piernas = "guardia", lean = { 4, 0, 0 } },
+	{ t = 4.7, z = 0, yaw = A0, brazo = "guardia", piernas = "guardia", ease = "out" },
+	-- para el salto de A
+	{ t = 4.9, x = -7.0, brazo = "guardia" },
+	{ t = 5.02, x = -7.2, brazo = "bloq_alto", piernas = "ancho", lean = { -4, 0, 0 }, ease = "out" },
+	{ t = 5.2, x = -7.3, brazo = "bloq_alto", piernas = "ancho" },
+	{ t = 5.4, x = -6.8, brazo = "frente", piernas = "estocada", lean = { 18, 0, 0 }, ease = "out" },
+	-- dominio
+	{ t = 5.75, x = -6.8, brazo = "guardia", piernas = "pie", lean = { 0, 0, 0 } },
+	{ t = 6.0, brazo = "cielo", piernas = "ancho", lean = { -8, 0, 0 }, ease = "out" },
+	{ t = 6.8, brazo = "cielo", piernas = "ancho" },
+	-- dos cortes a A encadenado (A está en x=6, con el torso a 6 de altura), pasando a su lado
+	{ t = 6.86, x = 1.8, z = -3.8, y = 6.3, brazo = "corte_pre", piernas = "aire", lean = { 15, 0, 0 } },
+	{ t = 7.1, x = 6.0, z = -3.8, y = 6.4, brazo = "corte_der", piernas = "aire", lean = { 20, 0, 0 }, ease = "linear" },
+	{ t = 7.25, x = 10.2, z = -3.8, y = 6.6, brazo = "der_fin", piernas = "aire", lean = { 15, 0, 0 }, ease = "out" },
+	{ t = 7.4, x = 10.4, z = 3.8, y = 6.8, yaw = B0, brazo = "corte_pre", piernas = "recogido" },
+	{ t = 7.55, x = 6.0, z = 3.8, y = 6.5, brazo = "corte_der", piernas = "aire", lean = { 20, 0, 0 }, ease = "linear" },
+	{ t = 7.7, x = 1.8, z = 3.8, y = 5.8, brazo = "der_fin", piernas = "aire", ease = "out" },
+	-- sube por encima de A
+	{ t = 7.95, x = 6.0, z = 0.4, y = 12.0, yaw = A0, brazo = "cielo", piernas = "recogido", lean = { -10, 0, 0 }, ease = "out" },
+	{ t = 8.3, x = 6.0, z = 0.2, y = 11.8, brazo = "alto", piernas = "recogido", lean = { -5, 0, 0 } },
+	-- golpe final hacia abajo, cae al lado de A
+	{ t = 8.55, x = 6.2, z = -3.0, yaw = -180, brazo = "alto_fin", piernas = "estocada", lean = { 30, 0, 0 }, ease = "in" },
+	{ t = 8.75, brazo = "alto_fin", piernas = "estocada", lean = { 25, 0, 0 } },
+	{ t = 9.1, x = 6.1, z = -3.6, brazo = "baja", piernas = "guardia", lean = { 8, 0, 0 } },
+	{ t = 9.8, x = 6.0, z = -3.8, brazo = "baja", piernas = "pie", lean = { 0, 0, 0 } },
+	{ t = 10.4, brazo = "baja", piernas = "pie", lean = { 0, -20, 0 } },
+	{ t = 11.2, brazo = "baja", piernas = "pie", lean = { 0, -20, 0 } },
+}
+
+G.A = {
+	{ t = 0, x = -10, z = 0, yaw = A0, brazo = "guardia", piernas = "guardia", lean = { 6, -15, 0 } },
+	{ t = 1.3, brazo = "guardia", piernas = "guardia" },
+	-- dash al centro
+	{ t = 1.38, x = -9.6, brazo = "der", piernas = "estocada", lean = { 22, -10, 0 } },
+	{ t = 1.75, x = -3.2, brazo = "frente", piernas = "estocada", lean = { 12, 0, 0 }, ease = "in" },
+	{ t = 2.0, x = -3.1, brazo = "frente", lean = { 14, 0, 0 } },
+	{ t = 2.25, x = -3.0, brazo = "frente", lean = { 14, 0, 0 } },
+	-- empujado hacia atrás
+	{ t = 2.45, x = -5.0, brazo = "guardia", piernas = "guardia", lean = { -6, 0, 0 }, ease = "out" },
+	-- para el ataque desde arriba
+	{ t = 2.62, x = -5.0, brazo = "guardia", piernas = "guardia" },
+	{ t = 2.78, x = -5.0, brazo = "bloq_alto", piernas = "ancho", lean = { -4, 0, 0 }, ease = "out" },
+	{ t = 2.92, x = -5.1, brazo = "bloq_alto", piernas = "ancho" },
+	-- tajo horizontal
+	{ t = 3.0, x = -4.8, brazo = "der", piernas = "guardia", lean = { 6, -30, 0 } },
+	{ t = 3.08, x = -4.2, brazo = "frente", piernas = "estocada", lean = { 12, 0, 0 }, ease = "linear" },
+	{ t = 3.2, x = -4.0, brazo = "izq_fin", piernas = "estocada", lean = { 10, 30, 0 }, ease = "out" },
+	-- estocada (B la esquiva)
+	{ t = 3.42, x = -4.2, brazo = "atras", piernas = "guardia", lean = { 0, -20, 0 } },
+	{ t = 3.62, x = -1.2, brazo = "estocada", piernas = "estocada", lean = { 18, 0, 0 }, ease = "out" },
+	-- el corte de B le alcanza
+	{ t = 3.84, x = -1.2, brazo = "estocada", piernas = "estocada" },
+	{ t = 3.95, x = -0.9, z = 0.6, brazo = "golpeado", piernas = "paso", lean = { -22, 10, -12 }, ease = "out" },
+	{ t = 4.4, x = -0.5, z = 0.4, brazo = "golpeado", piernas = "guardia", lean = { -10, 0, -6 } },
+	{ t = 4.6, x = -0.5, z = 0, yaw = A0 + 180, brazo = "guardia", piernas = "guardia", lean = { 6, 0, 0 } },
+	-- salta sobre B
+	{ t = 4.68, x = -0.7, brazo = "guardia", piernas = "recogido", lean = { 10, 0, 0 } },
+	{ t = 4.85, x = -2.6, y = 8.0, brazo = "alto", piernas = "recogido", lean = { -12, 0, 0 }, ease = "out" },
+	{ t = 5.02, x = -3.2, y = 6.4, brazo = "alto_fin", piernas = "aire", lean = { 20, 0, 0 }, ease = "in" },
+	{ t = 5.2, x = -3.1, y = 6.5, brazo = "alto_fin", piernas = "aire" },
+	-- sale despedido
+	{ t = 5.45, x = 1.5, y = 5.5, brazo = "golpeado", piernas = "colgado", lean = { -30, 0, 0 }, ease = "out" },
+	{ t = 5.7, x = 5.2, brazo = "golpeado", piernas = "ancho", lean = { -10, 0, 0 }, ease = "in" },
+	{ t = 6.0, x = 6.0, brazo = "guardia", piernas = "guardia", lean = { 4, 0, 0 }, ease = "out" },
+	-- encadenado y levantado
+	{ t = 6.3, x = 6.0, brazo = "guardia", piernas = "guardia" },
+	{ t = 6.75, x = 6.0, y = 6.2, brazo = "cadenas", piernas = "colgado", lean = { -6, 0, 0 }, ease = "out" },
+	{ t = 7.1, x = 6.0, y = 6.2, brazo = "cadenas", piernas = "colgado", lean = { -6, 0, 0 } },
+	{ t = 7.2, x = 6.0, y = 6.3, brazo = "cadenas", piernas = "colgado", lean = { -6, 0, 18 }, ease = "out" },
+	{ t = 7.5, x = 6.0, y = 6.2, brazo = "cadenas", piernas = "colgado", lean = { -6, 0, 0 } },
+	{ t = 7.6, x = 6.0, y = 6.0, brazo = "cadenas", piernas = "colgado", lean = { -6, 0, -18 }, ease = "out" },
+	{ t = 8.3, x = 6.0, y = 6.0, brazo = "cadenas", piernas = "colgado", lean = { 6, 0, 0 } },
+	-- aplastado contra el suelo
+	{ t = 8.55, x = 6.2, y = 0.6, brazo = "tirado", piernas = "tirado", lean = { -90, 0, 0 }, ease = "in" },
+	{ t = 11.2, x = 6.2, y = 0.6, brazo = "tirado", piernas = "tirado", lean = { -90, 0, 0 } },
+}
+
+-- Efectos en el tiempo
+G.Eventos = {
+	{ t = 0.25, tipo = "glitch", dur = 0.22, fuerza = 0.6 },
+	{ t = 0.95, tipo = "glitch", dur = 0.22, fuerza = 1 },
+	{ t = 1.0, tipo = "flash", color = { 255, 40, 40 }, fuerza = 0.35 },
+	{ t = 1.38, tipo = "polvo", quien = "A" },
+	{ t = 1.38, tipo = "polvo", quien = "B" },
+	{ t = 1.4, tipo = "fantasma", quien = "A", hasta = 1.74 },
+	{ t = 1.4, tipo = "fantasma", quien = "B", hasta = 1.74 },
+	{ t = 1.75, tipo = "choque", tam = 1.8, ajusta = "A" },
+	{ t = 1.75, tipo = "impacto", dur = 0.07 },
+	{ t = 1.75, tipo = "temblor", fuerza = 1.0 },
+	{ t = 1.75, tipo = "glitch", dur = 0.22, fuerza = 1 },
+	{ t = 2.0, tipo = "choque", tam = 0.5, ajusta = "A" },
+	{ t = 2.25, tipo = "choque", tam = 0.6, ajusta = "A" },
+	{ t = 2.45, tipo = "polvo", quien = "A" },
+	{ t = 2.78, tipo = "choque", tam = 1.5, ajusta = "A" },
+	{ t = 2.78, tipo = "crater", quien = "A", r = 2.6 },
+	{ t = 2.78, tipo = "temblor", fuerza = 0.8 },
+	{ t = 2.78, tipo = "glitch", dur = 0.2, fuerza = 0.7 },
+	{ t = 3.08, tipo = "choque", tam = 1.1, ajusta = "B" },
+	{ t = 3.08, tipo = "temblor", fuerza = 0.4 },
+	{ t = 3.2, tipo = "polvo", quien = "B" },
+	{ t = 3.62, tipo = "polvo", quien = "B" },
+	{ t = 3.72, tipo = "fantasma", quien = "B", hasta = 4.0 },
+	{ t = 3.86, tipo = "golpe", victima = "A", por = "B", tam = 1.4 },
+	{ t = 3.86, tipo = "impacto", dur = 0.07 },
+	{ t = 3.86, tipo = "temblor", fuerza = 0.9 },
+	{ t = 3.86, tipo = "glitch", dur = 0.22, fuerza = 1 },
+	{ t = 4.0, tipo = "polvo", quien = "B" },
+	{ t = 4.68, tipo = "polvo", quien = "A" },
+	{ t = 5.02, tipo = "choque", tam = 2.4, ajusta = "B" },
+	{ t = 5.02, tipo = "impacto", dur = 0.07 },
+	{ t = 5.02, tipo = "crater", quien = "B", r = 4 },
+	{ t = 5.02, tipo = "temblor", fuerza = 1.3 },
+	{ t = 5.02, tipo = "glitch", dur = 0.22, fuerza = 0.8 },
+	{ t = 5.7, tipo = "polvo", quien = "A" },
+	{ t = 5.75, tipo = "glitch", dur = 0.22, fuerza = 0.8 },
+	{ t = 6.0, tipo = "flash", color = { 255, 255, 255 }, fuerza = 0.9 },
+	{ t = 6.0, tipo = "dominio", activo = true },
+	{ t = 6.0, tipo = "temblor", fuerza = 0.8 },
+	{ t = 6.3, tipo = "cadenas", quien = "A", dur = 0.35 },
+	{ t = 6.86, tipo = "fantasma", quien = "B", hasta = 7.25 },
+	{ t = 7.1, tipo = "golpe", victima = "A", por = "B", tam = 1.2 },
+	{ t = 7.1, tipo = "arco", quien = "A", giro = { 0, 0, 20 } },
+	{ t = 7.1, tipo = "temblor", fuerza = 0.7 },
+	{ t = 7.1, tipo = "glitch", dur = 0.2, fuerza = 0.7 },
+	{ t = 7.4, tipo = "fantasma", quien = "B", hasta = 7.7 },
+	{ t = 7.55, tipo = "golpe", victima = "A", por = "B", tam = 1.2 },
+	{ t = 7.55, tipo = "arco", quien = "A", giro = { 80, 0, -30 } },
+	{ t = 7.55, tipo = "temblor", fuerza = 0.7 },
+	{ t = 7.9, tipo = "arco", quien = "A", giro = { 30, 40, 60 } },
+	{ t = 8.0, tipo = "arco", quien = "A", giro = { -40, -20, -50 } },
+	{ t = 8.15, tipo = "impacto", dur = 0.13 },
+	{ t = 8.3, tipo = "glitch", dur = 0.22, fuerza = 1 },
+	{ t = 8.32, tipo = "flash", color = { 255, 255, 255 }, fuerza = 0.8 },
+	{ t = 8.32, tipo = "dominio", activo = false },
+	{ t = 8.55, tipo = "golpe", victima = "A", por = "B", tam = 2 },
+	{ t = 8.55, tipo = "crater", quien = "A", r = 4.2 },
+	{ t = 8.55, tipo = "impacto", dur = 0.07 },
+	{ t = 8.55, tipo = "temblor", fuerza = 1.6 },
+	{ t = 8.55, tipo = "glitch", dur = 0.22, fuerza = 1 },
+	{ t = 10.45, tipo = "glitch", dur = 0.15, fuerza = 0.7 },
+}
+
+-- Cámara: pos y mira = {referencia, dx, dy, dz}; referencia A, B, M (punto medio) o W (mundo).
+-- corte = salto de plano sin transición.
+G.Camara = {
+	{ t = 0, corte = true, pos = { "B", -5.5, 4.4, 1.6 }, mira = { "B", 0, 3.9, 0 }, fov = 34 },
+	{ t = 0.95, pos = { "B", -4.6, 4.0, 1.2 }, mira = { "B", 0, 4.0, 0 }, fov = 32 },
+	{ t = 1.0, corte = true, pos = { "B", 4.5, 4.6, 2.6 }, mira = { "A", 0, 3, 0 }, fov = 42 },
+	{ t = 1.36, pos = { "B", 4.0, 4.4, 2.8 }, mira = { "A", 0, 3, 0 }, fov = 42 },
+	{ t = 1.38, corte = true, pos = { "M", 0, 3.5, 16 }, mira = { "M", 0, 3, 0 }, fov = 58 },
+	{ t = 1.74, pos = { "M", 0, 3.8, 12 }, mira = { "M", 0, 3.4, 0 }, fov = 55 },
+	{ t = 1.75, corte = true, pos = { "M", 2.0, 5.2, 8.5 }, mira = { "M", 0, 4.4, 0 }, fov = 50 },
+	{ t = 2.3, pos = { "M", -2.0, 4.6, 9 }, mira = { "M", 0, 4.2, 0 }, fov = 50 },
+	{ t = 2.45, corte = true, pos = { "M", 0, 4.5, 14 }, mira = { "M", 0, 3.8, 0 }, fov = 55 },
+	{ t = 2.76, pos = { "M", 0, 4.2, 12.5 }, mira = { "M", 0, 4.0, 0 }, fov = 52 },
+	{ t = 2.78, corte = true, pos = { "A", -1.5, 1.4, 9.5 }, mira = { "A", 2.5, 4.2, 0 }, fov = 55 },
+	{ t = 2.98, pos = { "A", -1.0, 1.8, 10 }, mira = { "A", 2.5, 4.0, 0 }, fov = 55 },
+	{ t = 3.0, corte = true, pos = { "M", 0, 5, 13 }, mira = { "M", 0, 3.2, 0 }, fov = 50 },
+	{ t = 3.6, pos = { "M", 0.5, 5, 12.5 }, mira = { "M", 0, 3.2, -1 }, fov = 50 },
+	{ t = 3.7, corte = true, pos = { "A", -6.0, 3.8, 7.5 }, mira = { "A", 0, 3.4, -1.5 }, fov = 55 },
+	{ t = 4.05, pos = { "A", -7.0, 3.8, 8.5 }, mira = { "A", -1, 3.4, -1 }, fov = 60 },
+	{ t = 4.45, corte = true, pos = { "M", 0, 5, 16 }, mira = { "M", 0, 3, 0 }, fov = 50 },
+	{ t = 4.68, pos = { "M", 0, 5, 15 }, mira = { "M", 0, 4, 0 }, fov = 52 },
+	{ t = 4.75, corte = true, pos = { "B", 4.0, 1.0, 8 }, mira = { "B", 2.5, 6, 0 }, fov = 60 },
+	{ t = 5.0, pos = { "B", 4.0, 1.2, 8 }, mira = { "B", 1.5, 5.5, 0 }, fov = 60 },
+	{ t = 5.02, corte = true, pos = { "B", 6.5, 3.8, 7.5 }, mira = { "B", 2, 4.5, 0 }, fov = 55 },
+	{ t = 5.35, pos = { "B", 7.0, 3.8, 8.5 }, mira = { "B", 2.5, 4.5, 0 }, fov = 55 },
+	{ t = 5.4, corte = true, pos = { "M", 0, 4.5, 18 }, mira = { "M", 0, 3, 0 }, fov = 55 },
+	{ t = 5.75, pos = { "M", 0, 4.5, 17 }, mira = { "M", 0, 3, 0 }, fov = 55 },
+	{ t = 5.78, corte = true, pos = { "B", 4.5, 1.2, 5.0 }, mira = { "B", 0, 5, 0 }, fov = 55 },
+	{ t = 6.0, pos = { "B", 4.8, 1.0, 5.5 }, mira = { "B", 0, 6, 0 }, fov = 60 },
+	{ t = 6.05, corte = true, pos = { "W", 0, 8, 26 }, mira = { "W", 0, 4, 0 }, fov = 60 },
+	{ t = 6.3, pos = { "W", -4, 6, 24 }, mira = { "W", 1, 4, 0 }, fov = 60 },
+	{ t = 6.32, corte = true, pos = { "A", -6, 2.5, 9 }, mira = { "A", 0, 4.5, 0 }, fov = 55 },
+	{ t = 6.84, pos = { "A", -7, 3.5, 10 }, mira = { "A", 0, 6, 0 }, fov = 55 },
+	{ t = 6.86, corte = true, pos = { "A", 3, 11, 12 }, mira = { "A", 0, 5.5, -1 }, fov = 58 },
+	{ t = 7.35, pos = { "A", 5, 11, 11 }, mira = { "A", 0, 5.5, -1 }, fov = 58 },
+	{ t = 7.4, corte = true, pos = { "A", -5, 10, -12 }, mira = { "A", 0, 5.5, 1 }, fov = 60 },
+	{ t = 7.85, pos = { "A", -7, 9, -12 }, mira = { "A", 0, 6, 0 }, fov = 60 },
+	{ t = 7.9, corte = true, pos = { "A", 4.5, 2.5, 8 }, mira = { "A", 0, 8, 0 }, fov = 64 },
+	{ t = 8.3, pos = { "A", 5, 2.0, 8.5 }, mira = { "A", 0, 9, 0 }, fov = 64 },
+	{ t = 8.32, corte = true, pos = { "A", -10, 5, 11 }, mira = { "A", 0, 3.5, 0 }, fov = 55 },
+	{ t = 8.56, pos = { "A", -10, 5, 11 }, mira = { "A", 0, 2, 0 }, fov = 55 },
+	{ t = 8.58, corte = true, pos = { "A", 7, 3.5, 8 }, mira = { "A", 0, 1.5, -1 }, fov = 55 },
+	{ t = 9.4, pos = { "A", 8, 4.5, 9.5 }, mira = { "A", 0, 1.5, -1 }, fov = 55 },
+	{ t = 9.45, corte = true, pos = { "B", -1.5, 3.0, 5.5 }, mira = { "B", 0, 3.8, 0 }, fov = 42 },
+	{ t = 10.4, pos = { "B", -1.0, 3.4, 4.8 }, mira = { "B", 0, 3.9, 0 }, fov = 40 },
+	{ t = 10.45, corte = true, pos = { "W", 4, 7, 22 }, mira = { "W", 6, 1.5, -1.5 }, fov = 48 },
+	{ t = 11.2, pos = { "W", 4, 9, 26 }, mira = { "W", 6, 1.5, -1.5 }, fov = 48 },
+}
+
+-- Cámara lenta y pausas de impacto
+G.Lento = {
+	{ t0 = 1.75, t1 = 1.83, vel = 0.08 },
+	{ t0 = 1.83, t1 = 2.05, vel = 0.4 },
+	{ t0 = 2.78, t1 = 2.83, vel = 0.15 },
+	{ t0 = 3.85, t1 = 3.98, vel = 0.14 },
+	{ t0 = 5.02, t1 = 5.1, vel = 0.1 },
+	{ t0 = 6.0, t1 = 6.25, vel = 0.4 },
+	{ t0 = 7.1, t1 = 7.16, vel = 0.15 },
+	{ t0 = 7.55, t1 = 7.6, vel = 0.15 },
+	{ t0 = 8.15, t1 = 8.27, vel = 0.25 },
+	{ t0 = 8.55, t1 = 8.8, vel = 0.12 },
+}
+
+G.Duracion = 11.2
+
+return G
+]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">Impactos</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Impactos: efectos al estilo de los juegos de batalla de Roblox.
+--   Trozos (fragmentos de neón que saltan), Crater (rocas levantadas), Fantasma (estela del
+--   cuerpo al hacer un dash), Arco (tajo blanco en forma de media luna), Cadenas (desde el
+--   cielo hasta un punto), Pinchos (rocas negras que salen del suelo), Rocas (rocas flotando).
+-- Se ejecuta en el cliente; las piezas sueltas usan la física del cliente.
+
+local RunService = game:GetService("RunService")
+local Debris = game:GetService("Debris")
+
+local Impactos = {}
+
+local function part(props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	return p
+end
+
+-- Ejecuta fn(alpha, dt) cada fotograma durante "dur" segundos reales; al final llama a done
+local function animate(dur: number, fn: (number, number) -> (), done: (() -> ())?)
+	local t = 0
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function(dt)
+		t += dt
+		local a = math.clamp(t / dur, 0, 1)
+		fn(a, dt)
+		if a >= 1 then
+			conn:Disconnect()
+			if done then
+				done()
+			end
+		end
+	end)
+end
+Impactos.animate = animate
+
+----------------------------------------------------------------------
+-- Fragmentos que saltan (con física) y caen al suelo
+----------------------------------------------------------------------
+function Impactos.Trozos(pos: Vector3, dir: Vector3, color: Color3, count: number, parent: Instance, speed: number?)
+	local rng = Random.new()
+	for _ = 1, count do
+		local s = rng:NextNumber(0.15, 0.45)
+		local p = part({
+			Name = "Trozo",
+			Size = Vector3.new(s, s * rng:NextNumber(0.4, 1), s * rng:NextNumber(0.5, 1.5)),
+			CFrame = CFrame.new(pos) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)),
+			Color = color,
+			Material = Enum.Material.Neon,
+			Anchored = false,
+			CanCollide = true,
+			Massless = false,
+		})
+		p.CollisionGroup = "Default"
+		local d = (dir.Unit + rng:NextUnitVector() * 0.9 + Vector3.new(0, 0.6, 0)).Unit
+		p.AssemblyLinearVelocity = d * rng:NextNumber(15, 38) * (speed or 1)
+		p.AssemblyAngularVelocity = rng:NextUnitVector() * 20
+		p.Parent = parent
+		local life = rng:NextNumber(0.9, 1.6)
+		task.delay(life * 0.6, function()
+			animate(life * 0.4, function(a)
+				p.Size = p.Size * (1 - a * 0.08)
+				p.Transparency = a
+			end)
+		end)
+		Debris:AddItem(p, life)
+	end
+end
+
+----------------------------------------------------------------------
+-- Cráter: rocas inclinadas hacia fuera alrededor de un punto, polvo y escombros que saltan
+----------------------------------------------------------------------
+function Impactos.Crater(pos: Vector3, radius: number, parent: Instance): Model
+	local model = Instance.new("Model")
+	model.Name = "Crater"
+	local rng = Random.new(7)
+	local ground = Vector3.new(pos.X, 0, pos.Z)
+	part({
+		Name = "Hoyo",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.12, radius * 2, radius * 2),
+		CFrame = CFrame.new(ground + Vector3.new(0, 0.02, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(45, 42, 44),
+		Material = Enum.Material.Slate,
+		Parent = model,
+	})
+	local n = 14
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2 + rng:NextNumber(-0.1, 0.1)
+		local r = radius * rng:NextNumber(0.85, 1.05)
+		local k = math.clamp(radius / 4, 0.5, 1)
+		local size = Vector3.new(rng:NextNumber(1.0, 1.8), rng:NextNumber(0.35, 0.7), rng:NextNumber(1.3, 2.1)) * k
+		local outward = Vector3.new(math.cos(a), 0, math.sin(a))
+		local final = CFrame.lookAt(ground + outward * r, ground + outward * (r + 5)) * CFrame.Angles(math.rad(-rng:NextNumber(25, 45)), 0, math.rad(rng:NextNumber(-12, 12))) * CFrame.new(0, 0.05, 0)
+		local rock = part({
+			Name = "Roca",
+			Size = size,
+			CFrame = final * CFrame.new(0, -1.2, 0),
+			Color = Color3.fromRGB(110 + rng:NextInteger(-12, 12), 108, 112),
+			Material = Enum.Material.Slate,
+			CastShadow = true,
+			Parent = model,
+		})
+		animate(0.12, function(alpha)
+			rock.CFrame = final * CFrame.new(0, -1.2 * (1 - alpha), 0)
+		end)
+	end
+	-- escombros que saltan
+	for _ = 1, 16 do
+		local s = rng:NextNumber(0.3, 0.8)
+		local p = part({
+			Name = "Escombro",
+			Size = Vector3.new(s, s, s),
+			CFrame = CFrame.new(ground + Vector3.new(rng:NextNumber(-1, 1), 0.6, rng:NextNumber(-1, 1))),
+			Color = Color3.fromRGB(105, 102, 106),
+			Material = Enum.Material.Slate,
+			Anchored = false,
+			CanCollide = true,
+			CastShadow = true,
+		})
+		p.AssemblyLinearVelocity = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(1.2, 2.2), rng:NextNumber(-1, 1)).Unit * rng:NextNumber(25, 45)
+		p.AssemblyAngularVelocity = rng:NextUnitVector() * 15
+		p.Parent = parent
+		Debris:AddItem(p, 3)
+	end
+	model.Parent = parent
+	return model
+end
+
+----------------------------------------------------------------------
+-- Fantasma del cuerpo (dash): copia translúcida que se desvanece
+----------------------------------------------------------------------
+function Impactos.Fantasma(body: { BasePart }, color: Color3, parent: Instance, life: number?)
+	local life2 = life or 0.35
+	for _, p in body do
+		local g = part({
+			Name = "Fantasma",
+			Size = p.Size,
+			CFrame = p.CFrame,
+			Color = color,
+			Material = Enum.Material.Neon,
+			Transparency = 0.35,
+			Parent = parent,
+		})
+		animate(life2, function(a)
+			g.Transparency = 0.35 + 0.65 * a
+		end, function()
+			g:Destroy()
+		end)
+	end
+end
+
+----------------------------------------------------------------------
+-- Tajo en media luna: un arco de segmentos de neón que barre y se desvanece.
+-- cf: centro y orientación del plano del arco (el arco está en el plano XZ de cf)
+----------------------------------------------------------------------
+function Impactos.Arco(cf: CFrame, radius: number, color: Color3, parent: Instance, dur: number?, sweep: number?)
+	local n = 28
+	local total = math.rad(sweep or 260)
+	local segs = {}
+	local model = Instance.new("Model")
+	model.Name = "Arco"
+	for i = 1, n do
+		local p = part({
+			Name = "Seg",
+			Size = Vector3.new(0.1, 0.1, 0.1),
+			Color = color,
+			Material = Enum.Material.Neon,
+			Transparency = 1,
+			Parent = model,
+		})
+		segs[i] = p
+	end
+	model.Parent = parent
+	local d = dur or 0.35
+	animate(d, function(a)
+		local head = math.clamp(a * 1.6, 0, 1) -- el arco crece
+		local fade = math.clamp((a - 0.45) / 0.55, 0, 1)
+		local r = radius * (1 + a * 0.25)
+		for i, p in segs do
+			local u = (i - 1) / (n - 1)
+			if u > head then
+				p.Transparency = 1
+			else
+				local ang0 = -total / 2 + total * u
+				local ang1 = ang0 + total / n
+				local p0 = cf:PointToWorldSpace(Vector3.new(math.cos(ang0) * r, 0, math.sin(ang0) * r))
+				local p1 = cf:PointToWorldSpace(Vector3.new(math.cos(ang1) * r, 0, math.sin(ang1) * r))
+				-- más grueso en el centro del arco
+				local thick = 0.08 + 0.32 * math.sin(u * math.pi)
+				p.Size = Vector3.new(thick, thick * 0.4, (p1 - p0).Magnitude + 0.05)
+				p.CFrame = CFrame.lookAt((p0 + p1) / 2, p1, cf.UpVector)
+				p.Transparency = fade + (1 - fade) * (0.05 + 0.6 * (1 - u) * (1 - head))
+			end
+		end
+	end, function()
+		model:Destroy()
+	end)
+end
+
+----------------------------------------------------------------------
+-- Cadena: eslabones (cada uno, 4 barras) del punto a al b. Devuelve una función que
+-- muestra la cadena hasta "progreso" (0..1) y otra que la destruye.
+----------------------------------------------------------------------
+function Impactos.Cadena(a: Vector3, b: Vector3, parent: Instance): ((number) -> (), () -> ())
+	local model = Instance.new("Model")
+	model.Name = "Cadena"
+	local dir = (b - a)
+	local len = dir.Magnitude
+	local step = 0.78
+	local count = math.floor(len / step)
+	local links: { { BasePart } } = {}
+	local color = Color3.fromRGB(205, 205, 210)
+	for i = 0, count - 1 do
+		local center = a + dir.Unit * (i + 0.5) * step
+		local cf = CFrame.lookAt(center, center + dir) * CFrame.Angles(0, 0, if i % 2 == 0 then 0 else math.rad(90))
+		local pieces = {}
+		for side = -1, 1, 2 do
+			table.insert(pieces, part({ Name = "Barra", Size = Vector3.new(0.12, 0.12, 0.9), CFrame = cf * CFrame.new(side * 0.2, 0, 0), Color = color, Material = Enum.Material.Metal, Reflectance = 0.3, Transparency = 1, Parent = model }))
+			table.insert(pieces, part({ Name = "Barra", Size = Vector3.new(0.52, 0.12, 0.12), CFrame = cf * CFrame.new(0, 0, side * 0.45), Color = color, Material = Enum.Material.Metal, Reflectance = 0.3, Transparency = 1, Parent = model }))
+		end
+		links[i + 1] = pieces
+	end
+	model.Parent = parent
+	local shown = 0
+	local function show(progress: number)
+		local want = math.floor(progress * #links + 0.5)
+		if want == shown then
+			return
+		end
+		for i, pieces in links do
+			local vis = i <= want
+			for _, p in pieces do
+				p.Transparency = if vis then 0 else 1
+			end
+		end
+		shown = want
+	end
+	return show, function()
+		model:Destroy()
+	end
+end
+
+----------------------------------------------------------------------
+-- Pinchos negros que salen del suelo alrededor de un punto
+----------------------------------------------------------------------
+function Impactos.Pinchos(center: Vector3, radius: number, count: number, parent: Instance): Model
+	local model = Instance.new("Model")
+	model.Name = "Pinchos"
+	local rng = Random.new(11)
+	local made = 0
+	while made < count do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = radius * rng:NextNumber(0.55, 1.25)
+		local pos = Vector3.new(center.X + math.cos(a) * r, 0, center.Z + math.sin(a) * r)
+		-- no delante de la cámara (que suele estar del lado +Z)
+		if pos.Z > 2 and math.abs(pos.X) < 26 then
+			continue
+		end
+		made += 1
+		local h = rng:NextNumber(3, 9)
+		local w = rng:NextNumber(0.8, 2)
+		local final = CFrame.new(pos) * CFrame.Angles(rng:NextNumber(-0.35, 0.35), rng:NextNumber(0, 6), rng:NextNumber(-0.35, 0.35)) * CFrame.new(0, h / 2 - 0.5, 0)
+		local spike = part({
+			Name = "Pincho",
+			Size = Vector3.new(w, h, w),
+			CFrame = final * CFrame.new(0, -h, 0),
+			Color = Color3.fromRGB(18, 10, 12),
+			Material = Enum.Material.Basalt,
+			CastShadow = true,
+			Parent = model,
+		})
+		animate(0.25, function(alpha)
+			local e = 1 - (1 - alpha) ^ 3
+			spike.CFrame = final * CFrame.new(0, -h * (1 - e), 0)
+		end)
+		local tip = part({
+			Name = "Punta",
+			Size = Vector3.new(w * 0.7, w * 0.7, w * 0.7),
+			Color = Color3.fromRGB(255, 40, 40),
+			Material = Enum.Material.Neon,
+			Transparency = 0.2,
+			Parent = model,
+		})
+		animate(0.25, function(alpha)
+			local e = 1 - (1 - alpha) ^ 3
+			tip.CFrame = final * CFrame.new(0, -h * (1 - e) + h / 2, 0) * CFrame.Angles(0.6, 0.6, 0)
+		end)
+	end
+	model.Parent = parent
+	return model
+end
+
+----------------------------------------------------------------------
+-- Rocas flotando alrededor (durante el dominio)
+----------------------------------------------------------------------
+function Impactos.Rocas(center: Vector3, parent: Instance): Model
+	local model = Instance.new("Model")
+	model.Name = "Rocas"
+	local rng = Random.new(5)
+	local rocks = {}
+	for _ = 1, 22 do
+		local s = rng:NextNumber(0.6, 2.4)
+		local r = rng:NextNumber(10, 30)
+		local a = rng:NextNumber(0, math.pi * 2)
+		local y = rng:NextNumber(2, 16)
+		local p = part({
+			Name = "Roca",
+			Size = Vector3.new(s, s * rng:NextNumber(0.6, 1.2), s * rng:NextNumber(0.7, 1.3)),
+			Color = Color3.fromRGB(30, 14, 16),
+			Material = Enum.Material.Basalt,
+			CastShadow = true,
+			Parent = model,
+		})
+		table.insert(rocks, { p = p, r = r, a = a, y = y, spin = rng:NextUnitVector(), w = rng:NextNumber(0.05, 0.2) })
+	end
+	model.Parent = parent
+	local t = 0
+	local conn
+	conn = RunService.Heartbeat:Connect(function(dt)
+		if not model.Parent then
+			conn:Disconnect()
+			return
+		end
+		t += dt
+		for _, k in rocks do
+			local a = k.a + t * k.w
+			k.p.CFrame = CFrame.new(center + Vector3.new(math.cos(a) * k.r, k.y + math.sin(t * 1.3 + k.a) * 0.6, math.sin(a) * k.r)) * CFrame.fromAxisAngle(k.spin, t * 0.8)
+		end
+	end)
+	return model
+end
+
+return Impactos
+]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">Muneco</string><ProtectedString name="Source"><![CDATA[--!strict
+-- Muneco: un personaje R6 de Roblox (cabeza, torso, brazos y piernas de bloque) con espada,
+-- animado por código. Todas las piezas están ancladas y se colocan cada fotograma con
+-- BulkMoveTo, así la misma pose sale igual en Studio (sin jugar) y en el juego.
 --
--- Ángulos en grados, aplicados como giro Y (horizontal) · X (hacia delante) · Z (hacia fuera)
--- (en Root, Waist y Neck, X positivo inclina el cuerpo hacia delante):
---   X positivo levanta el brazo hacia delante, Y positivo lo lleva hacia la izquierda del
---   personaje y Z positivo lo abre hacia fuera. El personaje mira hacia -Z.
--- La espada sale de la mano hacia delante: con el brazo colgando la hoja apunta al frente;
--- con muñeca X = -(hombro X + codo X) la hoja sigue la línea del antebrazo.
+-- La pose del brazo de la espada se describe con dos cosas, en el espacio del torso
+-- (X derecha, Y arriba, Z atrás; delante es -Z):
+--   Mano: punto al que apunta la mano derecha (el brazo es rígido, así que se queda a su alcance)
+--   Hoja: dirección hacia la que apunta la hoja
+-- El canto de la hoja mira hacia donde apunta el antebrazo, como al sujetar una espada de verdad.
 
-local Forja = require(script.Parent.Forja)
+local Muneco = {}
 
-local Luchador = {}
+export type Pose = {
+	Pos: Vector3, -- centro del torso en el mundo (si Suelo es true, la Y se calcula sola)
+	Yaw: number, -- grados; 0 = mirando a -Z
+	Lean: Vector3, -- inclinación del torso en grados {X adelante, Y giro, Z lado}
+	Mano: Vector3,
+	Hoja: Vector3,
+	Izq: Vector3?, -- punto de la mano izquierda (si no, usa BrazoI)
+	DosManos: boolean?,
+	BrazoI: Vector3, -- ángulos del brazo izquierdo {X adelante, Y, Z hacia fuera}
+	PiernaD: Vector3, -- ángulos de las piernas {X adelante, Y, Z hacia fuera}
+	PiernaI: Vector3,
+	Cabeza: Vector3,
+	Suelo: boolean, -- pies en el suelo: ajusta la altura para que el pie más bajo toque Y=0
+	Visible: boolean?,
+}
+
+export type Rig = {
+	Model: Model,
+	Parts: { [string]: BasePart },
+	Sword: Model,
+	Handle: BasePart,
+	BladeBase: Vector3, -- en el espacio del Handle
+	BladeTip: Vector3,
+	Highlight: Highlight,
+	LastCF: { [string]: CFrame },
+	Offsets: { any },
+}
 
 local rad = math.rad
+local ARM = 1.85 -- del hombro a la mano
 
--- Medidas del cuerpo (studs)
-local D = {
-	Waist = 0.3, -- de la pelvis a la cintura
-	Neck = 1.55, -- de la cintura al cuello
-	ShoulderX = 0.85,
-	ShoulderY = 1.35,
-	Upper = 1.05, -- brazo
-	Fore = 1.0, -- antebrazo
-	HipX = 0.42,
-	HipY = -0.12,
-	Thigh = 1.3,
-	Shin = 1.3,
-	Ankle = 0.25, -- altura del tobillo sobre el suelo
-}
-Luchador.D = D
-
-export type Pose = { [string]: { number } }
-
--- Giro Y · X · Z (en grados). mirror = true para el lado izquierdo.
-local function rot(v: { number }?, mirror: boolean?, spine: boolean?): CFrame
-	if not v then
-		return CFrame.identity
-	end
-	local x, y, z = v[1] or 0, v[2] or 0, v[3] or 0
-	if spine then
-		x = -x -- en el tronco y la cabeza, X positivo inclina hacia delante
-	end
+local function rot(v: Vector3, mirror: boolean?): CFrame
+	local x, y, z = v.X, v.Y, v.Z
 	if mirror then
 		y, z = -y, -z
 	end
 	return CFrame.Angles(0, rad(y), 0) * CFrame.Angles(rad(x), 0, 0) * CFrame.Angles(0, 0, rad(z))
 end
-Luchador.rot = rot
+Muneco.rot = rot
 
-----------------------------------------------------------------------
--- Estilos de los dos caballeros
-----------------------------------------------------------------------
-local function S(r: number, g: number, b: number, mat: Enum.Material, refl: number?): Forja.Style
-	return { Color = Color3.fromRGB(r, g, b), Material = mat, Reflectance = refl or 0 }
-end
-
-Luchador.Estilos = {
-	Aurora = {
-		Armadura = S(196, 202, 214, Enum.Material.Metal, 0.08),
-		Detalle = S(200, 148, 62, Enum.Material.Metal, 0.05),
-		Traje = S(32, 58, 130, Enum.Material.Fabric),
-		Guante = S(60, 40, 28, Enum.Material.Leather),
-		Capa = S(36, 82, 200, Enum.Material.Fabric),
-		CapaBorde = S(200, 148, 62, Enum.Material.Fabric),
-		Brillo = S(110, 200, 255, Enum.Material.Neon),
-		Cuernos = false,
-	},
-	Eclipse = {
-		Armadura = S(26, 26, 32, Enum.Material.Metal, 0.12),
-		Detalle = S(110, 12, 22, Enum.Material.Metal, 0.05),
-		Traje = S(18, 12, 14, Enum.Material.Fabric),
-		Guante = S(20, 16, 18, Enum.Material.Leather),
-		Capa = S(36, 6, 12, Enum.Material.Fabric),
-		CapaBorde = S(110, 12, 22, Enum.Material.Fabric),
-		Brillo = S(255, 42, 30, Enum.Material.Neon),
-		Cuernos = true,
-	},
-}
-
-----------------------------------------------------------------------
--- Construcción
-----------------------------------------------------------------------
-type Bone = { Part: BasePart }
-
-export type Fighter = {
-	Model: Model,
-	Bones: { [string]: BasePart },
-	Cape: { BasePart },
-	Sword: Model,
-	SwordHandle: BasePart,
-	BladeBase: Vector3, -- en el espacio del Handle de la espada
-	BladeTip: Vector3,
-	Style: any,
-	CapeAngles: { number },
-}
-
-local BONE_STYLE: Forja.Style = { Color = Color3.new(), Material = Enum.Material.SmoothPlastic, Reflectance = 0 }
-
-local function newBone(model: Model, name: string): BasePart
-	local p = Forja.part("Part", model, BONE_STYLE, name)
-	p.Size = Vector3.new(0.2, 0.2, 0.2)
-	p.Transparency = 1
-	p.CFrame = CFrame.identity
+local function block(model: Model, name: string, size: Vector3, color: Color3): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = model
 	return p
 end
 
--- capsula a lo largo de -Y desde y0 hasta y1
-local function capsule(folder: Instance, y0: number, y1: number, r: number, style: Forja.Style, name: string)
-	Forja.rod(folder, Vector3.new(0, y0, 0), Vector3.new(0, y1, 0), r, style, name)
-	Forja.ellipsoid(folder, Vector3.new(0, y0, 0), Vector3.one * r * 2, style, name)
-	Forja.ellipsoid(folder, Vector3.new(0, y1, 0), Vector3.one * r * 2, style, name)
-end
+export type Colores = { Cabeza: Color3, Torso: Color3, Brazos: Color3, Piernas: Color3, Borde: Color3? }
 
--- Suelda a "bone" todas las piezas de "folder" (construidas con el hueso en el origen)
-local function attach(bone: BasePart, folder: Instance)
-	for _, p in folder:GetDescendants() do
-		if p:IsA("BasePart") then
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = bone
-			w.Part1 = p
-			w.Parent = p
-			p.Anchored = false
-		end
-	end
-end
-
-local function buildBone(model: Model, name: string, build: (Instance) -> ()): BasePart
-	local bone = newBone(model, name)
-	local folder = Instance.new("Folder")
-	folder.Name = name .. "_Pieza"
-	folder.Parent = model
-	build(folder)
-	attach(bone, folder)
-	return bone
-end
-
-function Luchador.Build(styleName: string, swordModule: any, swordScale: number): Fighter
-	local st = Luchador.Estilos[styleName]
+function Muneco.Build(name: string, colors: Colores, swordModule: any, swordScale: number): Rig
 	local model = Instance.new("Model")
-	model.Name = "Luchador" .. styleName
-	local bones: { [string]: BasePart } = {}
+	model.Name = name
+	local parts: { [string]: BasePart } = {}
+	parts.Torso = block(model, "Torso", Vector3.new(2, 2, 1), colors.Torso)
+	parts.Head = block(model, "Head", Vector3.new(2, 1, 1), colors.Cabeza)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Head
+	mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
+	mesh.Parent = parts.Head
+	local face = Instance.new("Decal")
+	face.Name = "face"
+	face.Texture = "rbxasset://textures/face.png"
+	face.Face = Enum.NormalId.Front
+	face.Parent = parts.Head
+	parts.RightArm = block(model, "Right Arm", Vector3.new(1, 2, 1), colors.Brazos)
+	parts.LeftArm = block(model, "Left Arm", Vector3.new(1, 2, 1), colors.Brazos)
+	parts.RightLeg = block(model, "Right Leg", Vector3.new(1, 2, 1), colors.Piernas)
+	parts.LeftLeg = block(model, "Left Leg", Vector3.new(1, 2, 1), colors.Piernas)
+	local hum = Instance.new("Humanoid")
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	hum.RigType = Enum.HumanoidRigType.R6
+	hum.Parent = model
+	model.PrimaryPart = parts.Torso
 
-	bones.Pelvis = buildBone(model, "Pelvis", function(f)
-		Forja.ellipsoid(f, Vector3.new(0, 0, 0), Vector3.new(1.15, 0.8, 0.8), st.Traje, "Cadera")
-		Forja.ellipsoid(f, Vector3.new(0, 0.25, 0), Vector3.new(1.2, 0.24, 0.86), st.Detalle, "Cinturon")
-		Forja.ellipsoid(f, Vector3.new(0, 0.25, -0.42), Vector3.new(0.26, 0.2, 0.1), st.Brillo, "Hebilla")
-		-- faldones de placas
-		for _, sx in { -1, 1 } do
-			local plate = Forja.part("Part", f, st.Armadura, "Faldon")
-			plate.Size = Vector3.new(0.5, 0.55, 0.08)
-			plate.CFrame = CFrame.new(sx * 0.32, -0.2, -0.4) * CFrame.Angles(rad(12), 0, rad(sx * 6))
-			local side = Forja.part("Part", f, st.Armadura, "Faldon")
-			side.Size = Vector3.new(0.08, 0.6, 0.55)
-			side.CFrame = CFrame.new(sx * 0.6, -0.2, 0) * CFrame.Angles(0, 0, rad(sx * 12))
-		end
-	end)
-
-	bones.Torso = buildBone(model, "Torso", function(f)
-		Forja.ellipsoid(f, Vector3.new(0, 0.3, 0), Vector3.new(1.05, 0.8, 0.72), st.Traje, "Vientre")
-		Forja.ellipsoid(f, Vector3.new(0, 0.95, 0), Vector3.new(1.5, 1.25, 0.9), st.Armadura, "Peto")
-		Forja.ellipsoid(f, Vector3.new(0, 1.0, -0.12), Vector3.new(1.1, 0.95, 0.75), st.Armadura, "Peto")
-		Forja.ellipsoid(f, Vector3.new(0, 0.95, -0.47), Vector3.new(0.22, 0.22, 0.1), st.Brillo, "Emblema")
-		Forja.ellipsoid(f, Vector3.new(0, 0.95, -0.45), Vector3.new(0.36, 0.36, 0.08), st.Detalle, "Emblema")
-		Forja.ellipsoid(f, Vector3.new(0, 1.5, 0), Vector3.new(0.85, 0.34, 0.62), st.Detalle, "Gorguera")
-	end)
-
-	bones.Head = buildBone(model, "Head", function(f)
-		Forja.rod(f, Vector3.new(0, -0.05, 0), Vector3.new(0, 0.25, 0), 0.2, st.Traje, "Cuello")
-		Forja.ellipsoid(f, Vector3.new(0, 0.55, 0.02), Vector3.new(0.92, 1.0, 1.0), st.Armadura, "Yelmo")
-		Forja.ellipsoid(f, Vector3.new(0, 0.48, -0.36), Vector3.new(0.7, 0.55, 0.4), st.Armadura, "Visera")
-		Forja.ellipsoid(f, Vector3.new(0, 0.55, -0.48), Vector3.new(0.56, 0.07, 0.12), st.Brillo, "Ojos")
-		Forja.ellipsoid(f, Vector3.new(0, 0.82, 0.02), Vector3.new(0.14, 0.4, 0.95), st.Detalle, "Cresta")
-		if st.Cuernos then
-			for _, sx in { -1, 1 } do
-				local pts = {}
-				for i = 0, 10 do
-					local t = i / 10
-					table.insert(pts, Vector3.new(sx * (0.38 + 0.35 * math.sin(t * 1.6)), 0.7 + 0.65 * t ^ 1.3, 0.1 + 0.35 * t))
-				end
-				Forja.curve(f, pts, 0.11, 0.015, st.Armadura, "Cuerno")
-				Forja.ellipsoid(f, pts[#pts], Vector3.one * 0.05, st.Brillo, "PuntaCuerno")
-			end
-		else
-			-- penacho azul
-			for i = 0, 4 do
-				local t = i / 4
-				Forja.ellipsoid(f, Vector3.new(0, 1.0 - 0.15 * t, 0.15 + 0.32 * t), Vector3.new(0.18, 0.3, 0.3), st.Capa, "Penacho")
-			end
-		end
-	end)
-
-	for _, side in { "R", "L" } do
-		bones["Upper" .. side] = buildBone(model, "Upper" .. side, function(f)
-			local sx = if side == "R" then 1 else -1
-			Forja.ellipsoid(f, Vector3.new(sx * 0.06, 0.08, 0), Vector3.new(0.82, 0.62, 0.8), st.Armadura, "Hombrera")
-			Forja.ellipsoid(f, Vector3.new(sx * 0.06, -0.12, 0), Vector3.new(0.86, 0.16, 0.84), st.Detalle, "Hombrera")
-			capsule(f, -0.15, -0.9, 0.19, st.Traje, "Brazo")
-			Forja.ellipsoid(f, Vector3.new(0, -1.03, 0.02), Vector3.one * 0.42, st.Armadura, "Codera")
-		end)
-		bones["Fore" .. side] = buildBone(model, "Fore" .. side, function(f)
-			capsule(f, -0.05, -0.85, 0.16, st.Traje, "Antebrazo")
-			Forja.ellipsoid(f, Vector3.new(0, -0.62, 0), Vector3.new(0.44, 0.66, 0.44), st.Armadura, "Brazal")
-			Forja.collar(f, -0.92, 0.22, 0.08, st.Detalle, "Brazal")
-		end)
-		bones["Hand" .. side] = buildBone(model, "Hand" .. side, function(f)
-			Forja.ellipsoid(f, Vector3.new(0, -0.14, -0.02), Vector3.new(0.32, 0.36, 0.36), st.Guante, "Puno")
-		end)
-		bones["Thigh" .. side] = buildBone(model, "Thigh" .. side, function(f)
-			capsule(f, 0, -1.2, 0.26, st.Traje, "Muslo")
-			Forja.ellipsoid(f, Vector3.new(0, -0.55, -0.04), Vector3.new(0.58, 1.0, 0.6), st.Armadura, "Quijote")
-			Forja.ellipsoid(f, Vector3.new(0, -1.3, -0.08), Vector3.one * 0.44, st.Armadura, "Rodillera")
-			Forja.ellipsoid(f, Vector3.new(0, -1.3, -0.2), Vector3.one * 0.16, st.Detalle, "Rodillera")
-		end)
-		bones["Shin" .. side] = buildBone(model, "Shin" .. side, function(f)
-			capsule(f, -0.05, -1.2, 0.2, st.Armadura, "Greba")
-			Forja.ellipsoid(f, Vector3.new(0, -0.5, 0.06), Vector3.new(0.46, 0.85, 0.52), st.Armadura, "Greba")
-		end)
-		bones["Foot" .. side] = buildBone(model, "Foot" .. side, function(f)
-			Forja.ellipsoid(f, Vector3.new(0, -0.08, -0.16), Vector3.new(0.44, 0.34, 0.82), st.Armadura, "Bota")
-			Forja.ellipsoid(f, Vector3.new(0, -0.2, -0.14), Vector3.new(0.46, 0.1, 0.86), st.Guante, "Suela")
-		end)
-	end
-
-	-- capa en tres tramos (se mueve sola según la velocidad)
-	local cape = {}
-	for i = 1, 3 do
-		local w = 1.35 - (i - 1) * (if st.Cuernos then 0.2 else 0.08)
-		cape[i] = buildBone(model, "Capa" .. i, function(f)
-			local p = Forja.part("Part", f, st.Capa, "Capa")
-			p.Size = Vector3.new(w, 0.95, 0.05)
-			p.CFrame = CFrame.new(0, -0.47, 0)
-			if i == 3 then
-				local edge = Forja.part("Part", f, st.CapaBorde, "CapaBorde")
-				edge.Size = Vector3.new(w + 0.02, 0.1, 0.06)
-				edge.CFrame = CFrame.new(0, -0.92, 0)
-			end
-		end)
-	end
-
-	-- espada en la mano derecha
-	local sword = swordModule.Build() :: Model
-	local handle = sword.PrimaryPart :: BasePart
-	local _, size = sword:GetBoundingBox()
-	local top = 0
-	for _, p in sword:GetDescendants() do
-		if p:IsA("BasePart") and p.Name == "Punta" then
-			top = math.max(top, p.Position.Y + p.Size.Y / 2)
-		end
-	end
-	local hc = handle.Position.Y
-	sword:ScaleTo(swordScale)
-	local _ = size
+	-- espada a escala, todo anclado
+	local sword = swordModule.Build()
+	local tipY = 0
 	for _, p in sword:GetDescendants() do
 		if p:IsA("BasePart") then
-			p.Anchored = false
+			tipY = math.max(tipY, p.Position.Y + p.Size.Y / 2)
+		end
+	end
+	sword:ScaleTo(swordScale)
+	local handle = sword.PrimaryPart :: BasePart
+	for _, p in sword:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
 			p.CanCollide = false
+			p.CanQuery = false
+		elseif p:IsA("WeldConstraint") then
+			p:Destroy()
 		end
 	end
 	sword.Parent = model
-	-- luces de la espada más suaves (si no, tiñen al otro luchador)
-	for _, l in sword:GetDescendants() do
-		if l:IsA("PointLight") then
-			l.Range = math.min(l.Range, 3)
-			l.Brightness = math.min(l.Brightness, 0.6)
+	local hc = handle.Position.Y -- el escalado es alrededor del Handle, que no se mueve
+	local offsets = {}
+	for _, p in sword:GetDescendants() do
+		if p:IsA("BasePart") then
+			table.insert(offsets, { p, handle.CFrame:ToObjectSpace(p.CFrame) })
 		end
 	end
-
-	local fighter: Fighter = {
-		Model = model,
-		Bones = bones,
-		Cape = cape,
-		Sword = sword,
-		SwordHandle = handle,
-		BladeBase = Vector3.new(0, (0 - hc) * swordScale, 0),
-		BladeTip = Vector3.new(0, (math.max(top, 3) - hc) * swordScale, 0),
-		Style = st,
-		CapeAngles = { 0, 0, 0 },
-	}
-	-- la espada va pegada a la mano (la mano es un hueso anclado)
-	handle.Anchored = true
-	return fighter
-end
-
-----------------------------------------------------------------------
--- Poner una pose
-----------------------------------------------------------------------
-export type State = {
-	Pos: Vector3, -- pelvis en el mundo
-	Yaw: number, -- grados
-	Pose: Pose,
-	FootL: Vector3, -- puntos de apoyo de los pies (suelo) en el mundo
-	FootR: Vector3,
-	FootPitchL: number?,
-	FootPitchR: number?,
-}
-
--- Mano -> espada: la hoja (+Y de la espada) sale hacia -Z de la mano
-local GRIP = CFrame.new(0, -0.16, -0.02) * CFrame.Angles(rad(-90), 0, 0) * CFrame.new(0, -0.12, 0)
-
-local function legIK(hip: Vector3, ankle: Vector3, forward: Vector3): (CFrame, CFrame)
-	local a, b = D.Thigh, D.Shin
-	local d = ankle - hip
-	local L = math.clamp(d.Magnitude, 0.2, a + b - 0.002)
-	local dn = if d.Magnitude > 1e-4 then d.Unit else Vector3.new(0, -1, 0)
-	local fwd = forward - dn * forward:Dot(dn)
-	if fwd.Magnitude < 1e-3 then
-		fwd = Vector3.new(0, 0, -1)
-	end
-	local back = -fwd.Unit
-	local up = -dn
-	local right = up:Cross(back)
-	local base = CFrame.fromMatrix(hip, right, up, back)
-	local alpha = math.acos(math.clamp((a * a + L * L - b * b) / (2 * a * L), -1, 1))
-	local gamma = math.acos(math.clamp((a * a + b * b - L * L) / (2 * a * b), -1, 1))
-	local thigh = base * CFrame.Angles(alpha, 0, 0)
-	local shin = thigh * CFrame.new(0, -a, 0) * CFrame.Angles(-(math.pi - gamma), 0, 0)
-	return thigh, shin
-end
-
-function Luchador.Apply(f: Fighter, s: State, dt: number?)
-	local pose = s.Pose
-	local yawCF = CFrame.Angles(0, rad(s.Yaw), 0)
-	local pelvis = CFrame.new(s.Pos) * yawCF * rot(pose.Root, false, true)
-	local torso = pelvis * CFrame.new(0, D.Waist, 0) * rot(pose.Waist, false, true)
-	local head = torso * CFrame.new(0, D.Neck, 0) * rot(pose.Neck, false, true)
-	local upperR = torso * CFrame.new(D.ShoulderX, D.ShoulderY, 0) * rot(pose.RS)
-	local foreR = upperR * CFrame.new(0, -D.Upper, 0) * rot(pose.RE)
-	local handR = foreR * CFrame.new(0, -D.Fore, 0) * rot(pose.RW)
-	local upperL = torso * CFrame.new(-D.ShoulderX, D.ShoulderY, 0) * rot(pose.LS, true)
-	local foreL = upperL * CFrame.new(0, -D.Upper, 0) * rot(pose.LE, true)
-	local handL = foreL * CFrame.new(0, -D.Fore, 0) * rot(pose.LW, true)
-
-	local forward = yawCF.LookVector
-	local cfs: { [string]: CFrame } = {
-		Pelvis = pelvis,
-		Torso = torso,
-		Head = head,
-		UpperR = upperR,
-		ForeR = foreR,
-		HandR = handR,
-		UpperL = upperL,
-		ForeL = foreL,
-		HandL = handL,
-	}
-	for _, side in { "L", "R" } do
-		local sx = if side == "R" then 1 else -1
-		local hip = (pelvis * CFrame.new(sx * D.HipX, D.HipY, 0)).Position
-		local foot = if side == "L" then s.FootL else s.FootR
-		local ankle = foot + Vector3.new(0, D.Ankle, 0)
-		-- las rodillas miran un poco hacia fuera
-		local kneeDir = (forward + yawCF.RightVector * sx * 0.25).Unit
-		local thigh, shin = legIK(hip, ankle, kneeDir)
-		cfs["Thigh" .. side] = thigh
-		cfs["Shin" .. side] = shin
-		local pitch = (if side == "L" then s.FootPitchL else s.FootPitchR) or 0
-		cfs["Foot" .. side] = CFrame.new((shin * CFrame.new(0, -D.Shin, 0)).Position) * yawCF * CFrame.Angles(rad(pitch), 0, 0)
-	end
-
-	-- capa: cuelga del cuello por detrás y se levanta con la velocidad
-	local prev = f.Model:GetAttribute("PrevPos") :: Vector3?
-	local vel = Vector3.zero
-	if prev and dt and dt > 0 then
-		vel = (s.Pos - prev) / dt
-	end
-	f.Model:SetAttribute("PrevPos", s.Pos)
-	local localVel = torso.Rotation:Inverse() * vel
-	local lift = math.clamp(-localVel.Z * 4 + math.abs(localVel.X) * 2 + math.max(0, localVel.Y) * 2, 0, 70)
-	local swayT = os.clock()
-	local capeCF = torso * CFrame.new(0, 1.45, 0.42)
-	local parts = { "Capa1", "Capa2", "Capa3" }
-	for i, name in parts do
-		local target = 8 + lift * (0.6 + i * 0.25) + math.sin(swayT * 2.3 + i) * 3
-		local cur = f.CapeAngles[i]
-		cur += (target - cur) * math.clamp((dt or 0.016) * 8, 0, 1)
-		f.CapeAngles[i] = cur
-		local base = if i == 1 then capeCF else capeCF
-		capeCF = base * CFrame.Angles(rad(-cur / (if i == 1 then 1 else 2)), 0, 0)
-		cfs[name] = capeCF
-		capeCF = capeCF * CFrame.new(0, -0.95, 0)
-	end
-
-	local partsList, cfList = {}, {}
-	for name, cf in cfs do
-		local bone = f.Bones[name] or f.Model:FindFirstChild(name) :: BasePart
-		if bone then
-			table.insert(partsList, bone)
-			table.insert(cfList, cf)
-		end
-	end
-	table.insert(partsList, f.SwordHandle)
-	table.insert(cfList, handR * GRIP)
-	workspace:BulkMoveTo(partsList, cfList, Enum.BulkMoveMode.FireCFrameChanged)
-end
-
--- Solo el cálculo de la mano derecha (sin mover nada): para afinar los choques
-function Luchador.SwordCF(s: State): CFrame
-	local pose = s.Pose
-	local pelvis = CFrame.new(s.Pos) * CFrame.Angles(0, rad(s.Yaw), 0) * rot(pose.Root, false, true)
-	local torso = pelvis * CFrame.new(0, D.Waist, 0) * rot(pose.Waist, false, true)
-	local upperR = torso * CFrame.new(D.ShoulderX, D.ShoulderY, 0) * rot(pose.RS)
-	local foreR = upperR * CFrame.new(0, -D.Upper, 0) * rot(pose.RE)
-	return foreR * CFrame.new(0, -D.Fore, 0) * rot(pose.RW) * GRIP
-end
-
--- Extremos de la hoja en el mundo (para chispas y estelas)
-function Luchador.Blade(f: Fighter): (Vector3, Vector3)
-	local cf = f.SwordHandle.CFrame
-	return cf:PointToWorldSpace(f.BladeBase), cf:PointToWorldSpace(f.BladeTip)
-end
-
-return Luchador
-]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">Pelea</string><ProtectedString name="Source"><![CDATA[--!strict
--- Pelea: monta la arena con los dos caballeros y reproduce la coreografía (Coreografia.lua)
--- con efectos, cámara de cine, cámara lenta y textos. Se ejecuta en el cliente.
---
---   Pelea.Setup()        crea arena y luchadores
---   Pelea.PoseAt(t)      pone a los dos en el instante t de la escena (para revisar poses)
---   Pelea.Report()       distancia entre las hojas en cada choque (para afinar la coreografía)
---   Pelea.Play()         reproduce la escena completa con efectos y cámara
-
-local Lighting = game:GetService("Lighting")
-local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
-
-local Luchador = require(script.Parent.Luchador)
-local Efectos = require(script.Parent.Efectos)
-local C = require(script.Parent.Coreografia)
-local Espada = require(script.Parent.Espada)
-local EspadaEclipse = require(script.Parent.EspadaEclipse)
-
-local Pelea = {}
-
-local COLOR_A = Color3.fromRGB(90, 190, 255)
-local COLOR_B = Color3.fromRGB(255, 45, 35)
-
-----------------------------------------------------------------------
--- Preparar fotogramas: heredar lo que falta y resolver poses y posturas
-----------------------------------------------------------------------
-type Key = {
-	t: number,
-	x: number,
-	z: number,
-	h: number,
-	yaw: number,
-	pose: { [string]: { number } },
-	feetL: Vector3,
-	feetR: Vector3,
-	ease: string,
-}
-
-local JOINTS = { "Root", "Waist", "Neck", "RS", "RE", "RW", "LS", "LE", "LW" }
-
-local function copy3(v: { number }?): { number }
-	return { (v and v[1]) or 0, (v and v[2]) or 0, (v and v[3]) or 0 }
-end
-
-local function prepare(raw: { any }): { Key }
-	local out: { Key } = {}
-	local last: any = {}
-	for _, k in raw do
-		local cur = {}
-		for key, v in last do
-			cur[key] = v
-		end
-		for key, v in k do
-			if key ~= "o" then
-				cur[key] = v
-			end
-		end
-		cur.ease = k.ease or "inout"
-		cur.o = k.o
-		last = cur
-		local st = C.Posturas[cur.st]
-		local up = C.Poses[cur.up]
-		local h = if k.h then k.h elseif st.aire then (last.hAir or 5) else st.h
-		if st.aire then
-			cur.hAir = h
-		end
-		cur.h = h
-		local pose = {}
-		for _, j in JOINTS do
-			pose[j] = copy3(up[j])
-		end
-		pose.Root = copy3(st.Root)
-		if cur.o then
-			for j, v in cur.o do
-				pose[j] = copy3(v)
-			end
-		end
-		local yawCF = CFrame.Angles(0, math.rad(cur.yaw), 0)
-		local base = Vector3.new(cur.x, 0, cur.z or 0)
-		local function foot(v: { number }): Vector3
-			local w = base + yawCF:VectorToWorldSpace(Vector3.new(v[1], 0, v[3]))
-			return Vector3.new(w.X, if st.aire then h + v[2] - Luchador.D.Ankle else v[2], w.Z)
-		end
-		table.insert(out, {
-			t = cur.t,
-			x = cur.x,
-			z = cur.z or 0,
-			h = h,
-			yaw = cur.yaw,
-			pose = pose,
-			feetL = foot(st.L),
-			feetR = foot(st.R),
-			ease = cur.ease,
-		})
-	end
-	return out
-end
-
-local function ease(style: string, a: number): number
-	if style == "linear" then
-		return a
-	elseif style == "in" then
-		return a * a
-	elseif style == "out" then
-		return 1 - (1 - a) * (1 - a)
-	end
-	return a * a * (3 - 2 * a)
-end
-
-local function sample(keys: { Key }, t: number): Luchador.State
-	local i = 1
-	while i < #keys and keys[i + 1].t <= t do
-		i += 1
-	end
-	local a, b = keys[i], keys[math.min(i + 1, #keys)]
-	local alpha = 0
-	if b ~= a and b.t > a.t then
-		alpha = ease(b.ease, math.clamp((t - a.t) / (b.t - a.t), 0, 1))
-	end
-	local function lerp(p: number, q: number): number
-		return p + (q - p) * alpha
-	end
-	local pose = {}
-	for _, j in JOINTS do
-		local pa, pb = a.pose[j], b.pose[j]
-		pose[j] = { lerp(pa[1], pb[1]), lerp(pa[2], pb[2]), lerp(pa[3], pb[3]) }
-	end
-	-- en los saltos, una pequeña parábola extra entre fotogramas
+	local highlight = Instance.new("Highlight")
+	highlight.FillTransparency = 1
+	highlight.OutlineColor = colors.Borde or Color3.new(1, 1, 1)
+	highlight.OutlineTransparency = if colors.Borde then 0.1 else 1
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Adornee = model
+	highlight.Parent = model
 	return {
-		Pos = Vector3.new(lerp(a.x, b.x), lerp(a.h, b.h), lerp(a.z, b.z)),
-		Yaw = lerp(a.yaw, b.yaw),
-		Pose = pose,
-		FootL = a.feetL:Lerp(b.feetL, alpha),
-		FootR = a.feetR:Lerp(b.feetR, alpha),
+		Model = model,
+		Parts = parts,
+		Sword = sword,
+		Handle = handle,
+		BladeBase = Vector3.new(0, (0.05 - hc) * swordScale, 0),
+		BladeTip = Vector3.new(0, (tipY - hc) * swordScale, 0),
+		Offsets = offsets,
+		Highlight = highlight,
+		LastCF = {},
 	}
 end
 
-----------------------------------------------------------------------
--- Montaje
-----------------------------------------------------------------------
-local scene: Model? = nil
-local fighters: { [string]: Luchador.Fighter } = {}
-local keys: { [string]: { Key } } = {}
-local trails: { [string]: Trail } = {}
+-- Brazo rígido del hombro hacia un punto: CFrame de la pieza del brazo
+local function aimArm(torso: CFrame, shoulder: Vector3, target: Vector3, side: number): (CFrame, Vector3)
+	local s = torso:PointToWorldSpace(shoulder)
+	local t = torso:PointToWorldSpace(target)
+	local dir = t - s
+	if dir.Magnitude < 1e-3 then
+		dir = -torso.UpVector
+	end
+	dir = dir.Unit
+	local down = -dir -- el eje Y del brazo apunta del hombro hacia arriba
+	local right = torso.RightVector
+	local back = right:Cross(down)
+	if back.Magnitude < 1e-3 then
+		back = torso.LookVector * -1
+	end
+	back = back.Unit
+	right = down:Cross(back).Unit
+	local cf = CFrame.fromMatrix(s + dir * (ARM / 2 + 0.05), right, down, back)
+	local _ = side
+	return cf, s + dir * ARM
+end
 
-local function buildArena(parent: Model)
-	local function part(props: { [string]: any }): Part
-		local p = Instance.new("Part")
-		p.Anchored = true
-		p.TopSurface = Enum.SurfaceType.Smooth
-		p.BottomSurface = Enum.SurfaceType.Smooth
-		for k, v in props do
-			(p :: any)[k] = v
+local function partFromAngles(torso: CFrame, pivot: Vector3, angles: Vector3, mirror: boolean): CFrame
+	return torso * CFrame.new(pivot) * rot(angles, mirror) * CFrame.new(0, -1, 0)
+end
+
+-- CFrames de todas las piezas y de la espada para una pose
+function Muneco.Solve(rig: Rig, pose: Pose): ({ [string]: CFrame }, CFrame)
+	local yaw = CFrame.Angles(0, rad(pose.Yaw), 0)
+	local lean = rot(Vector3.new(-pose.Lean.X, pose.Lean.Y, pose.Lean.Z))
+	local function build(pos: Vector3): ({ [string]: CFrame }, CFrame)
+		local torso = CFrame.new(pos) * yaw * lean
+		local cfs: { [string]: CFrame } = {}
+		cfs.Torso = torso
+		cfs.Head = torso * CFrame.new(0, 1, 0) * rot(pose.Cabeza) * CFrame.new(0, 0.5, 0)
+		cfs.RightLeg = partFromAngles(torso, Vector3.new(0.5, -1, 0), pose.PiernaD, false)
+		cfs.LeftLeg = partFromAngles(torso, Vector3.new(-0.5, -1, 0), pose.PiernaI, true)
+		-- brazo de la espada
+		local armCF, hand = aimArm(torso, Vector3.new(1.5, 0.5, 0), pose.Mano, 1)
+		cfs.RightArm = armCF
+		local bladeDir = torso:VectorToWorldSpace(pose.Hoja).Unit
+		local armDir = (hand - torso:PointToWorldSpace(Vector3.new(1.5, 0.5, 0))).Unit
+		local edge = armDir - bladeDir * armDir:Dot(bladeDir)
+		if edge.Magnitude < 0.05 then
+			edge = torso.LookVector - bladeDir * torso.LookVector:Dot(bladeDir)
 		end
-		p.Parent = parent
-		return p
-	end
-	part({ Name = "Suelo", Size = Vector3.new(160, 1, 160), CFrame = CFrame.new(0, -0.5, 0), Color = Color3.fromRGB(66, 62, 60), Material = Enum.Material.Cobblestone })
-	-- círculo de duelo
-	part({
-		Name = "Circulo",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.1, 26, 26),
-		CFrame = CFrame.new(0, 0.0, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(92, 88, 84),
-		Material = Enum.Material.Slate,
-	})
-	-- aro de luz alrededor del círculo (segmentos finos)
-	for i = 0, 63 do
-		local ang = (i + 0.5) / 64 * math.pi * 2
-		local r = 13.1
-		part({
-			Name = "Aro",
-			Size = Vector3.new(0.12, 0.04, 2 * math.pi * r / 64 + 0.05),
-			CFrame = CFrame.new(math.cos(ang) * r, 0.05, math.sin(ang) * r) * CFrame.Angles(0, -ang, 0),
-			Color = Color3.fromRGB(230, 190, 120),
-			Material = Enum.Material.Neon,
-			CastShadow = false,
-		})
-	end
-	-- focos que iluminan el círculo desde arriba (luz de luna fría y otra cálida)
-	for _, l in { { Vector3.new(0, 22, 14), Color3.fromRGB(200, 215, 255), 3 }, { Vector3.new(-6, 18, -12), Color3.fromRGB(255, 220, 180), 2 } } do
-		local holder = part({ Name = "Foco", Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1, CanCollide = false, CFrame = CFrame.lookAt(l[1], Vector3.new(0, 2, 0)) })
-		local spot = Instance.new("SpotLight")
-		spot.Angle = 60
-		spot.Range = 40
-		spot.Brightness = l[3]
-		spot.Color = l[2]
-		spot.Shadows = true
-		spot.Parent = holder
-	end
-	-- columnas rotas alrededor
-	for i = 0, 7 do
-		local a = math.rad(i * 45 + 22.5)
-		local pos = Vector3.new(math.cos(a) * 17, 0, math.sin(a) * 17)
-		local height = 6 + (i % 3) * 3
-		part({
-			Name = "Columna",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(height, 2.2, 2.2),
-			CFrame = CFrame.new(pos + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(120, 115, 108),
-			Material = Enum.Material.Marble,
-		})
-		part({
-			Name = "Basa",
-			Size = Vector3.new(3, 0.8, 3),
-			CFrame = CFrame.new(pos + Vector3.new(0, 0.4, 0)),
-			Color = Color3.fromRGB(100, 96, 90),
-			Material = Enum.Material.Marble,
-		})
-		-- antorcha
-		local fire = part({
-			Name = "Antorcha",
-			Size = Vector3.new(0.5, 0.5, 0.5),
-			CFrame = CFrame.new(pos + Vector3.new(0, height + 0.4, 0)),
-			Color = Color3.fromRGB(255, 150, 60),
-			Material = Enum.Material.Neon,
-			Shape = Enum.PartType.Ball,
-			CastShadow = false,
-		})
-		local light = Instance.new("PointLight")
-		light.Color = Color3.fromRGB(255, 150, 70)
-		light.Range = 16
-		light.Brightness = 2
-		light.Parent = fire
-		local f = Instance.new("Fire")
-		f.Size = 3
-		f.Heat = 6
-		f.Parent = fire
-	end
-end
-
-local function lighting()
-	Lighting.ClockTime = 20.5
-	Lighting.Brightness = 2.5
-	Lighting.Ambient = Color3.fromRGB(45, 45, 60)
-	Lighting.OutdoorAmbient = Color3.fromRGB(95, 100, 130)
-	Lighting.GeographicLatitude = 30
-	Lighting.EnvironmentDiffuseScale = 1
-	Lighting.EnvironmentSpecularScale = 1
-	for _, c in Lighting:GetChildren() do
-		if c:IsA("PostEffect") or c:IsA("Atmosphere") then
-			c:Destroy()
+		edge = edge.Unit
+		local zAxis = edge:Cross(bladeDir).Unit
+		local swordCF = CFrame.fromMatrix(hand, edge, bladeDir, zAxis)
+		-- mano izquierda
+		if pose.DosManos then
+			local left = swordCF:PointToWorldSpace(Vector3.new(0, -0.55, 0))
+			cfs.LeftArm = aimArm(torso, Vector3.new(-1.5, 0.5, 0), torso:PointToObjectSpace(left), -1)
+		elseif pose.Izq then
+			cfs.LeftArm = aimArm(torso, Vector3.new(-1.5, 0.5, 0), pose.Izq, -1)
+		else
+			cfs.LeftArm = partFromAngles(torso, Vector3.new(-1.5, 0.5, 0), pose.BrazoI, true)
 		end
+		return cfs, swordCF
 	end
-	local atm = Instance.new("Atmosphere")
-	atm.Density = 0.35
-	atm.Haze = 2
-	atm.Color = Color3.fromRGB(150, 120, 140)
-	atm.Decay = Color3.fromRGB(90, 50, 70)
-	atm.Parent = Lighting
-	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.8
-	bloom.Size = 22
-	bloom.Threshold = 1.1
-	bloom.Parent = Lighting
-	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Name = "Grado"
-	cc.Contrast = 0.12
-	cc.Saturation = 0.08
-	cc.TintColor = Color3.fromRGB(255, 245, 240)
-	cc.Parent = Lighting
-	local sun = Instance.new("SunRaysEffect")
-	sun.Intensity = 0.05
-	sun.Parent = Lighting
-end
-
-function Pelea.Setup(): Model
-	local old = workspace:FindFirstChild("Pelea")
-	if old then
-		old:Destroy()
-	end
-	local model = Instance.new("Model")
-	model.Name = "Pelea"
-	buildArena(model)
-	lighting()
-	fighters.A = Luchador.Build("Aurora", Espada, 0.92)
-	fighters.B = Luchador.Build("Eclipse", EspadaEclipse, 0.86)
-	for name, f in fighters do
-		f.Model.Parent = model
-		local base, tip = f.BladeBase, f.BladeTip
-		trails[name] = Efectos.SwordTrail(f.SwordHandle, base + (tip - base) * 0.2, tip, if name == "A" then COLOR_A else COLOR_B)
-	end
-	keys.A = prepare(C.A)
-	keys.B = prepare(C.B)
-	Pelea.AfinarChoques()
-	model.Parent = workspace
-	scene = model
-	Pelea.PoseAt(0)
-	return model
-end
-
-function Pelea.PoseAt(t: number, dt: number?)
-	for name, f in fighters do
-		Luchador.Apply(f, sample(keys[name], t), dt)
-	end
-end
-
-----------------------------------------------------------------------
--- Punto donde se cruzan las dos hojas (lo más cerca que están)
-----------------------------------------------------------------------
-local function closestSegments(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3): (Vector3, Vector3, number, number)
-	local d1, d2, r = q1 - p1, q2 - p2, p1 - p2
-	local a, e, f = d1:Dot(d1), d2:Dot(d2), d2:Dot(r)
-	local s, t
-	local c = d1:Dot(r)
-	local b = d1:Dot(d2)
-	local denom = a * e - b * b
-	s = if denom > 1e-6 then math.clamp((b * f - c * e) / denom, 0, 1) else 0
-	t = (b * s + f) / e
-	if t < 0 then
-		t = 0
-		s = math.clamp(-c / a, 0, 1)
-	elseif t > 1 then
-		t = 1
-		s = math.clamp((b - c) / a, 0, 1)
-	end
-	return p1 + d1 * s, p2 + d2 * t, s, t
-end
-
-----------------------------------------------------------------------
--- Afinar choques: en cada fotograma clave de choque, mueve un poco hombro, codo y muñeca
--- de los dos para que las hojas se toquen de verdad (más o menos por la mitad de la hoja)
-----------------------------------------------------------------------
-local TUNE = { { "RS", 1 }, { "RS", 2 }, { "RE", 1 }, { "RW", 1 }, { "RW", 2 } }
-
-local function keyAt(list: { Key }, t: number): Key?
-	for _, k in list do
-		if math.abs(k.t - t) < 1e-3 then
-			return k
-		end
-	end
-	return nil
-end
-
-local function bladeOf(f: Luchador.Fighter, k: Key): (Vector3, Vector3)
-	local cf = Luchador.SwordCF({ Pos = Vector3.new(k.x, k.h, k.z), Yaw = k.yaw, Pose = k.pose, FootL = k.feetL, FootR = k.feetR })
-	return cf:PointToWorldSpace(f.BladeBase), cf:PointToWorldSpace(f.BladeTip)
-end
-
-local function clashCost(ka: Key, kb: Key): number
-	local a0, a1 = bladeOf(fighters.A, ka)
-	local b0, b1 = bladeOf(fighters.B, kb)
-	local pa, pb, s, t = closestSegments(a0, a1, b0, b1)
-	local cost = (pa - pb).Magnitude
-	for _, u in { s, t } do
-		cost += 2 * math.max(0, 0.3 - u) + 2 * math.max(0, u - 0.8)
-	end
-	return cost
-end
-
-function Pelea.AfinarChoques()
-	for _, ev in C.Eventos do
-		if ev.tipo == "choque" and not ev.solo then
-			local ka, kb = keyAt(keys.A, ev.t), keyAt(keys.B, ev.t)
-			if ka and kb then
-				-- cada fotograma tiene su propia copia de la pose
-				for _, k in { ka, kb } do
-					local copy = {}
-					for j, v in k.pose do
-						copy[j] = { v[1], v[2], v[3] }
-					end
-					k.pose = copy
-				end
-				local best = clashCost(ka, kb)
-				for _ = 1, 4 do
-					for _, k in { ka, kb } do
-						for _, param in TUNE do
-							local v = k.pose[param[1]]
-							for _, step in { 20, 10, 5, 2 } do
-								for _, sign in { 1, -1 } do
-									local old = v[param[2]]
-									v[param[2]] = old + step * sign
-									local c = clashCost(ka, kb)
-									if c < best - 1e-4 then
-										best = c
-									else
-										v[param[2]] = old
-									end
-								end
-							end
-						end
-					end
+	local cfs, swordCF = build(pose.Pos)
+	if pose.Suelo then
+		local lowest = math.huge
+		for _, n in { "RightLeg", "LeftLeg" } do
+			local c = cfs[n]
+			for _, sx in { -0.5, 0.5 } do
+				for _, sz in { -0.5, 0.5 } do
+					lowest = math.min(lowest, c:PointToWorldSpace(Vector3.new(sx, -1, sz)).Y)
 				end
 			end
 		end
+		cfs, swordCF = build(pose.Pos + Vector3.new(0, -lowest, 0))
 	end
+	return cfs, swordCF
 end
 
-local function bladeContact(): (Vector3, number, Vector3)
-	local a0, a1 = Luchador.Blade(fighters.A)
-	local b0, b1 = Luchador.Blade(fighters.B)
-	local pa, pb = closestSegments(a0, a1, b0, b1)
-	local normal = (a1 - a0):Cross(b1 - b0)
-	if normal.Magnitude < 1e-3 then
-		normal = Vector3.zAxis
+function Muneco.Apply(rig: Rig, pose: Pose)
+	local cfs, swordCF = Muneco.Solve(rig, pose)
+	local parts, frames = {}, {}
+	for name, cf in cfs do
+		table.insert(parts, rig.Parts[name])
+		table.insert(frames, cf)
+		rig.LastCF[name] = cf
 	end
-	return (pa + pb) / 2, (pa - pb).Magnitude, normal.Unit
+	-- la espada entera sigue al Handle
+	for _, o in rig.Offsets do
+		table.insert(parts, o[1])
+		table.insert(frames, swordCF * o[2])
+	end
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	rig.LastCF.Sword = swordCF
 end
 
-function Pelea.Report(): string
-	local lines = {}
-	for _, ev in C.Eventos do
-		if ev.tipo == "choque" and not ev.solo then
-			Pelea.PoseAt(ev.t)
-			local pos, dist = bladeContact()
-			table.insert(lines, string.format("t=%.2f dist=%.2f en (%.1f, %.1f, %.1f)", ev.t, dist, pos.X, pos.Y, pos.Z))
-		end
-	end
-	return table.concat(lines, "\n")
+-- Hoja en el mundo (base y punta) para una CFrame de espada
+function Muneco.Blade(rig: Rig, swordCF: CFrame?): (Vector3, Vector3)
+	local cf = swordCF or rig.Handle.CFrame
+	return cf:PointToWorldSpace(rig.BladeBase), cf:PointToWorldSpace(rig.BladeTip)
 end
 
-----------------------------------------------------------------------
--- Cámara
-----------------------------------------------------------------------
-local function midpoint(): Vector3
-	local a = (fighters.A.Bones.Pelvis :: BasePart).Position
-	local b = (fighters.B.Bones.Pelvis :: BasePart).Position
-	return Vector3.new((a.X + b.X) / 2, 0, (a.Z + b.Z) / 2)
-end
-
-local function cameraAt(t: number): (Vector3, Vector3, number)
-	local list = C.Camara
-	local i = 1
-	while i < #list and list[i + 1].t <= t do
-		i += 1
-	end
-	local a, b = list[i], list[math.min(i + 1, #list)]
-	local alpha = 0
-	if b ~= a and b.t > a.t then
-		alpha = ease("inout", math.clamp((t - a.t) / (b.t - a.t), 0, 1))
-	end
-	local function v(x: { number }): Vector3
-		return Vector3.new(x[1], x[2], x[3])
-	end
-	local pos = v(a.pos):Lerp(v(b.pos), alpha)
-	local look = v(a.mira):Lerp(v(b.mira), alpha)
-	return pos, look, a.fov + (b.fov - a.fov) * alpha
-end
-
--- Cámara del guion en el instante t, en coordenadas del mundo (para capturas)
-function Pelea.CameraAt(t: number): (Vector3, Vector3)
-	Pelea.PoseAt(t)
-	local mid = midpoint()
-	local pos, look = cameraAt(t)
-	return mid + pos, mid + look
-end
-
-local function speedAt(t: number): number
-	for _, s in C.Lento do
-		if t >= s.t0 and t < s.t1 then
-			return s.vel
-		end
-	end
-	return 1
-end
-
-----------------------------------------------------------------------
--- Interfaz de cine: franjas negras, título y destello blanco
-----------------------------------------------------------------------
-local function buildGui(): (ScreenGui, TextLabel, Frame)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Cine"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	for _, top in { true, false } do
-		local bar = Instance.new("Frame")
-		bar.BackgroundColor3 = Color3.new(0, 0, 0)
-		bar.BorderSizePixel = 0
-		bar.Size = UDim2.fromScale(1, 0.1)
-		bar.Position = if top then UDim2.fromScale(0, 0) else UDim2.fromScale(0, 0.9)
-		bar.ZIndex = 5
-		bar.Parent = gui
-	end
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.fromScale(1, 0.14)
-	title.Position = UDim2.fromScale(0, 0.72)
-	title.Font = Enum.Font.Michroma
-	title.TextScaled = true
-	title.TextColor3 = Color3.new(1, 1, 1)
-	title.TextStrokeTransparency = 0.4
-	title.TextTransparency = 1
-	title.TextStrokeColor3 = Color3.new(0, 0, 0)
-	title.ZIndex = 6
-	title.Parent = gui
-	local grad = Instance.new("UIGradient")
-	grad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, COLOR_A),
-		ColorSequenceKeypoint.new(0.45, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(0.55, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(1, COLOR_B),
-	})
-	grad.Parent = title
-	local white = Instance.new("Frame")
-	white.BackgroundColor3 = Color3.new(1, 1, 1)
-	white.BackgroundTransparency = 1
-	white.BorderSizePixel = 0
-	white.Size = UDim2.fromScale(1, 1)
-	white.ZIndex = 4
-	white.Parent = gui
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	return gui, title, white
-end
-
-----------------------------------------------------------------------
--- Reproducir
-----------------------------------------------------------------------
-function Pelea.Play(onFinished: (() -> ())?)
-	assert(scene, "Llama antes a Pelea.Setup()")
-	local camera = workspace.CurrentCamera
-	camera.CameraType = Enum.CameraType.Scriptable
-	local gui, title, white = buildGui()
-	local fired: { [number]: boolean } = {}
-	local stopCharge: { [string]: () -> () } = {}
-	local shake = 0
-	local whiteAmt = 0
-	local titleUntil = -1
-	local t = 0
-	local lastTips: { [string]: Vector3 } = {}
-	local conn: RBXScriptConnection
-
-	local function fire(ev: any)
-		local s = scene :: Model
-		if ev.tipo == "choque" then
-			local pos, _, normal = bladeContact()
-			if ev.solo then
-				local base, tip = Luchador.Blade(fighters[ev.solo])
-				pos = base:Lerp(tip, 0.6)
-			end
-			Efectos.Clash(pos, normal, COLOR_A, COLOR_B, ev.tam or 1, s)
-		elseif ev.tipo == "polvo" then
-			local pelvis = (fighters[ev.quien].Bones.Pelvis :: BasePart).Position
-			Efectos.Dust(pelvis, 1, s)
-		elseif ev.tipo == "carga" then
-			stopCharge[ev.quien] = Efectos.Charge(fighters[ev.quien].Sword, if ev.quien == "A" then COLOR_A else COLOR_B, s)
-		elseif ev.tipo == "fincarga" then
-			local stop = stopCharge[ev.quien]
-			if stop then
-				stop()
-			end
-		elseif ev.tipo == "onda" then
-			local _, tipB = Luchador.Blade(fighters.B)
-			local baseA, tipA = Luchador.Blade(fighters.A)
-			local hit = baseA:Lerp(tipA, 0.6)
-			Efectos.Wave(Vector3.new(tipB.X, hit.Y, tipB.Z), hit, COLOR_B, ev.dur, s)
-		elseif ev.tipo == "temblor" then
-			shake = math.max(shake, ev.fuerza)
-		elseif ev.tipo == "blanco" then
-			whiteAmt = math.max(whiteAmt, ev.fuerza)
-		elseif ev.tipo == "titulo" then
-			title.Text = ev.texto
-			titleUntil = t + ev.dur
-		end
-	end
-
-	conn = RunService.RenderStepped:Connect(function(realDt)
-		local dt = math.min(realDt, 1 / 20) * speedAt(t)
-		local prevT = t
-		t += dt
-		Pelea.PoseAt(t, dt)
-		for i, ev in C.Eventos do
-			if not fired[i] and ev.t <= t and ev.t > prevT - 1e-6 then
-				fired[i] = true
-				fire(ev)
-			end
-		end
-		-- estelas solo cuando la punta va rápida
-		for name, f in fighters do
-			local _, tip = Luchador.Blade(f)
-			local last = lastTips[name]
-			if last and dt > 0 then
-				local speed = (tip - last).Magnitude / dt
-				trails[name].Enabled = speed > 16
-			end
-			lastTips[name] = tip
-		end
-		-- cámara
-		local mid = midpoint()
-		local pos, look, fov = cameraAt(t)
-		local offset = Vector3.zero
-		if shake > 0.01 then
-			offset = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * shake * 0.6
-			shake *= math.exp(-realDt * 7)
-		end
-		camera.CFrame = CFrame.lookAt(mid + pos + offset, mid + look)
-		camera.FieldOfView = fov
-		-- destello y título
-		white.BackgroundTransparency = 1 - whiteAmt
-		whiteAmt *= math.exp(-realDt * 6)
-		local titleAlpha = if t < titleUntil then math.clamp((titleUntil - t) / 0.4, 0, 1) else 0
-		title.TextTransparency = 1 - titleAlpha
-		title.TextStrokeTransparency = 1 - titleAlpha * 0.6
-		if t >= C.Duracion then
-			conn:Disconnect()
-			for _, stop in stopCharge do
-				stop()
-			end
-			gui:Destroy()
-			if onFinished then
-				onFinished()
-			end
-		end
-	end)
-end
-
-return Pelea
+return Muneco
 ]]></ProtectedString></Properties></Item>
 </Item>
 </Item>
-<Item class="ServerScriptService" referent="RBX14"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX13"><Properties><string name="Name">Server</string><ProtectedString name="Source"><![CDATA[-- Servidor: el jugador aparece en una plataforma escondida, lejos de la arena; la pelea la
+<Item class="ServerScriptService" referent="RBX16"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX15"><Properties><string name="Name">Server</string><ProtectedString name="Source"><![CDATA[-- Servidor: el jugador aparece en una plataforma escondida, lejos de la arena; la pelea la
 -- monta y la reproduce cada cliente (src/client).
 local spawn = Instance.new("SpawnLocation")
 spawn.Name = "Espera"
@@ -2309,19 +2929,19 @@ spawn.Duration = 0
 spawn.Parent = workspace
 ]]></ProtectedString></Properties></Item>
 </Item>
-<Item class="StarterPlayer" referent="RBX17"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX16"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX15"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Cliente: reproduce la pelea entre los dos caballeros una y otra vez.
--- Atributos del workspace para Studio: "PeleaManual" la deja quieta (para revisar poses) y
+<Item class="StarterPlayer" referent="RBX19"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX18"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX17"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Cliente: reproduce la pelea entre los dos muñecos una y otra vez.
+-- Atributos del workspace para Studio: "CombateManual" la deja quieta (para revisar poses) y
 -- "EsperarSenal" hace que espere a que alguien ponga "Empezar" (para grabarla desde el inicio).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 
-local Pelea = require(ReplicatedStorage.Shared.Pelea)
+local Combate = require(ReplicatedStorage.Shared.Combate)
 
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
 end)
-Pelea.Setup()
-if workspace:GetAttribute("PeleaManual") then
+Combate.Setup()
+if workspace:GetAttribute("CombateManual") then
 	return
 end
 if workspace:GetAttribute("EsperarSenal") then
@@ -2333,14 +2953,14 @@ else
 end
 while true do
 	local done = false
-	Pelea.Play(function()
+	Combate.Play(function()
 		done = true
 	end)
 	repeat
 		task.wait(0.2)
 	until done
 	task.wait(1)
-	Pelea.Setup()
+	Combate.Setup()
 	task.wait(0.5)
 end
 ]]></ProtectedString></Properties></Item>

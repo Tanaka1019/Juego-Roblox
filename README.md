@@ -47,13 +47,15 @@ secciones, elipsoides, cilindros, tubos curvos, anillos y el `Handle` con todo s
 - `src/server/init.server.lua` → `ServerScriptService.Server`
 - `src/client/init.client.lua` → `StarterPlayer.StarterPlayerScripts.Client` (aún no hay)
 
-## La pelea: Aurora contra Eclipse
+## La pelea (estilo vídeos de batallas de Roblox)
 
-Una escena coreografiada de unos 25 segundos entre dos caballeros, cada uno con una de las espadas:
+Una escena de unos 18 segundos entre dos muñecos R6 del propio Roblox sobre la baseplate: el negro con la espada Carmesí (dentada, negra y roja) y el blanco con la espada de Aurora.
 
-- `Luchador.lua`: esqueleto propio (huesos anclados que se mueven con `BulkMoveTo`), armaduras, capa que ondea según la velocidad, piernas con IK de dos huesos.
-- `Coreografia.lua`: poses, posturas, fotogramas clave de cada caballero, efectos en el tiempo, cámara y tramos de cámara lenta.
-- `Pelea.lua`: arena, reproducción, ajuste automático para que las hojas se toquen de verdad en cada choque, cámara de cine con temblor, franjas negras y títulos.
-- `Efectos.lua`: chispas, destellos, polvo, carga de energía, onda cortante y estelas.
+- `Muneco.lua`: personaje R6 animado por código. La espada se coloca diciendo dónde va la mano y hacia dónde apunta la hoja; el brazo apunta solo a la mano y el canto mira hacia delante.
+- `Guion.lua`: posturas, fotogramas clave, efectos, cámara con cortes y cámara lenta.
+- `Combate.lua`: reproduce el guion. En cada choque ajusta las manos para que las hojas se toquen de verdad, en cada golpe la hoja toca el cuerpo, y fuera de ellos desvía la hoja si fuese a atravesar un cuerpo. `Combate.Revisar()` recorre la escena a 60 fps y avisa de hojas que se cruzan, cuerpos que se atraviesan, etc.
+- `Impactos.lua`: trozos que saltan, cráteres, fantasmas en los dash, tajos en media luna, cadenas, pinchos y rocas flotando.
+- `EspadaCarmesi.lua`: la espada dentada.
+- Efectos de pantalla: rayas de glitch, fotogramas de impacto en blanco y negro, destellos, temblor y desenfoque, y el "dominio" que vuelve el mundo rojo.
 
 Al darle a Play en Studio la pelea se repite en bucle.

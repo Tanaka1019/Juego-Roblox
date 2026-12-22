@@ -1,16 +1,16 @@
--- Cliente: reproduce la pelea entre los dos caballeros una y otra vez.
--- Atributos del workspace para Studio: "PeleaManual" la deja quieta (para revisar poses) y
+-- Cliente: reproduce la pelea entre los dos muñecos una y otra vez.
+-- Atributos del workspace para Studio: "CombateManual" la deja quieta (para revisar poses) y
 -- "EsperarSenal" hace que espere a que alguien ponga "Empezar" (para grabarla desde el inicio).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 
-local Pelea = require(ReplicatedStorage.Shared.Pelea)
+local Combate = require(ReplicatedStorage.Shared.Combate)
 
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
 end)
-Pelea.Setup()
-if workspace:GetAttribute("PeleaManual") then
+Combate.Setup()
+if workspace:GetAttribute("CombateManual") then
 	return
 end
 if workspace:GetAttribute("EsperarSenal") then
@@ -22,13 +22,13 @@ else
 end
 while true do
 	local done = false
-	Pelea.Play(function()
+	Combate.Play(function()
 		done = true
 	end)
 	repeat
 		task.wait(0.2)
 	until done
 	task.wait(1)
-	Pelea.Setup()
+	Combate.Setup()
 	task.wait(0.5)
 end
