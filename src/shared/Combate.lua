@@ -78,7 +78,7 @@ local function prepare(raw: { any }): { Key }
 			pos = Vector3.new(cur.x, cur.y or 3, cur.z or 0),
 			air = cur.y ~= nil,
 			yaw = cur.yaw,
-			lean = v3(cur.lean),
+			lean = v3(cur.lean) * (G.Exagerar or 1),
 			mano = v3(cur.mano or brazo.mano),
 			hoja = v3(cur.hoja or brazo.hoja).Unit,
 			dos = brazo.dos == true,
@@ -329,7 +329,7 @@ local function rawSample(name: string, t: number): Muneco.Pose
 	end
 	-- el torso acompaña al brazo de la espada (gira hacia donde va la mano)
 	-- (continuo: depende solo de cuánto va la mano a un lado, sin ángulos que den la vuelta)
-	lean += Vector3.new(0, -(manoDir.X - 0.45) * 22, 0)
+	lean += Vector3.new(0, -(manoDir.X - 0.45) * 40, 0)
 	local izq = nil
 	if a.izq and b.izq then
 		izq = evalChannel(name, "izq", i, s)
@@ -373,7 +373,7 @@ local function groundKeys(name: string)
 				Suelo = true,
 			}
 			local cfs = Muneco.Solve(rigs[name], pose)
-			k.pos = Vector3.new(k.pos.X, cfs.Torso.Position.Y, k.pos.Z)
+			k.pos = Vector3.new(k.pos.X, (cfs.Torso * CFrame.new(0, -1, 0)).Position.Y + 1, k.pos.Z)
 		end
 	end
 end
@@ -834,7 +834,7 @@ local function finalPose(name: string, pose: Muneco.Pose): Muneco.Pose
 	-- guarda la posición real del torso (ya apoyado en el suelo) para reproducir sin recalcular
 	local cfs = Muneco.Solve(rigs[name], pose)
 	local p = table.clone(pose)
-	p.Pos = cfs.Torso.Position
+	p.Pos = (cfs.Torso * CFrame.new(0, -1, 0)).Position + Vector3.new(0, 1, 0) -- cadera + 1 (así la recalcula Solve)
 	p.Suelo = false
 	p.SobreSuelo = false
 	return p
@@ -893,7 +893,7 @@ local function bakePass(contact: boolean, corrections: { [string]: { Vector3 } }
 		local wA = if sa + sb > 0.5 then sa / (sa + sb) else 0.5
 		local ca = (Muneco.Solve(rigs.A, poses.A))
 		local cb = (Muneco.Solve(rigs.B, poses.B))
-		for _ = 1, 20 do
+		for _ = 1, 40 do
 			if not bodiesOverlap(ca, cb, 0.04) then
 				break
 			end
@@ -960,11 +960,11 @@ local function bakePass(contact: boolean, corrections: { [string]: { Vector3 } }
 			local a0, a1 = bladeWorld("A", poses.A)
 			local b0, b1 = bladeWorld("B", poses.B)
 			local _, _, dist = bladePair(a0, a1, b0, b1, nil)
-			if dist < 1.2 then
+			if dist < 2.6 then
 				if not side then
 					side = sideOf(a0, a1, b0, b1)
 				end
-			elseif dist > 1.8 then
+			elseif dist > 3.2 then
 				side = nil
 			end
 		end
@@ -1238,12 +1238,12 @@ function Combate.Revisar(): string
 		if crossed then
 			report("hojas_se_atraviesan", t, "")
 		end
-		if dist < 1.2 then
+		if dist < 2.6 then
 			side = side or sideOf(a0, a1, b0, b1)
 			if crossed then
 				side = sideOf(a0, a1, b0, b1)
 			end
-		elseif dist > 1.8 then
+		elseif dist > 3.2 then
 			side = nil
 		end
 		local ev = clashAt(t)

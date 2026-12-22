@@ -173,12 +173,15 @@ function Muneco.Solve(rig: Rig, pose: Pose): ({ [string]: CFrame }, CFrame)
 	local yaw = CFrame.Angles(0, rad(pose.Yaw), 0)
 	local lean = rot(Vector3.new(-pose.Lean.X, pose.Lean.Y, pose.Lean.Z))
 	local function build(pos: Vector3): ({ [string]: CFrame }, CFrame)
-		local torso = CFrame.new(pos) * yaw * lean
+		-- el torso se inclina desde la cadera; las piernas cuelgan de la cadera sin inclinarse con
+		-- el torso (así una inclinación fuerte dobla el cuerpo por la cintura, como una persona)
+		local hips = CFrame.new(pos - Vector3.new(0, 1, 0)) * yaw
+		local torso = hips * lean * CFrame.new(0, 1, 0)
 		local cfs: { [string]: CFrame } = {}
 		cfs.Torso = torso
 		cfs.Head = torso * CFrame.new(0, 1, 0) * rot(pose.Cabeza) * CFrame.new(0, 0.5, 0)
-		cfs.RightLeg = partFromAngles(torso, Vector3.new(0.5, -1, 0), pose.PiernaD, false)
-		cfs.LeftLeg = partFromAngles(torso, Vector3.new(-0.5, -1, 0), pose.PiernaI, true)
+		cfs.RightLeg = partFromAngles(hips * CFrame.new(0, 1, 0), Vector3.new(0.5, -1, 0), pose.PiernaD, false)
+		cfs.LeftLeg = partFromAngles(hips * CFrame.new(0, 1, 0), Vector3.new(-0.5, -1, 0), pose.PiernaI, true)
 		-- brazo de la espada
 		local armCF, hand = aimArm(torso, Vector3.new(1.5, 0.5, 0), pose.Mano, 1)
 		cfs.RightArm = armCF

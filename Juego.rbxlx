@@ -81,7 +81,7 @@ local function prepare(raw: { any }): { Key }
 			pos = Vector3.new(cur.x, cur.y or 3, cur.z or 0),
 			air = cur.y ~= nil,
 			yaw = cur.yaw,
-			lean = v3(cur.lean),
+			lean = v3(cur.lean) * (G.Exagerar or 1),
 			mano = v3(cur.mano or brazo.mano),
 			hoja = v3(cur.hoja or brazo.hoja).Unit,
 			dos = brazo.dos == true,
@@ -332,7 +332,7 @@ local function rawSample(name: string, t: number): Muneco.Pose
 	end
 	-- el torso acompaña al brazo de la espada (gira hacia donde va la mano)
 	-- (continuo: depende solo de cuánto va la mano a un lado, sin ángulos que den la vuelta)
-	lean += Vector3.new(0, -(manoDir.X - 0.45) * 22, 0)
+	lean += Vector3.new(0, -(manoDir.X - 0.45) * 40, 0)
 	local izq = nil
 	if a.izq and b.izq then
 		izq = evalChannel(name, "izq", i, s)
@@ -376,7 +376,7 @@ local function groundKeys(name: string)
 				Suelo = true,
 			}
 			local cfs = Muneco.Solve(rigs[name], pose)
-			k.pos = Vector3.new(k.pos.X, cfs.Torso.Position.Y, k.pos.Z)
+			k.pos = Vector3.new(k.pos.X, (cfs.Torso * CFrame.new(0, -1, 0)).Position.Y + 1, k.pos.Z)
 		end
 	end
 end
@@ -837,7 +837,7 @@ local function finalPose(name: string, pose: Muneco.Pose): Muneco.Pose
 	-- guarda la posición real del torso (ya apoyado en el suelo) para reproducir sin recalcular
 	local cfs = Muneco.Solve(rigs[name], pose)
 	local p = table.clone(pose)
-	p.Pos = cfs.Torso.Position
+	p.Pos = (cfs.Torso * CFrame.new(0, -1, 0)).Position + Vector3.new(0, 1, 0) -- cadera + 1 (así la recalcula Solve)
 	p.Suelo = false
 	p.SobreSuelo = false
 	return p
@@ -896,7 +896,7 @@ local function bakePass(contact: boolean, corrections: { [string]: { Vector3 } }
 		local wA = if sa + sb > 0.5 then sa / (sa + sb) else 0.5
 		local ca = (Muneco.Solve(rigs.A, poses.A))
 		local cb = (Muneco.Solve(rigs.B, poses.B))
-		for _ = 1, 20 do
+		for _ = 1, 40 do
 			if not bodiesOverlap(ca, cb, 0.04) then
 				break
 			end
@@ -963,11 +963,11 @@ local function bakePass(contact: boolean, corrections: { [string]: { Vector3 } }
 			local a0, a1 = bladeWorld("A", poses.A)
 			local b0, b1 = bladeWorld("B", poses.B)
 			local _, _, dist = bladePair(a0, a1, b0, b1, nil)
-			if dist < 1.2 then
+			if dist < 2.6 then
 				if not side then
 					side = sideOf(a0, a1, b0, b1)
 				end
-			elseif dist > 1.8 then
+			elseif dist > 3.2 then
 				side = nil
 			end
 		end
@@ -1241,12 +1241,12 @@ function Combate.Revisar(): string
 		if crossed then
 			report("hojas_se_atraviesan", t, "")
 		end
-		if dist < 1.2 then
+		if dist < 2.6 then
 			side = side or sideOf(a0, a1, b0, b1)
 			if crossed then
 				side = sideOf(a0, a1, b0, b1)
 			end
-		elseif dist > 1.8 then
+		elseif dist > 3.2 then
 			side = nil
 		end
 		local ev = clashAt(t)
@@ -2759,6 +2759,9 @@ return Forja
 
 local G = {}
 
+-- Cuánto se exageran las inclinaciones del cuerpo (estilo anime: posturas muy marcadas)
+G.Exagerar = 1.7
+
 -- Posturas de la espada: mano, dirección de la hoja, dos manos, mano izquierda
 G.Brazos = {
 	guardia = { mano = { 0.55, -0.5, -1.3 }, hoja = { 0.15, 0.8, -0.6 }, dos = true },
@@ -2796,14 +2799,14 @@ G.Brazos = {
 -- Piernas {derecha, izquierda} en grados {X adelante, Y, Z hacia fuera}
 G.Piernas = {
 	pie = { { 0, 0, 4 }, { 0, 0, 4 } },
-	guardia = { { -22, 0, 6 }, { 26, 0, 6 } },
-	estocada = { { -38, 0, 6 }, { 52, 0, 4 } },
-	ancho = { { 0, 0, 26 }, { 0, 0, 26 } },
-	aire = { { -15, 0, 8 }, { 55, 0, 8 } },
-	recogido = { { 70, 0, 6 }, { 35, 0, 6 } },
-	colgado = { { 5, 0, 18 }, { -5, 0, 18 } },
+	guardia = { { -40, 0, 14 }, { 44, 0, 12 } },
+	estocada = { { -62, 0, 10 }, { 78, 0, 6 } },
+	ancho = { { -8, 0, 42 }, { 8, 0, 42 } },
+	aire = { { -40, 0, 14 }, { 95, 0, 12 } },
+	recogido = { { 105, 0, 12 }, { 65, 0, 12 } },
+	colgado = { { 15, 0, 26 }, { -15, 0, 26 } },
 	tirado = { { 10, 0, 22 }, { -15, 0, 12 } },
-	paso = { { -30, 0, 5 }, { 35, 0, 5 } },
+	paso = { { -45, 0, 8 }, { 50, 0, 8 } },
 }
 
 local B0, A0 = 90, -90
@@ -2815,9 +2818,9 @@ G.B = {
 	{ t = 1.22, brazo = "senala", piernas = "guardia" },
 	-- dash al centro
 	{ t = 1.38, x = 9.6, brazo = "atras", piernas = "estocada", lean = { 25, 10, 0 } },
-	{ t = 1.75, x = 3.2, brazo = "cruce", piernas = "estocada", lean = { 12, 0, 0 }, ease = "in" },
-	{ t = 2.0, x = 3.1, brazo = "cruce", lean = { 16, 0, 0 } },
-	{ t = 2.25, x = 3.0, brazo = "cruce", lean = { 16, 0, 0 } },
+	{ t = 1.75, x = 3.4, brazo = "cruce", piernas = "estocada", lean = { 8, 0, 0 }, ease = "in" },
+	{ t = 2.0, x = 3.35, brazo = "cruce", lean = { 9, 0, 0 } },
+	{ t = 2.25, x = 3.3, brazo = "cruce", lean = { 9, 0, 0 } },
 	{ t = 2.35, x = 2.7, brazo = "frente", piernas = "estocada", lean = { 20, 0, 0 }, ease = "out" },
 	-- salta y ataca desde arriba
 	{ t = 2.5, x = 2.4, brazo = "alto", piernas = "recogido", y = 6.2, lean = { -10, 0, 0 }, ease = "out" },
@@ -2857,8 +2860,9 @@ G.B = {
 	{ t = 7.95, x = 6.0, z = 0.4, y = 12.0, yaw = A0, brazo = "cielo", piernas = "recogido", lean = { -10, 0, 0 }, ease = "out" },
 	{ t = 8.3, x = 6.0, z = 0.2, y = 11.8, brazo = "alto", piernas = "recogido", lean = { -5, 0, 0 } },
 	-- golpe final hacia abajo, cae al lado de A
-	{ t = 8.55, x = 6.2, z = -3.0, yaw = -180, brazo = "alto_fin", piernas = "estocada", lean = { 30, 0, 0 }, ease = "in" },
-	{ t = 8.75, brazo = "alto_fin", piernas = "estocada", lean = { 25, 0, 0 } },
+	{ t = 8.55, x = 6.2, z = -3.0, yaw = -180, brazo = "alto_fin", piernas = "estocada", lean = { 22, 0, 0 }, ease = "in" },
+	{ t = 8.75, brazo = "alto_fin", piernas = "ancho", lean = { 18, 0, 0 } },
+	{ t = 8.92, brazo = "corte_der", piernas = "guardia", lean = { 12, 0, 0 } },
 	{ t = 9.1, x = 6.1, z = -3.6, brazo = "baja", piernas = "guardia", lean = { 8, 0, 0 } },
 	{ t = 9.8, x = 6.0, z = -3.8, brazo = "baja", piernas = "pie", lean = { 0, 0, 0 } },
 	{ t = 10.4, brazo = "baja", piernas = "pie", lean = { 0, -20, 0 } },
@@ -2870,9 +2874,9 @@ G.A = {
 	{ t = 1.3, brazo = "guardia", piernas = "guardia" },
 	-- dash al centro
 	{ t = 1.38, x = -9.6, brazo = "der", piernas = "estocada", lean = { 22, -10, 0 } },
-	{ t = 1.75, x = -3.3, brazo = "cruce", piernas = "estocada", lean = { 12, 0, 0 }, ease = "in" },
-	{ t = 2.0, x = -3.25, brazo = "cruce", lean = { 14, 0, 0 } },
-	{ t = 2.25, x = -3.2, brazo = "cruce", lean = { 14, 0, 0 } },
+	{ t = 1.75, x = -3.4, brazo = "cruce", piernas = "estocada", lean = { 8, 0, 0 }, ease = "in" },
+	{ t = 2.0, x = -3.35, brazo = "cruce", lean = { 9, 0, 0 } },
+	{ t = 2.25, x = -3.3, brazo = "cruce", lean = { 9, 0, 0 } },
 	-- empujado hacia atrás
 	{ t = 2.45, x = -5.0, brazo = "guardia", piernas = "guardia", lean = { -6, 0, 0 }, ease = "out" },
 	-- para el ataque desde arriba
@@ -3566,12 +3570,15 @@ function Muneco.Solve(rig: Rig, pose: Pose): ({ [string]: CFrame }, CFrame)
 	local yaw = CFrame.Angles(0, rad(pose.Yaw), 0)
 	local lean = rot(Vector3.new(-pose.Lean.X, pose.Lean.Y, pose.Lean.Z))
 	local function build(pos: Vector3): ({ [string]: CFrame }, CFrame)
-		local torso = CFrame.new(pos) * yaw * lean
+		-- el torso se inclina desde la cadera; las piernas cuelgan de la cadera sin inclinarse con
+		-- el torso (así una inclinación fuerte dobla el cuerpo por la cintura, como una persona)
+		local hips = CFrame.new(pos - Vector3.new(0, 1, 0)) * yaw
+		local torso = hips * lean * CFrame.new(0, 1, 0)
 		local cfs: { [string]: CFrame } = {}
 		cfs.Torso = torso
 		cfs.Head = torso * CFrame.new(0, 1, 0) * rot(pose.Cabeza) * CFrame.new(0, 0.5, 0)
-		cfs.RightLeg = partFromAngles(torso, Vector3.new(0.5, -1, 0), pose.PiernaD, false)
-		cfs.LeftLeg = partFromAngles(torso, Vector3.new(-0.5, -1, 0), pose.PiernaI, true)
+		cfs.RightLeg = partFromAngles(hips * CFrame.new(0, 1, 0), Vector3.new(0.5, -1, 0), pose.PiernaD, false)
+		cfs.LeftLeg = partFromAngles(hips * CFrame.new(0, 1, 0), Vector3.new(-0.5, -1, 0), pose.PiernaI, true)
 		-- brazo de la espada
 		local armCF, hand = aimArm(torso, Vector3.new(1.5, 0.5, 0), pose.Mano, 1)
 		cfs.RightArm = armCF

@@ -11,6 +11,9 @@
 
 local G = {}
 
+-- Cuánto se exageran las inclinaciones del cuerpo (estilo anime: posturas muy marcadas)
+G.Exagerar = 1.7
+
 -- Posturas de la espada: mano, dirección de la hoja, dos manos, mano izquierda
 G.Brazos = {
 	guardia = { mano = { 0.55, -0.5, -1.3 }, hoja = { 0.15, 0.8, -0.6 }, dos = true },
@@ -48,14 +51,14 @@ G.Brazos = {
 -- Piernas {derecha, izquierda} en grados {X adelante, Y, Z hacia fuera}
 G.Piernas = {
 	pie = { { 0, 0, 4 }, { 0, 0, 4 } },
-	guardia = { { -22, 0, 6 }, { 26, 0, 6 } },
-	estocada = { { -38, 0, 6 }, { 52, 0, 4 } },
-	ancho = { { 0, 0, 26 }, { 0, 0, 26 } },
-	aire = { { -15, 0, 8 }, { 55, 0, 8 } },
-	recogido = { { 70, 0, 6 }, { 35, 0, 6 } },
-	colgado = { { 5, 0, 18 }, { -5, 0, 18 } },
+	guardia = { { -40, 0, 14 }, { 44, 0, 12 } },
+	estocada = { { -62, 0, 10 }, { 78, 0, 6 } },
+	ancho = { { -8, 0, 42 }, { 8, 0, 42 } },
+	aire = { { -40, 0, 14 }, { 95, 0, 12 } },
+	recogido = { { 105, 0, 12 }, { 65, 0, 12 } },
+	colgado = { { 15, 0, 26 }, { -15, 0, 26 } },
 	tirado = { { 10, 0, 22 }, { -15, 0, 12 } },
-	paso = { { -30, 0, 5 }, { 35, 0, 5 } },
+	paso = { { -45, 0, 8 }, { 50, 0, 8 } },
 }
 
 local B0, A0 = 90, -90
@@ -67,9 +70,9 @@ G.B = {
 	{ t = 1.22, brazo = "senala", piernas = "guardia" },
 	-- dash al centro
 	{ t = 1.38, x = 9.6, brazo = "atras", piernas = "estocada", lean = { 25, 10, 0 } },
-	{ t = 1.75, x = 3.2, brazo = "cruce", piernas = "estocada", lean = { 12, 0, 0 }, ease = "in" },
-	{ t = 2.0, x = 3.1, brazo = "cruce", lean = { 16, 0, 0 } },
-	{ t = 2.25, x = 3.0, brazo = "cruce", lean = { 16, 0, 0 } },
+	{ t = 1.75, x = 3.4, brazo = "cruce", piernas = "estocada", lean = { 8, 0, 0 }, ease = "in" },
+	{ t = 2.0, x = 3.35, brazo = "cruce", lean = { 9, 0, 0 } },
+	{ t = 2.25, x = 3.3, brazo = "cruce", lean = { 9, 0, 0 } },
 	{ t = 2.35, x = 2.7, brazo = "frente", piernas = "estocada", lean = { 20, 0, 0 }, ease = "out" },
 	-- salta y ataca desde arriba
 	{ t = 2.5, x = 2.4, brazo = "alto", piernas = "recogido", y = 6.2, lean = { -10, 0, 0 }, ease = "out" },
@@ -109,8 +112,9 @@ G.B = {
 	{ t = 7.95, x = 6.0, z = 0.4, y = 12.0, yaw = A0, brazo = "cielo", piernas = "recogido", lean = { -10, 0, 0 }, ease = "out" },
 	{ t = 8.3, x = 6.0, z = 0.2, y = 11.8, brazo = "alto", piernas = "recogido", lean = { -5, 0, 0 } },
 	-- golpe final hacia abajo, cae al lado de A
-	{ t = 8.55, x = 6.2, z = -3.0, yaw = -180, brazo = "alto_fin", piernas = "estocada", lean = { 30, 0, 0 }, ease = "in" },
-	{ t = 8.75, brazo = "alto_fin", piernas = "estocada", lean = { 25, 0, 0 } },
+	{ t = 8.55, x = 6.2, z = -3.0, yaw = -180, brazo = "alto_fin", piernas = "estocada", lean = { 22, 0, 0 }, ease = "in" },
+	{ t = 8.75, brazo = "alto_fin", piernas = "ancho", lean = { 18, 0, 0 } },
+	{ t = 8.92, brazo = "corte_der", piernas = "guardia", lean = { 12, 0, 0 } },
 	{ t = 9.1, x = 6.1, z = -3.6, brazo = "baja", piernas = "guardia", lean = { 8, 0, 0 } },
 	{ t = 9.8, x = 6.0, z = -3.8, brazo = "baja", piernas = "pie", lean = { 0, 0, 0 } },
 	{ t = 10.4, brazo = "baja", piernas = "pie", lean = { 0, -20, 0 } },
@@ -122,9 +126,9 @@ G.A = {
 	{ t = 1.3, brazo = "guardia", piernas = "guardia" },
 	-- dash al centro
 	{ t = 1.38, x = -9.6, brazo = "der", piernas = "estocada", lean = { 22, -10, 0 } },
-	{ t = 1.75, x = -3.3, brazo = "cruce", piernas = "estocada", lean = { 12, 0, 0 }, ease = "in" },
-	{ t = 2.0, x = -3.25, brazo = "cruce", lean = { 14, 0, 0 } },
-	{ t = 2.25, x = -3.2, brazo = "cruce", lean = { 14, 0, 0 } },
+	{ t = 1.75, x = -3.4, brazo = "cruce", piernas = "estocada", lean = { 8, 0, 0 }, ease = "in" },
+	{ t = 2.0, x = -3.35, brazo = "cruce", lean = { 9, 0, 0 } },
+	{ t = 2.25, x = -3.3, brazo = "cruce", lean = { 9, 0, 0 } },
 	-- empujado hacia atrás
 	{ t = 2.45, x = -5.0, brazo = "guardia", piernas = "guardia", lean = { -6, 0, 0 }, ease = "out" },
 	-- para el ataque desde arriba
