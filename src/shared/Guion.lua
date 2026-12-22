@@ -11,8 +11,8 @@
 
 local G = {}
 
--- Cuánto se exageran las inclinaciones del cuerpo (estilo anime: posturas muy marcadas)
-G.Exagerar = 1.7
+-- Escala de las inclinaciones del cuerpo (1 = las del guion)
+G.Exagerar = 1.0
 
 -- Posturas de la espada: mano, dirección de la hoja, dos manos, mano izquierda
 G.Brazos = {
@@ -51,14 +51,14 @@ G.Brazos = {
 -- Piernas {derecha, izquierda} en grados {X adelante, Y, Z hacia fuera}
 G.Piernas = {
 	pie = { { 0, 0, 4 }, { 0, 0, 4 } },
-	guardia = { { -40, 0, 14 }, { 44, 0, 12 } },
-	estocada = { { -62, 0, 10 }, { 78, 0, 6 } },
-	ancho = { { -8, 0, 42 }, { 8, 0, 42 } },
-	aire = { { -40, 0, 14 }, { 95, 0, 12 } },
-	recogido = { { 105, 0, 12 }, { 65, 0, 12 } },
-	colgado = { { 15, 0, 26 }, { -15, 0, 26 } },
+	guardia = { { -26, 0, 8 }, { 30, 0, 8 } },
+	estocada = { { -42, 0, 7 }, { 55, 0, 5 } },
+	ancho = { { -4, 0, 24 }, { 4, 0, 24 } },
+	aire = { { -22, 0, 10 }, { 65, 0, 10 } },
+	recogido = { { 80, 0, 8 }, { 45, 0, 8 } },
+	colgado = { { 8, 0, 18 }, { -8, 0, 18 } },
 	tirado = { { 10, 0, 22 }, { -15, 0, 12 } },
-	paso = { { -45, 0, 8 }, { 50, 0, 8 } },
+	paso = { { -32, 0, 6 }, { 38, 0, 6 } },
 }
 
 local B0, A0 = 90, -90

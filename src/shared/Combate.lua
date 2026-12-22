@@ -329,7 +329,7 @@ local function rawSample(name: string, t: number): Muneco.Pose
 	end
 	-- el torso acompaña al brazo de la espada (gira hacia donde va la mano)
 	-- (continuo: depende solo de cuánto va la mano a un lado, sin ángulos que den la vuelta)
-	lean += Vector3.new(0, -(manoDir.X - 0.45) * 40, 0)
+	lean += Vector3.new(0, -(manoDir.X - 0.45) * 26, 0)
 	local izq = nil
 	if a.izq and b.izq then
 		izq = evalChannel(name, "izq", i, s)
@@ -347,7 +347,8 @@ local function rawSample(name: string, t: number): Muneco.Pose
 		BrazoI = brazoI,
 		PiernaD = pd,
 		PiernaI = pi,
-		Cabeza = Vector3.new(lean.X * 0.4, -lean.Y * 0.6, 0),
+		-- la cabeza compensa un poco la inclinación (mira al frente)
+		Cabeza = Vector3.new(math.clamp(lean.X, -12, 25) * 0.4, -math.clamp(lean.Y, -35, 35) * 0.5, -math.clamp(lean.Z, -12, 12) * 0.4),
 		Suelo = not air,
 		SobreSuelo = air,
 	}

@@ -171,11 +171,17 @@ end
 -- CFrames de todas las piezas y de la espada para una pose
 function Muneco.Solve(rig: Rig, pose: Pose): ({ [string]: CFrame }, CFrame)
 	local yaw = CFrame.Angles(0, rad(pose.Yaw), 0)
-	local lean = rot(Vector3.new(-pose.Lean.X, pose.Lean.Y, pose.Lean.Z))
+	-- La cintura de una persona solo se dobla un poco: hacia delante hasta 25 grados, hacia
+	-- atrás y a los lados unos 12 y gira unos 35. Lo que pase de ahí inclina el cuerpo entero
+	-- (caer, salir despedido, tumbarse), con las piernas incluidas.
+	local l = pose.Lean
+	local waist = Vector3.new(math.clamp(l.X, -12, 25), math.clamp(l.Y, -35, 35), math.clamp(l.Z, -12, 12))
+	local whole = l - waist
+	local lean = rot(Vector3.new(-waist.X, waist.Y, waist.Z))
+	local body = rot(Vector3.new(-whole.X, whole.Y, whole.Z))
 	local function build(pos: Vector3): ({ [string]: CFrame }, CFrame)
-		-- el torso se inclina desde la cadera; las piernas cuelgan de la cadera sin inclinarse con
-		-- el torso (así una inclinación fuerte dobla el cuerpo por la cintura, como una persona)
-		local hips = CFrame.new(pos - Vector3.new(0, 1, 0)) * yaw
+		-- el torso se dobla desde la cadera; las piernas cuelgan de la cadera
+		local hips = CFrame.new(pos - Vector3.new(0, 1, 0)) * yaw * body
 		local torso = hips * lean * CFrame.new(0, 1, 0)
 		local cfs: { [string]: CFrame } = {}
 		cfs.Torso = torso

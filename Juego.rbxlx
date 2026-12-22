@@ -332,7 +332,7 @@ local function rawSample(name: string, t: number): Muneco.Pose
 	end
 	-- el torso acompaña al brazo de la espada (gira hacia donde va la mano)
 	-- (continuo: depende solo de cuánto va la mano a un lado, sin ángulos que den la vuelta)
-	lean += Vector3.new(0, -(manoDir.X - 0.45) * 40, 0)
+	lean += Vector3.new(0, -(manoDir.X - 0.45) * 26, 0)
 	local izq = nil
 	if a.izq and b.izq then
 		izq = evalChannel(name, "izq", i, s)
@@ -350,7 +350,8 @@ local function rawSample(name: string, t: number): Muneco.Pose
 		BrazoI = brazoI,
 		PiernaD = pd,
 		PiernaI = pi,
-		Cabeza = Vector3.new(lean.X * 0.4, -lean.Y * 0.6, 0),
+		-- la cabeza compensa un poco la inclinación (mira al frente)
+		Cabeza = Vector3.new(math.clamp(lean.X, -12, 25) * 0.4, -math.clamp(lean.Y, -35, 35) * 0.5, -math.clamp(lean.Z, -12, 12) * 0.4),
 		Suelo = not air,
 		SobreSuelo = air,
 	}
@@ -2759,8 +2760,8 @@ return Forja
 
 local G = {}
 
--- Cuánto se exageran las inclinaciones del cuerpo (estilo anime: posturas muy marcadas)
-G.Exagerar = 1.7
+-- Escala de las inclinaciones del cuerpo (1 = las del guion)
+G.Exagerar = 1.0
 
 -- Posturas de la espada: mano, dirección de la hoja, dos manos, mano izquierda
 G.Brazos = {
@@ -2799,14 +2800,14 @@ G.Brazos = {
 -- Piernas {derecha, izquierda} en grados {X adelante, Y, Z hacia fuera}
 G.Piernas = {
 	pie = { { 0, 0, 4 }, { 0, 0, 4 } },
-	guardia = { { -40, 0, 14 }, { 44, 0, 12 } },
-	estocada = { { -62, 0, 10 }, { 78, 0, 6 } },
-	ancho = { { -8, 0, 42 }, { 8, 0, 42 } },
-	aire = { { -40, 0, 14 }, { 95, 0, 12 } },
-	recogido = { { 105, 0, 12 }, { 65, 0, 12 } },
-	colgado = { { 15, 0, 26 }, { -15, 0, 26 } },
+	guardia = { { -26, 0, 8 }, { 30, 0, 8 } },
+	estocada = { { -42, 0, 7 }, { 55, 0, 5 } },
+	ancho = { { -4, 0, 24 }, { 4, 0, 24 } },
+	aire = { { -22, 0, 10 }, { 65, 0, 10 } },
+	recogido = { { 80, 0, 8 }, { 45, 0, 8 } },
+	colgado = { { 8, 0, 18 }, { -8, 0, 18 } },
 	tirado = { { 10, 0, 22 }, { -15, 0, 12 } },
-	paso = { { -45, 0, 8 }, { 50, 0, 8 } },
+	paso = { { -32, 0, 6 }, { 38, 0, 6 } },
 }
 
 local B0, A0 = 90, -90
@@ -3568,11 +3569,17 @@ end
 -- CFrames de todas las piezas y de la espada para una pose
 function Muneco.Solve(rig: Rig, pose: Pose): ({ [string]: CFrame }, CFrame)
 	local yaw = CFrame.Angles(0, rad(pose.Yaw), 0)
-	local lean = rot(Vector3.new(-pose.Lean.X, pose.Lean.Y, pose.Lean.Z))
+	-- La cintura de una persona solo se dobla un poco: hacia delante hasta 25 grados, hacia
+	-- atrás y a los lados unos 12 y gira unos 35. Lo que pase de ahí inclina el cuerpo entero
+	-- (caer, salir despedido, tumbarse), con las piernas incluidas.
+	local l = pose.Lean
+	local waist = Vector3.new(math.clamp(l.X, -12, 25), math.clamp(l.Y, -35, 35), math.clamp(l.Z, -12, 12))
+	local whole = l - waist
+	local lean = rot(Vector3.new(-waist.X, waist.Y, waist.Z))
+	local body = rot(Vector3.new(-whole.X, whole.Y, whole.Z))
 	local function build(pos: Vector3): ({ [string]: CFrame }, CFrame)
-		-- el torso se inclina desde la cadera; las piernas cuelgan de la cadera sin inclinarse con
-		-- el torso (así una inclinación fuerte dobla el cuerpo por la cintura, como una persona)
-		local hips = CFrame.new(pos - Vector3.new(0, 1, 0)) * yaw
+		-- el torso se dobla desde la cadera; las piernas cuelgan de la cadera
+		local hips = CFrame.new(pos - Vector3.new(0, 1, 0)) * yaw * body
 		local torso = hips * lean * CFrame.new(0, 1, 0)
 		local cfs: { [string]: CFrame } = {}
 		cfs.Torso = torso
